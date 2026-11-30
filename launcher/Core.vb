@@ -155,6 +155,8 @@ Public Class VrSettings
     Public Property VrShadowQuality As Integer = 0
     Public Property VrShadowDetailDistance As Integer = 14
     Public Property VrCrowds As Boolean = False
+    ' Dust, kick-up, sparks and the water splash on the windscreen; the game's High particles.
+    Public Property VrParticles As Boolean = False
     Public Property VrSteeringAnimation As Boolean = False
     Public Property SteeringObserveOnly As Boolean = False
     Public Property ChaseFreeLook As Boolean = False

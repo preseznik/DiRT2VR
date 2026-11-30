@@ -107,8 +107,11 @@ Adds a soft glow around bright areas. On keeps the game's existing effects; Off 
 Crowds (experimental)
 Crowds are off by default in VR. Enable Graphics → Main → VR rendering → Crowds, save and relaunch to show spectators using the game's saved crowd quality. This adds rendering work; crowd animation and stereo appearance need broader headset testing. Desktop crowd settings are unchanged. This cannot add spectators to custom tracks that do not include them.
 
+Particles (experimental)
+Particles are off by default in VR. Enable Graphics → Main → VR rendering → Particles, save and relaunch to show dust, kick-up, sparks and the water splashing over the windscreen, at the game's High particle quality. Particles need more memory than DiRT 2 normally has, so a VR session with particles also applies Large Address Aware (Advanced → Memory), even when that option is off; the original game program is restored after play. Desktop particle settings are unchanged.
+
 Rendering baseline
-VR reduces particles and motion blur, with crowds and shadows off unless enabled in the launcher. Temporary graphics changes are restored after play. Changing crowds only inside the game does not change the launcher's choice for the next VR session.",
+VR reduces motion blur, with particles, crowds and shadows off unless enabled in the launcher. Temporary graphics changes are restored after play. Changing crowds only inside the game does not change the launcher's choice for the next VR session.",
         "Distance
 Choose 1–20 metres in 0.5 m steps. This changes stereo depth while keeping text at the same apparent size. Default: 1 m.
 
@@ -210,7 +213,7 @@ The launcher checks temporary files at most daily while idle: older installers (
 Documentation
 The installed README covers setup and links to the player guides in the DiRT2VR\guide folder: controls, graphics, custom tracks, recovery and current limitations. GitHub Releases contains published installers and ZIP packages.",
         "Large Address Aware (Experimental)
-Advanced → Memory → Large Address Aware (LAA) lets DiRT 2 use up to 4 GB of address space on 64-bit Windows. It may help crashes when loading another race, but does not fix every crash or increase VRAM. Off by default. Save settings and launch again to apply to desktop or VR.
+Advanced → Memory → Large Address Aware (LAA) lets DiRT 2 use up to 4 GB of address space on 64-bit Windows. VR sessions with VR rendering → Particles on apply it too, even when this option is off. It may help crashes when loading another race, but does not fix every crash or increase VRAM. Off by default. Save settings and launch again to apply to desktop or VR.
 
 The launcher backs up the supported executable and restores it after the session. After an interrupted session, close the game and use Restore original files. An exact LAA patch installed separately is left unchanged. Compatibility with every setup is not established; turn this option off if it causes problems.
 

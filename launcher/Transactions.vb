@@ -271,7 +271,7 @@ Public Class GraphicsTransaction
     Public Sub Prepare(Optional settings As VrSettings = Nothing, Optional forceDx11 As Boolean = False)
         settings = If(settings, New VrSettings())
         settings.Validate()
-        Dim specs As New List(Of String) From {$"crowd|enabled|{If(settings.VrCrowds, "true", "false")}", "particles|enabled|false", $"shadows|enabled|{If(settings.VrShadows, "true", "false")}", "postprocess|quality|0", "cpu/threadStrategy|parallelUpdateRender|false", "dynamic_ambient_occ|enabled|false", $"graphics_card/resolution|width|{settings.RenderWidth}", $"graphics_card/resolution|height|{settings.RenderHeight}", "graphics_card/resolution|fullscreen|false", "graphics_card/resolution|vsync|0"}
+        Dim specs As New List(Of String) From {$"crowd|enabled|{If(settings.VrCrowds, "true", "false")}", $"particles|enabled|{If(settings.VrParticles, "true", "false")}", $"shadows|enabled|{If(settings.VrShadows, "true", "false")}", "postprocess|quality|0", "cpu/threadStrategy|parallelUpdateRender|false", "dynamic_ambient_occ|enabled|false", $"graphics_card/resolution|width|{settings.RenderWidth}", $"graphics_card/resolution|height|{settings.RenderHeight}", "graphics_card/resolution|fullscreen|false", "graphics_card/resolution|vsync|0"}
         specs.Add("graphics_card/resolution|multisampling|" & settings.VrMsaaToken)
         If forceDx11 Then specs.Add("graphics_card/directx|forcedx9|false")
         If settings.VrShadows AndAlso settings.VrShadowQuality > 0 Then
@@ -279,6 +279,9 @@ Public Class GraphicsTransaction
             specs.Add("shadows|size|" & {"768", "1024", "2048"}(settings.VrShadowQuality - 1))
             specs.Add("shadows|maskQuality|1")
         End If
+        ' The game's High particles draw at full resolution in the scene; Low's reduced-resolution
+        ' particle pass (dynamicRes) is not used in VR.
+        If settings.VrParticles Then specs.Add("particles|dynamicRes|false")
         If settings.Mirrors <> "game" Then specs.Add("mirrors|enabled|" & If(settings.Mirrors = "on", "true", "false"))
         ' Values from the supported game's hardware_settings_options.xml.
         For Each detail In {("trees", settings.TreeDetail), ("objects", settings.ObjectDetail)}

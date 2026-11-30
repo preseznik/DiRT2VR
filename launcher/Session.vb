@@ -321,6 +321,11 @@ Public Class Session
             End Try
         End Using
     End Sub
+    ' VR particles need Large Address Aware: without it, fake-headset races with particles ran the 32-bit game
+    ' down to a 31 MB largest free block and crashed (ProJict fdb66f62), so they apply it for that session.
+    Public Shared Function UsesLargeAddressAware(settings As VrSettings, vr As Boolean) As Boolean
+        Return settings.ExperimentalLaa OrElse (vr AndAlso settings.VrParticles)
+    End Function
     Public Shared Function VrStartInfo(context As InstallContext, settings As VrSettings, channel As String, logFolder As String, Optional joinTarget As String = Nothing, Optional layerBypasses As IReadOnlyList(Of VrLayerBypass) = Nothing) As ProcessStartInfo
         ' Both factories clear inherited experiments before setting their explicit launch flags.
         Dim start = If(settings.LaunchMode = "lan", LanSession.StartInfo(context, settings.SkipIntroduction, joinTarget), DesktopStartInfo(context, Nothing, Nothing))
@@ -527,7 +532,7 @@ Public Class Session
                 Progress("Adjusting road sheen…")
                 Worker.Invoke(context, "prepare-road-sheen", trackId:=settings.TrackId, roadSheen:=If(vr, settings.VrRoadSheen, settings.DesktopRoadSheen))
             End If
-            If settings.ExperimentalLaa Then
+            If UsesLargeAddressAware(settings, vr) Then
                 Progress("Applying compatibility settings…")
                 Worker.Invoke(context, "prepare-laa")
             End If

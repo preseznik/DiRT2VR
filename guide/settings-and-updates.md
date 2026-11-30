@@ -28,7 +28,7 @@ The initial desktop test retained 10 seconds of history instead of about 5 secon
 
 ### Large Address Aware (Experimental)
 
-**Advanced → Memory → Large Address Aware (LAA)** lets DiRT 2 use up to 4 GB of address space on 64-bit Windows. It may help crashes when loading another race; it does not increase VRAM or fix every crash. It is off by default. Save settings and launch again to apply to desktop or VR.
+**Advanced → Memory → Large Address Aware (LAA)** lets DiRT 2 use up to 4 GB of address space on 64-bit Windows. It may help crashes when loading another race; it does not increase VRAM or fix every crash. It is off by default. Save settings and launch again to apply to desktop or VR. VR sessions with **Graphics → Main → VR rendering → Particles (experimental)** on apply it too, even when this option is off, because particles need the extra memory.
 
 The launcher backs up the supported executable, enables LAA for the session and restores the original afterward. After an interrupted session, close the game and use **Restore original files**. An exact LAA patch installed separately is left unchanged. Compatibility with every setup is not established; turn the option off if it causes problems.
 

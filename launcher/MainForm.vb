@@ -87,6 +87,7 @@ Public Class MainForm
     Private ReadOnly vrShadowDetailDistance As New ValueSlider("VrShadowDetailDistance", 14, 60, 14, " m")
     Private ReadOnly vrShadowWarning As New Label With {.Name = "VrShadowWarning", .AutoSize = True, .Text = "Longer distances may cause flickering on walls and scenery.", .MaximumSize = New Size(710, 0)}
     Private ReadOnly vrCrowds As New CheckBox With {.Text = "On", .Name = "VrCrowds", .AutoSize = True}
+    Private ReadOnly vrParticles As New CheckBox With {.Text = "On", .Name = "VrParticles", .AccessibleName = "Particles in VR (experimental)", .AutoSize = True}
     Private ReadOnly steeringObserve As New CheckBox With {.Text = "Observe only — no correction", .Name = "SteeringObserveOnly", .AutoSize = True}
     Private ReadOnly steeringAnimation As New CheckBox With {.Text = "On (Experimental)", .Name = "VrSteeringAnimation", .AccessibleName = "Remove artificial steering corrections (Experimental)", .AutoSize = True}
     Private ReadOnly msaaWarning As New Label With {.Name = "MsaaWarning", .AutoSize = False}
@@ -271,6 +272,7 @@ Public Class MainForm
         Tip(vrShadowQuality, "Choose the game's Low, Medium or High shadow detail. High looks sharper but costs more performance." & vbCrLf & "Game keeps your saved game quality. Original settings return after play.")
         Tip(vrShadowDetailDistance, "14 m is the recommended, tested range." & vbCrLf & "Longer ranges keep road shadows detailed farther away, but can cause fast flickering on walls and scenery." & vbCrLf & "Save and relaunch VR to apply.")
         Tip(vrCrowds, "Show spectators in VR using the game's saved crowd quality." & vbCrLf & "Experimental: crowds add rendering work and may have visual issues." & vbCrLf & "Save and relaunch VR to apply. Desktop play is unchanged.")
+        Tip(vrParticles, "Show dust, kick-up, sparks and the water splashing on the windscreen in VR, at the game's High particle quality." & vbCrLf & "Particles need more memory than DiRT 2 normally has, so VR sessions with particles also apply Large Address Aware (Advanced → Memory)." & vbCrLf & "Experimental. Off removes particles in VR, as before. Save and relaunch VR to apply. Desktop play is unchanged.")
         For Each editor In {desktopRoadSheen, vrRoadSheen}
             For Each child As Control In editor.Controls
                 Tip(child, "Road sheen (Experimental): 0% is matte; 100% uses full-strength road reflections." & vbCrLf & "Use track default preserves the installed track's look. Supports Nordschleife and Misty Loch; cars and other surfaces are unchanged." & vbCrLf & "Save settings and relaunch. Older Misty Loch builds need a one-time rebuild.")
@@ -894,6 +896,7 @@ Public Class MainForm
         AddHandler vrShadowDetailDistance.ValueChanged, Sub() updateShadowControls()
         updateShadowControls()
         vrCrowds.Checked = settings.VrCrowds : Field(render, "Crowds (experimental)", vrCrowds)
+        vrParticles.Checked = settings.VrParticles : Field(render, "Particles (experimental)", vrParticles)
         vrBloom.Checked = settings.VrBloom : Field(render, "Bloom", vrBloom)
         vrRoadSheen.UseTrackDefault = settings.VrRoadSheenDefault : vrRoadSheen.Percent = settings.VrRoadSheen
         Field(render, "Road sheen (Experimental)", vrRoadSheen)
@@ -928,7 +931,7 @@ Public Class MainForm
                                        desktopRoadSheen.UseTrackDefault = True : vrRoadSheen.UseTrackDefault = True
                                        desktopRoadSheen.Percent = 25 : vrRoadSheen.Percent = 25
                                        filters.ResetSelections()
-                                       msaa.Value = 1 : vrShadows.Checked = False : vrShadowQuality.SelectedIndex = 0 : vrShadowDetailDistance.Value = 14 : vrCrowds.Checked = False
+                                       msaa.Value = 1 : vrShadows.Checked = False : vrShadowQuality.SelectedIndex = 0 : vrShadowDetailDistance.Value = 14 : vrCrowds.Checked = False : vrParticles.Checked = False
                                        renderScale.Value = 100 : fieldOfView.Value = 100 : mirrors.SelectedIndex = 0
                                        desktopCockpitFov.Value = DesktopSeatTransaction.GameFov
                                        hudFollow.Checked = False : hudDistance.Value = 2
@@ -1254,6 +1257,7 @@ Public Class MainForm
         settings.VrShadowDetailDistance = vrShadowDetailDistance.Value
         settings.VrShadowQuality = vrShadowQuality.SelectedIndex
         settings.VrCrowds = vrCrowds.Checked
+        settings.VrParticles = vrParticles.Checked
         settings.FieldOfView = CInt(fieldOfView.Value) : settings.Mirrors = {"game", "on", "off"}(mirrors.SelectedIndex)
         settings.HudFollowView = hudFollow.Checked
         settings.HudDistance = hudDistance.Value / 2D
