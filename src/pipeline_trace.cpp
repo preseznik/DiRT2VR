@@ -56,13 +56,25 @@ struct Capture {
     }
 };
 }
-bool PipelineTraceEnabled() {
+namespace {
+bool ProbeVariable() {
     static const bool enabled=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_PIPELINE_PROBE",value,8)==1 && value[0]==L'1';}();
-    return enabled && LoggingEnabled();
+    return enabled;
+}
+// The launcher clears inherited DIRT2VR_ variables, so lab sessions (--diagnostic-capture) also trace the frames
+// they capture, but not the automatic frame 3000, whose stall would show in other runs' frame times.
+bool CaptureSession() {
+    static const bool enabled=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_CAPTURE_REQUESTS",value,8)==1 && value[0]==L'1';}();
+    return enabled;
+}
+}
+bool PipelineTraceEnabled() {
+    return ProbeVariable() && LoggingEnabled();
 }
 void TracePipelineDraw(ID3D11DeviceContext* c,uint64_t frame,unsigned eye,bool reflection,const char* kind,
     UINT count,UINT instances,uint64_t vertex,uint64_t pixel,bool patched,bool requested) {
-    if(!PipelineTraceEnabled() || (frame!=3000 && !requested) || eye>2 || c->GetType()!=D3D11_DEVICE_CONTEXT_IMMEDIATE)return;
+    const bool traced=(PipelineTraceEnabled() && (frame==3000 || requested)) || (CaptureSession() && LoggingEnabled() && requested);
+    if(!traced || eye>2 || c->GetType()!=D3D11_DEVICE_CONTEXT_IMMEDIATE)return;
     static Capture capture;
     ComPtr<ID3D11Device> device;c->GetDevice(&device);
     if(capture.device && device.Get()!=capture.device.Get())return;

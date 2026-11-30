@@ -7,6 +7,7 @@
 #include "terrain_registry.h"
 #include "pikes_scope.h"
 #include "eye_pair.h"
+#include "eye_probe.h"
 #include "camera_math.h"
 #include "scene_camera.h"
 #include "replay_camera.h"
@@ -1282,6 +1283,8 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
         if(!projectionUploads[eye]) throw std::runtime_error("eye projection was not uploaded");
         if(photo) PhotoEyeEffects(gameSwapchain); // Saved in the photos too.
         if(FAILED(eyes.Capture(back.Get(),eye,f))) throw std::runtime_error("eye capture");
+        static vr::EyeProbe eyeProbe;
+        if(RequestedCapturesEnabled()) eyeProbe.Sample(eyes.Texture(eye),eye,f); // Lab diagnostic (--diagnostic-capture).
         if(!gameXr->CopyEye(eye,eyes.Texture(eye),target,w,h)) throw std::runtime_error("eye presentation");
         // Photo Mode: both eyes are finished now (the HUD is a separate layer, never in the photo).
         if(photo) {
@@ -1738,7 +1741,8 @@ void Stack(const char* event) {
 HRESULT STDMETHODCALLTYPE Map(ID3D11DeviceContext* c,ID3D11Resource* resource,UINT sub,D3D11_MAP mode,UINT flags,D3D11_MAPPED_SUBRESOURCE* mapped) {
     HRESULT hr=realMap(c,resource,sub,mode,flags,mapped);
     if(SUCCEEDED(hr))SceneryMotionMapped(resource,mode,mapped);
-    static const bool exposureProbe=[] {wchar_t v[8]{};return GetEnvironmentVariableW(L"DIRT2VR_EXPOSURE_PROBE",v,8)==1 && v[0]==L'1';}();
+    // The launcher clears inherited DIRT2VR_ variables, so lab sessions (--diagnostic-capture) also turn it on.
+    static const bool exposureProbe=[] {wchar_t v[8]{};return GetEnvironmentVariableW(L"DIRT2VR_EXPOSURE_PROBE",v,8)==1 && v[0]==L'1';}() || RequestedCapturesEnabled();
     if(exposureProbe && LoggingEnabled() && mode==D3D11_MAP_READ && sub==0) {
         const auto base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
         const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
@@ -1751,8 +1755,13 @@ HRESULT STDMETHODCALLTYPE Map(ID3D11DeviceContext* c,ID3D11Resource* resource,UI
                 if(d.Width==1 && d.Height==1 && d.Format==DXGI_FORMAT_R16G16B16A16_FLOAT) {
                     static std::unordered_set<uintptr_t> sites;
                     if(sites.insert(caller).second)Stack("ExposureReadback");
-                    if(frame.load()%120==0 || requestedCaptureFrame==frame.load()) {
-                        const auto data=SUCCEEDED(hr)?static_cast<const unsigned short*>(mapped->pData):nullptr;
+                    const auto data=SUCCEEDED(hr)?static_cast<const unsigned short*>(mapped->pData):nullptr;
+                    // Half floats with every exponent bit set are infinite or NaN: log those whenever they appear.
+                    bool nonFinite{};
+                    for(int k=0;data && k<4;++k) nonFinite|=(data[k]&0x7c00)==0x7c00;
+                    static uint64_t lastNonFinite{};
+                    if(nonFinite && frame.load()>=lastNonFinite+30) lastNonFinite=frame.load(); else nonFinite=false;
+                    if(frame.load()%120==0 || requestedCaptureFrame==frame.load() || nonFinite) {
                         Log("exposure readback frame=%llu eye=%u caller=0x%llx resource=%p hr=0x%x flags=%u half=%04x/%04x/%04x/%04x",
                             frame.load(),lightingEye,uint64_t(caller-base),resource,unsigned(hr),flags,
                             data?data[0]:0,data?data[1]:0,data?data[2]:0,data?data[3]:0);
