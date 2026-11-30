@@ -1,19 +1,19 @@
-DiRT2VR 0.18.36 — Experimental
+DiRT2VR 0.18.37 — Experimental
 
-LATEST CHANGES (since 0.18.31)
+LATEST CHANGES (since 0.18.36)
 
-- The launcher now cleans up after itself in %LOCALAPPDATA%\DiRT2VR, which could grow to tens of GB:
-  - Diagnostic logs stay within about 2 GB per installation. The five newest sessions are always kept; older ones go after 30 days, or after a day once the logs pass 2 GB.
-  - The Direct multiplayer game copy (about 10 GB) is removed after two weeks without a Direct race; the next race prepares it again.
-  - Folders left behind by other or removed DiRT 2 installations are cleaned too.
-  - Cleanup starts as soon as the updated launcher opens. A large backlog is cleared a little at a time while the launcher is open, and cleanup steps aside when you launch.
-  - Uninstalling removes logs, the Direct game copy, downloaded updates and build leftovers. Settings, profiles, saved replays and lap times stay.
-- The cleanup was checked with test folders. It has not yet run on a player PC or through the real uninstaller.
+- New: Graphics → Main → VR rendering → Particles (experimental). It brings dust, kick-up, sparks and the water splashing over the windscreen back to VR, at the game's High particle quality. It starts off, so VR looks as before until you turn it on.
+- Particles need more memory than DiRT 2 normally has, so a VR session with particles also applies Large Address Aware (Advanced → Memory), even when that option is off. The original game program is restored after play.
+- Tested in races with SteamVR's virtual headset: the particles matched in both eyes and the frame rate held. Not yet tested in a real headset or in a VR LAN race.
 
 ============================================================
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.36 — Experimental (changes since 0.18.31)
+
+- The launcher cleans up its own diagnostic logs, the Direct game copy and other leftovers in %LOCALAPPDATA%\DiRT2VR.
 
 0.18.31 — Experimental (changes since 0.18.30)
 

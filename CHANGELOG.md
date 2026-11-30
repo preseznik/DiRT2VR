@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.18.37 — 2026-11-30 — Experimental
+
+Changes since 0.18.36, the last published release.
+
 - **Particles (experimental)** under **Graphics → Main → VR rendering** brings dust, kick-up, sparks and the water splashing over the windscreen back to VR, at the game's High particle quality. VR has had no particles so far; the option starts off, so nothing changes until you turn it on. Particles need more memory than DiRT 2 normally has, so a VR session with particles also applies **Large Address Aware**, even when **Advanced → Memory → Large Address Aware** is off; the original game program is restored after play. Desktop play is unchanged, and the original graphics settings return after play. Checked in fake-headset races at Malaysia – Tanamera with three AI trucks: both eyes drew the same particles in every frame, the splashes showed in the mirror window, and the frame rate stayed at 120. Two races with particles but without Large Address Aware crashed (once mid-race, once at the finish menu); two with it ran cleanly. Not yet checked in a headset, in a VR LAN race or on other tracks.
 
 ## 0.18.36 — 2026-11-28 — Experimental
