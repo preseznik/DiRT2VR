@@ -8,9 +8,17 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.18.37 — 2026-11-30 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.37)
+
 Changes since 0.18.36, the last published release.
 
-- **Particles (experimental)** under **Graphics → Main → VR rendering** brings dust, kick-up, sparks and the water splashing over the windscreen back to VR, at the game's High particle quality. VR has had no particles so far; the option starts off, so nothing changes until you turn it on. Particles need more memory than DiRT 2 normally has, so a VR session with particles also applies **Large Address Aware**, even when **Advanced → Memory → Large Address Aware** is off; the original game program is restored after play. Desktop play is unchanged, and the original graphics settings return after play. Checked in fake-headset races at Malaysia – Tanamera with three AI trucks: both eyes drew the same particles in every frame, the splashes showed in the mirror window, and the frame rate stayed at 120. Two races with particles but without Large Address Aware crashed (once mid-race, once at the finish menu); two with it ran cleanly. Not yet checked in a headset, in a VR LAN race or on other tracks.
+### VR particles
+
+- **Particles (experimental)** under **Graphics → Main → VR rendering** brings dust, kick-up, sparks and the water splashing over the windscreen back to VR, at the game's High particle quality. VR has had no particles so far; the option starts off, so nothing changes until you turn it on. Desktop play is unchanged, and the original graphics settings return after play.
+- Particles need more memory than DiRT 2 normally has, so a VR session with particles also applies **Large Address Aware**, even when **Advanced → Memory → Large Address Aware** is off. The original game program is restored after play.
+- Checked in a headset at Baja – Ensenada: the windscreen splashes work in both eyes. In fake-headset races at Malaysia – Tanamera with three AI trucks, both eyes drew the same particles in every frame and the frame rate held at 120. Two of those races with particles but without Large Address Aware crashed (once mid-race, once at the finish menu); two with it ran cleanly.
+- **Known issue:** in the headset check at Baja – Ensenada, with particles and crowds on, the picture went dark for a few seconds when the fireworks went off, first in the right eye, then in both. It happened twice in one lap and not in a later lap; the cause is still being investigated. If it happens, turn **Particles** off.
+- Not yet checked in a VR LAN race.
 
 ## 0.18.36 — 2026-11-28 — Experimental
 
