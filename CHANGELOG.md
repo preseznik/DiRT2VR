@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.18.38 — 2026-12-01 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.38)
+
 Changes since 0.18.37, the last published release.
 
 - **Blur outside the RV with Particles on:** with 3D menus and VR **Particles** on, the view outside the RV was smeared sideways again whenever the heat haze of the fire barrels or barbecues was in view, for example looking toward the car table. The heat haze makes the game use another version of the menus' final pass, which the 0.18.4 fix for this blur did not recognise. The fix now covers every version of that pass, including the heat-haze ones. Checked with automated tests; not yet checked in a headset.
