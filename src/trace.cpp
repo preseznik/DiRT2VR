@@ -2087,7 +2087,7 @@ void STDMETHODCALLTYPE DrawIndexed(ID3D11DeviceContext* c,UINT n,UINT start,INT 
             const auto p=shaderNames.find(ps.Get());
             if(p!=shaderNames.end())pixel=p->second;
         }
-        if(pixel==0xa0291237968fd075ull || pixel==0x56a138db8eaa2db3ull) {
+        if(pixel==0xa0291237968fd075ull || MenuMotionBlur::VelocitySlot(pixel)>=0) {
             ComPtr<ID3D11VertexShader> vs;c->VSGetShader(&vs,nullptr,nullptr);
             std::lock_guard lock(shaderMutex);const auto v=shaderNames.find(vs.Get());
             if(v!=shaderNames.end())vertex=v->second;
@@ -2098,8 +2098,8 @@ void STDMETHODCALLTYPE DrawIndexed(ID3D11DeviceContext* c,UINT n,UINT start,INT 
             realDrawIndexed(c,n,start,base);
         }))return;
         static MenuMotionBlur motionBlur;
-        if(pixel==0x56a138db8eaa2db3ull && motionBlur.Draw(c,vertex,pixel,[&] {realDrawIndexed(c,n,start,base);})) {
-            if(frame.load()%120==0)Log("VR menu motion blur stilled frame=%llu eye=%u",frame.load(),lightingEye);
+        if(MenuMotionBlur::VelocitySlot(pixel)>=0 && motionBlur.Draw(c,vertex,pixel,[&] {realDrawIndexed(c,n,start,base);})) {
+            if(frame.load()%120==0)Log("VR menu motion blur stilled frame=%llu eye=%u ps=%016llx",frame.load(),lightingEye,pixel);
             return;
         }
     }
