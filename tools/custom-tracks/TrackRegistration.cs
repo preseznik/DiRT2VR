@@ -34,17 +34,18 @@ public static class TrackRegistration
             throw new IOException("Invalid external track registration.");
     }
 
-    // The registered version of one shared target, from the player's own (pinned) original bytes.
-    public static byte[] Shared(string target, byte[] original, ExternalRegistration r, string folder)
+    // The registered version of one shared target, from the player's own (pinned) original bytes. `night`: the new
+    // track model is a night one (a condition's Night), whatever the donor model is.
+    public static byte[] Shared(string target, byte[] original, ExternalRegistration r, string folder, bool night = false)
     {
         Validate(r);
-        if (target == Database) return RegisterDatabase(original, r, folder);
+        if (target == Database) return RegisterDatabase(original, r, folder, night);
         if (target == TreeSettings && r.TreeStyle is not null) return AddTreeStyle(original, r);
         if (Languages.Any(l => target == $"language/language_{l}.lng")) return AddNames(original, r);
         throw new IOException("Unsupported external registration target: " + target);
     }
 
-    static byte[] RegisterDatabase(byte[] original, ExternalRegistration r, string folder)
+    static byte[] RegisterDatabase(byte[] original, ExternalRegistration r, string folder, bool night)
     {
         // EGO's database reader requires filenames. Keep its temporary inputs private.
         string work = Path.Combine(Path.GetTempPath(), "DiRT2VR-track-db-" + Guid.NewGuid().ToString("N"));
@@ -73,6 +74,9 @@ public static class TrackRegistration
             var model = Clone("track_model", donorModel);
             model["file_string"] = folder; model["folder_string"] = "usa"; model["route_string"] = "route_0"; model["track_id"] = track["id"]; model["name_string_id"] = r.ModelKey;
             model["include_in_cycle_tracks"] = false; model["every_track_achievement"] = false; model["skipfe_track"] = false; model["length"] = r.Length;
+            // The game's night mode is these two columns: headlights and tail lights on the cars, and the track's
+            // night files (night_lighting.xml, night_effects.xml, its floodlight map) in place of the day ones.
+            if (night) { model["headlights_on"] = true; model["track_lights_on"] = true; }
             // World records and AI split times per vehicle class: the donor model's, scaled for the new route.
             foreach (string table in new[] { "world_record", "virtual_times_standard" })
             {

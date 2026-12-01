@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 - **Normal Launch and CUSTOM cars:** choosing **Normal Launch** with **CUSTOM cars** on left **Launch** greyed out, because CUSTOM cars only work in Direct practice and Race. Normal Launch now switches CUSTOM cars off and hides the car class, car, livery and CUSTOM cars rows, since the game's own menus choose the car. Direct practice and Race show them again; turn CUSTOM cars back on there if you want them. The CUSTOM tracks panel keeps its own car choice. Checked with automated launcher checks; not yet checked by hand.
 
+- **External tracks: night conditions.** One of an external track's lighting conditions can now be a night: with `"Night": true` that choice's sessions run in DiRT 2's own night mode, with the cars' headlights and tail lights on and the track's night lighting and floodlights, while the layout's other choices stay day sessions. The pack supplies the night files, usually borrowed from a venue that has a night route, and needs this launcher version or later. Details for pack authors are in [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md). Checked in the launcher's own tests (the session's database and night lighting) and, with a development build of the launcher and a shareable pack of a track in development, in desktop practice and an eight-car AI race in a lab copy of the game: headlights, tail lights, the night lighting and the pack's own floodlight map all appeared, and the session closed and restored cleanly. Not yet checked in a headset.
+
 ## 0.18.38 — 2026-12-01 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.38)

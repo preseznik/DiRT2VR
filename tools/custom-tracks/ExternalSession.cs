@@ -44,7 +44,7 @@ public static class ExternalSession
     }
 
     // A registered layout's shared files, generated from the player's own pinned originals into stage.
-    internal static IEnumerable<(Entry Entry, string Source)> RegisteredWrites(string game, ExternalPack pack, ExternalLayout layout, string stage, CancellationToken cancel)
+    internal static IEnumerable<(Entry Entry, string Source)> RegisteredWrites(string game, ExternalPack pack, ExternalLayout layout, string stage, CancellationToken cancel, bool night = false)
     {
         if (layout.Registration is not { } registration) yield break;
         SafeFiles.NoLinks(stage); Directory.CreateDirectory(stage);
@@ -56,7 +56,7 @@ public static class ExternalSession
             byte[] original = File.ReadAllBytes(path);
             if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(original)) != dependency.Sha256)
                 throw new IOException("External pack needs a different or missing game dependency: " + target);
-            byte[] registered = TrackRegistration.Shared(target, original, registration, layout.Folder);
+            byte[] registered = TrackRegistration.Shared(target, original, registration, layout.Folder, night);
             string staged = Path.Combine(stage, target.Replace('/', '_'));
             File.WriteAllBytes(staged, registered);
             yield return (new(target, dependency.Sha256, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(registered)), File.GetAttributes(path)), staged);
@@ -119,6 +119,9 @@ public static class ExternalSession
         // Stock files from the player's own game (pinned and checked above), staged and recovered like packed files.
         var condition = pack.Condition(layoutId);
         var lighting = condition?.Lighting;
+        // A night condition's values go to the night lighting file, which the game reads for a night track model.
+        bool night = condition?.Night == true;
+        string lightingTarget = $"tracks/usa/{layout.Folder}/{(night ? "night_lighting.xml" : "lighting.xml")}";
         foreach (var listed in layout.Borrow ?? [])
         {
             cancel.ThrowIfCancellationRequested();
@@ -126,7 +129,7 @@ public static class ExternalSession
             var borrow = condition?.Borrow?.SingleOrDefault(b => b.Target == listed.Target) ?? listed;
             if (File.Exists(SafeFiles.Inside(game, borrow.Target))) throw new IOException("External track destination already exists; it was preserved: " + borrow.Target);
             var dependency = pack.Manifest.Dependencies.Single(d => d.Path == borrow.Source);
-            if (lighting is { Count: > 0 } && borrow.Target == $"tracks/usa/{layout.Folder}/lighting.xml")
+            if (lighting is { Count: > 0 } && borrow.Target == lightingTarget)
             {
                 // The selected condition: the player's own lighting with the condition's values, staged for the journal.
                 if (stage is null) throw new IOException("External track conditions need a staging folder.");
@@ -145,7 +148,7 @@ public static class ExternalSession
         if (layout.Registration is not null)
         {
             if (stage is null) throw new IOException("External track registration needs a staging folder.");
-            foreach (var write in RegisteredWrites(game, pack, layout, stage, cancel)) yield return write;
+            foreach (var write in RegisteredWrites(game, pack, layout, stage, cancel, night)) yield return write;
         }
         foreach (var item in layout.Session)
         {

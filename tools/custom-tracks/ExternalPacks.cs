@@ -17,7 +17,10 @@ public sealed record ExternalSplice(string Target, string Source, long Offset, i
 // and Borrow takes some of the layout's borrowed files from other pinned stock files (e.g. another venue's sky.pssg).
 // The first condition keeps the layout's own id; each other one is listed as its own layout, <layout>-<condition>,
 // over the same installed files (its own best times and replays).
-public sealed record ExternalCondition(string Id, string Name, Dictionary<string, string>? Lighting = null, ExternalBorrow[]? Borrow = null);
+// Night: the session's registered track model is a night one (the game then reads the layout's night_lighting.xml
+// and night_effects.xml, lights the cars' lamps and the track's floodlights), and Lighting sets the borrowed
+// night_lighting.xml instead of lighting.xml.
+public sealed record ExternalCondition(string Id, string Name, Dictionary<string, string>? Lighting = null, ExternalBorrow[]? Borrow = null, bool Night = false);
 public sealed record ExternalLayout(string Id, string Name, string Folder, string Condition,
     string Discipline, bool Circuit, int MaximumOpponents, ExternalReplacement[] Session,
     string RaceStart = "grid", ExternalReplacement[]? RaceSession = null,
@@ -393,11 +396,16 @@ public static class ExternalPacks
             if (conditions.Length is < 2 or > 8 || conditions.Any(c => c is null || !Slug(c.Id) || !Text(c.Name, 40) || c.Name != c.Name.Trim()) ||
                 conditions.Select(c => c.Id).Distinct().Count() != conditions.Length || conditions.Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != conditions.Length)
                 throw new IOException("Invalid external layout conditions.");
-            string lighting = $"tracks/usa/{layout.Folder}/lighting.xml";
             foreach (var condition in conditions)
             {
                 if (condition != conditions[0] && (!Slug(layout.Id + "-" + condition.Id) || !listed.Add(layout.Id + "-" + condition.Id)))
                     throw new IOException("An external condition's layout id is too long or already used: " + layout.Id + "-" + condition.Id);
+                // The lighting file the game reads for this condition: a night track model reads its night files.
+                string lighting = $"tracks/usa/{layout.Folder}/{(condition.Night ? "night_lighting.xml" : "lighting.xml")}";
+                // A night condition: the model is registered at launch, and the layout supplies both night files.
+                if (condition.Night && (layout.Registration is null || new[] { "night_lighting.xml", "night_effects.xml" }.Any(name =>
+                        layout.Borrow?.Any(b => b.Target == $"tracks/usa/{layout.Folder}/{name}") != true && !m.Files.Any(f => f.Path == $"payload/tracks/usa/{layout.Folder}/{name}"))))
+                    throw new IOException("An external night condition needs launch-time registration, night_lighting.xml and night_effects.xml: " + condition.Name);
                 // Another pinned stock source for one of the layout's own borrowed targets.
                 if (condition.Borrow is { } swaps && (swaps.Length > 16 || swaps.Any(b => b is null || layout.Borrow?.Any(l => l.Target == b.Target) != true ||
                         !m.Dependencies.Any(d => d.Path == b.Source) || !DataExtension(b.Source) || Path.GetExtension(b.Source) != Path.GetExtension(b.Target) ||
@@ -407,7 +415,7 @@ public static class ExternalPacks
                     throw new IOException("Invalid external condition borrowed files: " + condition.Name);
                 if (condition.Lighting is not { Count: > 0 } values) continue;
                 // Values only for the borrowed stock lighting file, patched at launch; never a packed file.
-                if (layout.Borrow?.Any(b => b.Target == lighting && b.Source.EndsWith("/lighting.xml", StringComparison.Ordinal)) != true || values.Count > 64 ||
+                if (layout.Borrow?.Any(b => b.Target == lighting && b.Source.EndsWith(condition.Night ? "/night_lighting.xml" : "/lighting.xml", StringComparison.Ordinal)) != true || values.Count > 64 ||
                     values.Any(v => !Regex.IsMatch(v.Key, "^[A-Za-z_][A-Za-z0-9_]{0,63}$") || !ExternalLighting.Value(v.Value)))
                     throw new IOException("Invalid external condition lighting: " + condition.Name);
             }
