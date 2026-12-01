@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Normal Launch and CUSTOM cars:** choosing **Normal Launch** with **CUSTOM cars** on left **Launch** greyed out, because CUSTOM cars only work in Direct practice and Race. Normal Launch now switches CUSTOM cars off and hides the car class, car, livery and CUSTOM cars rows, since the game's own menus choose the car. Direct practice and Race show them again; turn CUSTOM cars back on there if you want them. The CUSTOM tracks panel keeps its own car choice. Checked with automated launcher checks; not yet checked by hand.
+
 ## 0.18.38 — 2026-12-01 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.38)

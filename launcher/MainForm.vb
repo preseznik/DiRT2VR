@@ -520,6 +520,7 @@ Public Class MainForm
                                                               content.Controls.Remove(columns)
                                                           ElseIf Not content.Controls.Contains(columns) Then
                                                               content.Controls.Add(columns) : content.Controls.SetChildIndex(columns, 1)
+                                                              ApplyLaunchModeToCars()
                                                           End If
                                                           RefreshOpponentHint()
                                                       End Sub
@@ -588,6 +589,7 @@ Public Class MainForm
             If carChoice.SelectedIndex < 0 AndAlso carChoice.Items.Count > 0 Then carChoice.SelectedIndex = 0
         End If
         AddHandler launchMode.SelectedIndexChanged, Sub()
+                                                        ApplyLaunchModeToCars()
                                                         For Each control In {eventChoice, trackChoice, carChoice}
                                                             control.Enabled = launchMode.SelectedIndex = 1 OrElse launchMode.SelectedIndex = 2
                                                         Next
@@ -607,6 +609,17 @@ Public Class MainForm
         AddHandler leaderboards.Click, Sub() SafeAction(Sub() ShowPracticeTimes())
         content.Controls.Add(recordActions)
         content.Controls.Add(HelpLink(Sub() ShowAbout(If(customTracks.CustomEnabled, "Custom tracks", "Getting started"))))
+    End Sub
+    ' Normal Launch uses the game's own car choice, so it hides the class, car, livery and CUSTOM cars rows. CUSTOM
+    ' cars can't launch the game's menus, so while this panel is shown Normal Launch also switches them off
+    ' (ProJict e3699964). The CUSTOM tracks panel keeps its own launch mode and car choice.
+    Private Sub ApplyLaunchModeToCars()
+        If customCars Is Nothing Then Return
+        Dim direct = launchMode.SelectedIndex = 1 OrElse launchMode.SelectedIndex = 2
+        For Each row In {customCars.ClassFilter.Parent, customCars.Parent, customCars.LiveryChoice.Parent, customCars.Options.Parent}
+            If row IsNot Nothing Then row.Visible = direct
+        Next
+        If Not direct AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled) Then customCars.TurnOffCustom()
     End Sub
     Private Sub ShowPracticeTimes(Optional trackId As String = "", Optional carCode As String = "")
         Using dialog As New PracticeTimesForm(context, trackId, carCode)

@@ -76,6 +76,10 @@ Public Class CustomCarSelection
             Return Not CustomEnabled OrElse (ready AndAlso Not CustomCarService.Building)
         End Get
     End Property
+    ' Normal Launch can't use CUSTOM cars: the host switches them off, saved as the switch itself would.
+    Public Sub TurnOffCustom()
+        If toggle.Checked Then toggle.Checked = False
+    End Sub
     Public Function CanLaunch(track As String, mode As String, Optional vr As Boolean = False, Optional opponents As Integer = -1) As Boolean
         Return LaunchBlockReason(track, mode, vr, opponents) = ""
     End Function
