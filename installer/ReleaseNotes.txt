@@ -2,7 +2,7 @@ DiRT2VR 0.18.39 — Experimental
 
 LATEST CHANGES (since 0.18.38)
 
-- Fixed: since the SteamVR 2.19 update, menus, loading screens and other flat pictures shook inside their screen in the headset when you moved your head, even on still screens. DiRT2VR now draws the flat screen into the headset picture itself, like 3D scenes. Checked in a headset with SteamVR 2.19.6; not yet checked in VR LAN.
+- Fixed: since the SteamVR 2.19 update, menus, loading screens and other flat pictures shook inside their screen in the headset when you moved your head, even on still screens. DiRT2VR now draws the flat screen into the headset picture itself, like 3D scenes. Checked in a headset with SteamVR 2.19.6.
 - Normal Launch now switches CUSTOM cars off and hides the car choices, because the game's own menus choose the car there. Before, Normal Launch with CUSTOM cars on greyed out Launch. Direct practice and Race show the car choices again.
 - External track packs can include a night lighting condition, with headlights, tail lights and the track's night lighting. Packs that use it need this version or later. Not yet checked in a headset.
 - Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
