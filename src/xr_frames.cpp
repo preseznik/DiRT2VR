@@ -177,9 +177,12 @@ bool XrFrames::Tick(const Draw& draw,const Prepare& prepare,const Screen* screen
     std::array<double,4> acquireMs{},drawMs{},releaseMs{};
     if(!panel || !panel->enabled || !panel->draw) panel=nullptr;
     if(panel && !CreatePanel()) { Report("seat panel allocation failed"); if(panel->unavailable) panel->unavailable(); panel=nullptr; }
+    // A virtual-screen frame is a stereo frame: draw puts the flat image into each eye (ProJict
+    // b3565ce9). With SteamVR 2.19.6, its picture shook on head movement as the runtime's quad layer.
+    if(screen) overlay=nullptr; // Menus have no cockpit HUD.
     std::array<XrCompositionLayerProjectionView,2> projectionViews{{{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}}};
-    for(unsigned i=0;valid && i<(panel ? 4u : screen ? 1u : overlay ? 3u : 2u);++i) {
-        if((screen && (i==1 || i==2)) || (i==2 && !overlay)) continue;
+    for(unsigned i=0;valid && i<(panel ? 4u : overlay ? 3u : 2u);++i) {
+        if(i==2 && !overlay) continue;
         const auto acquireStarted=stamp();
         auto& eye=eyes_[i]; uint32_t index{};
         XrSwapchainImageAcquireInfo acquire{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
@@ -217,12 +220,6 @@ bool XrFrames::Tick(const Draw& draw,const Prepare& prepare,const Screen* screen
     }
     XrCompositionLayerProjection projection{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
     projection.space=space_; projection.viewCount=2; projection.views=projectionViews.data();
-    XrCompositionLayerQuad quad{XR_TYPE_COMPOSITION_LAYER_QUAD};
-    if(screen) {
-        quad.space=space_; quad.eyeVisibility=XR_EYE_VISIBILITY_BOTH;
-        quad.subImage=projectionViews[0].subImage;
-        quad.pose=screen->pose; quad.size=screen->size;
-    }
     XrCompositionLayerQuad hud{XR_TYPE_COMPOSITION_LAYER_QUAD};
     if(overlay) {
         hud.space=space_; hud.eyeVisibility=XR_EYE_VISIBILITY_BOTH;
@@ -243,7 +240,6 @@ bool XrFrames::Tick(const Draw& draw,const Prepare& prepare,const Screen* screen
     if(overlay) layers[layerCount++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&hud);
     if(panel) layers[layerCount++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&seat);
     if(top) layers[layerCount++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(top);
-    if(screen) layers[0]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&quad);
     if(valid) { end.layerCount=layerCount; end.layers=layers; }
     const auto endStarted=stamp();
     if(!Check(xrEndFrame(session_,&end),"xrEndFrame")) { exiting_=true; return false; }

@@ -30,6 +30,7 @@ public:
     struct Overlay : Screen { Draw draw; bool enabled=true; std::function<void()> unavailable; };
     ~XrFrames();
     bool Initialize(XrInstance instance,XrSystemId system,XrSession session,ID3D11Device* device,float scale,float fovScale=1.f,uint32_t hudWidth=1600,uint32_t hudHeight=1200);
+    // screen: a flat virtual-screen frame (full FOV, no HUD); draw renders the screen into both eyes.
     // top: an optional caller-owned quad submitted above every other layer.
     bool Tick(const Draw& draw,const Prepare& prepare={},const Screen* screen=nullptr,const Overlay* overlay=nullptr,const Overlay* panel=nullptr,
               const XrCompositionLayerQuad* top=nullptr);

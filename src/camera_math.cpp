@@ -50,6 +50,25 @@ XrPosef ScreenPose(const XrPosef& reference,float distance) {
     const auto offset=Rotate(q,{0,0,-distance});
     return {q,{reference.position.x+offset.x,reference.position.y+offset.y,reference.position.z+offset.z}};
 }
+std::array<XrVector4f,4> QuadClipCorners(const XrView& eye,const XrPosef& pose,XrExtent2Df size,float nearPlane,float farPlane) {
+    for(float angle:{eye.fov.angleLeft,eye.fov.angleRight,eye.fov.angleUp,eye.fov.angleDown})
+        if(!std::isfinite(angle) || std::abs(angle)>1.55f) throw std::runtime_error("invalid eye FOV");
+    const float l=std::tan(eye.fov.angleLeft),r=std::tan(eye.fov.angleRight),u=std::tan(eye.fov.angleUp),d=std::tan(eye.fov.angleDown);
+    if(r-l<.01f || u-d<.01f || !(nearPlane>0) || !(farPlane>nearPlane) || !(size.width>0) || !(size.height>0) ||
+       !std::isfinite(size.width) || !std::isfinite(size.height)) throw std::runtime_error("invalid quad view");
+    const auto q=Normalize(pose.orientation),e=Normalize(eye.pose.orientation);
+    const XrQuaternionf inverse{-e.x,-e.y,-e.z,e.w};
+    std::array<XrVector4f,4> corners{};
+    for(unsigned i=0;i<4;++i) {
+        const auto offset=Rotate(q,{(i&1 ? .5f : -.5f)*size.width,(i&2 ? -.5f : .5f)*size.height,0});
+        // In view space the eye looks down -z; clip w is the distance ahead.
+        const auto v=Rotate(inverse,{pose.position.x+offset.x-eye.pose.position.x,pose.position.y+offset.y-eye.pose.position.y,
+                                     pose.position.z+offset.z-eye.pose.position.z});
+        if(!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z)) throw std::runtime_error("invalid quad position");
+        corners[i]={(2*v.x+(r+l)*v.z)/(r-l),(2*v.y+(u+d)*v.z)/(u-d),(farPlane*v.z+nearPlane*farPlane)/(nearPlane-farPlane),-v.z};
+    }
+    return corners;
+}
 XrPosef OffsetPose(const XrPosef& pose,XrVector3f localOffset) {
     const auto q=Normalize(pose.orientation);
     const auto offset=Rotate(q,localOffset);

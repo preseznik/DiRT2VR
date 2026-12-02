@@ -7,6 +7,7 @@
 #include "terrain_registry.h"
 #include "pikes_scope.h"
 #include "eye_pair.h"
+#include "virtual_screen.h"
 #include "eye_probe.h"
 #include "camera_math.h"
 #include "scene_camera.h"
@@ -1016,10 +1017,11 @@ void HeadsetScreen() {
     if(!SeatScreenFrame(back.Get())) SeatInactive();
     D3D11_TEXTURE2D_DESC desc{}; back->GetDesc(&desc);
     XrFrames::Screen screen; screen.size.height=screen.size.width*desc.Height/desc.Width;
-    static EyePair image;
+    static VirtualScreen image;
     xrTickFrame=f;
-    const bool submitted=gameXr->Tick([&](unsigned,const XrView&,ID3D11RenderTargetView* target,uint32_t w,uint32_t h) {
-        if(FAILED(image.Capture(back.Get(),0,f)) || !gameXr->CopyEye(0,image.Texture(0),target,w,h))
+    const bool submitted=gameXr->Tick([&](unsigned eye,const XrView& view,ID3D11RenderTargetView* target,uint32_t w,uint32_t h) {
+        // Drawn into each eye like the 3D scene (ProJict b3565ce9), at the screen's place in the room.
+        if((eye==0 && !image.Update(back.Get())) || !image.Draw(target,w,h,QuadClipCorners(view,screen.pose,screen.size)))
             throw std::runtime_error("virtual screen copy");
     },[&](const std::array<XrView,2>& views) {
         PrepareHeadsetViews(views); screen.pose=ScreenPose(headsetReference,2.f);
@@ -1036,7 +1038,7 @@ void HeadsetScreen() {
         requestedCaptureFrame=~uint64_t{};
     }
     static uint64_t visible=0;
-    if(DetailedTrace() && submitted && gameXr->Visible() && ++visible==120) ScreenshotTexture(image.Texture(0),910001);
+    if(DetailedTrace() && submitted && gameXr->Visible() && ++visible==120) ScreenshotTexture(back.Get(),910001);
 }
 bool InnerReplayEnabled() {
     static const bool enabled=[] { wchar_t value[16]{}; return GetEnvironmentVariableW(L"DIRT2VR_INNER_REPLAY",value,16)>0 && wcscmp(value,L"1")==0; }();

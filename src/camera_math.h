@@ -8,6 +8,9 @@ XrPosef CenterPose(const std::array<XrView,2>& views);
 XrPosef RecenterPose(const XrPosef& center,const XrPosef& previous);
 XrPosef RelativePose(const XrPosef& reference,const XrPosef& eye);
 XrPosef ScreenPose(const XrPosef& reference,float distance);
+// Clip-space corners (top-left, top-right, bottom-left, bottom-right) of a quad of this size at
+// pose, as the eye sees it; D3D depth from nearPlane to farPlane metres.
+std::array<XrVector4f,4> QuadClipCorners(const XrView& eye,const XrPosef& pose,XrExtent2Df size,float nearPlane=.05f,float farPlane=100.f);
 // Translate in the pose's local axes (e.g. a simulated eye on a turned head).
 XrPosef OffsetPose(const XrPosef& pose,XrVector3f localOffset);
 // Conservative prototype filter, not a complete game-state/camera-type API.
