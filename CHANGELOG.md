@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.18.39 — 2026-12-02 — Experimental
+
+Changes since 0.18.38, the last published release.
+
 - **Flat screens shaking in the headset:** after the SteamVR 2.19 update, menus, loading screens and other flat pictures on the virtual screen shook inside their panel when you moved your head, even when the picture was still. 3D scenes were not affected. DiRT2VR now draws the virtual screen into the headset picture itself, the same way it draws 3D scenes, instead of handing SteamVR a separate panel. The screen keeps its place and size. Checked in a headset (HP Reverb G2, SteamVR 2.19.6): the shaking is gone. Not yet checked in a VR LAN session.
 
 - **Normal Launch and CUSTOM cars:** choosing **Normal Launch** with **CUSTOM cars** on left **Launch** greyed out, because CUSTOM cars only work in Direct practice and Race. Normal Launch now switches CUSTOM cars off and hides the car class, car, livery and CUSTOM cars rows, since the game's own menus choose the car. Direct practice and Race show them again; turn CUSTOM cars back on there if you want them. The CUSTOM tracks panel keeps its own car choice. Checked with automated launcher checks; not yet checked by hand.

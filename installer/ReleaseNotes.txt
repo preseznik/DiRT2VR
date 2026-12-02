@@ -1,8 +1,10 @@
-DiRT2VR 0.18.38 — Experimental
+DiRT2VR 0.18.39 — Experimental
 
-LATEST CHANGES (since 0.18.37)
+LATEST CHANGES (since 0.18.38)
 
-- Fixed: with 3D menus and VR Particles on, the view outside the RV was smeared sideways again when the heat haze from the fire barrels or barbecues was in view, for example when looking toward the car table. The view now stays sharp in every direction. Not yet checked in a headset.
+- Fixed: since the SteamVR 2.19 update, menus, loading screens and other flat pictures shook inside their screen in the headset when you moved your head, even on still screens. DiRT2VR now draws the flat screen into the headset picture itself, like 3D scenes. Checked in a headset with SteamVR 2.19.6; not yet checked in VR LAN.
+- Normal Launch now switches CUSTOM cars off and hides the car choices, because the game's own menus choose the car there. Before, Normal Launch with CUSTOM cars on greyed out Launch. Direct practice and Race show the car choices again.
+- External track packs can include a night lighting condition, with headlights, tail lights and the track's night lighting. Packs that use it need this version or later. Not yet checked in a headset.
 - Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
 - If you see it, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens, then attach that session's folder from Open logs.
 
@@ -10,6 +12,10 @@ LATEST CHANGES (since 0.18.37)
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.38 — Experimental (changes since 0.18.37)
+
+- Fixed the sideways blur outside the RV with 3D menus and VR Particles on.
 
 0.18.37 — Experimental (changes since 0.18.36)
 
