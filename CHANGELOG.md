@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.18.40 — 2026-12-02 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.40)
+
 Changes since 0.18.38, the last published release. These changes were first packaged as 0.18.39, which was not published.
 
 - **Flat screens shaking in the headset:** after the SteamVR 2.19 update, menus, loading screens and other flat pictures on the virtual screen shook inside their panel when you moved your head, even when the picture was still. 3D scenes were not affected. DiRT2VR now draws the virtual screen into the headset picture itself, the same way it draws 3D scenes, instead of handing SteamVR a separate panel. The screen keeps its place and size. Checked in a headset (HP Reverb G2, SteamVR 2.19.6): the shaking is gone.
