@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Normal Launch hides Best times:** since 0.18.40, Normal Launch hides the car choices, but it still showed **Best times…** for the track and car picked for Direct practice and Race, which Normal Launch doesn't use. That button is now hidden in Normal Launch too and returns in Direct practice and Race. **Leaderboards…** still shows every saved time. Checked with automated launcher checks.
+
 ## 0.18.40 — 2026-12-02 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.40)

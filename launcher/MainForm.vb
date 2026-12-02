@@ -610,13 +610,14 @@ Public Class MainForm
         content.Controls.Add(recordActions)
         content.Controls.Add(HelpLink(Sub() ShowAbout(If(customTracks.CustomEnabled, "Custom tracks", "Getting started"))))
     End Sub
-    ' Normal Launch uses the game's own car choice, so it hides the class, car, livery and CUSTOM cars rows. CUSTOM
-    ' cars can't launch the game's menus, so while this panel is shown Normal Launch also switches them off
-    ' (ProJict e3699964). The CUSTOM tracks panel keeps its own launch mode and car choice.
+    ' Normal Launch uses the game's own car choice, so it hides the class, car, livery and CUSTOM cars rows, and
+    ' Best times for the selected track and car. CUSTOM cars can't launch the game's menus, so while this panel is
+    ' shown Normal Launch also switches them off (ProJict e3699964). The CUSTOM tracks panel keeps its own launch
+    ' mode and car choice. Leaderboards stays: it isn't tied to the selection.
     Private Sub ApplyLaunchModeToCars()
         If customCars Is Nothing Then Return
         Dim direct = launchMode.SelectedIndex = 1 OrElse launchMode.SelectedIndex = 2
-        For Each row In {customCars.ClassFilter.Parent, customCars.Parent, customCars.LiveryChoice.Parent, customCars.Options.Parent}
+        For Each row In {customCars.ClassFilter.Parent, customCars.Parent, customCars.LiveryChoice.Parent, customCars.Options.Parent, bestTimes.Parent}
             If row IsNot Nothing Then row.Visible = direct
         Next
         If Not direct AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled) Then customCars.TurnOffCustom()
