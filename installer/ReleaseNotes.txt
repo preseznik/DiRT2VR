@@ -1,4 +1,4 @@
-DiRT2VR 0.18.39 — Experimental
+DiRT2VR 0.18.40 — Experimental
 
 LATEST CHANGES (since 0.18.38)
 
