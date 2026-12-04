@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.18.43 — 2026-12-04 — Experimental
+
+Changes since 0.18.42, the last published release.
+
 - **D-BOX motion seats keep moving with controller rumble on:** since 0.18.42, Engine or Braking rumble sent the game's motion output to DiRT2VR instead of D-BOX's software, so a D-BOX seat got no motion in launcher sessions. With D-BOX's software installed and the game's motion output set to D-BOX (`ip="dbox"`), the launcher now leaves that setting alone: the seat keeps moving, and there is no engine or braking rumble in that session; the session log says why. Strength still works. Without D-BOX's software nothing changes. Checked with automated tests; not checked with a D-BOX seat.
 
 ## 0.18.42 — 2026-12-04 — Experimental
