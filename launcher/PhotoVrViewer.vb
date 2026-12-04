@@ -16,8 +16,18 @@ Public NotInheritable Class PhotoVrViewer
         Return executable
     End Function
 
+    ' The viewer's argument for what a side-by-side photo shows: as in the launcher's viewer.
+    Public Shared Function ViewArgument(view As StereoView) As String
+        Select Case view
+            Case StereoView.LeftEye : Return "left"
+            Case StereoView.RightEye : Return "right"
+            Case StereoView.CrossEyed : Return "swapped"
+            Case Else : Return "sbs"
+        End Select
+    End Function
+
     ' Returns False when the player cancelled the VR runtime choice.
-    Public Shared Function Show(context As InstallContext, settings As VrSettings, paths As IList(Of String), index As Integer) As Boolean
+    Public Shared Function Show(context As InstallContext, settings As VrSettings, paths As IList(Of String), index As Integer, view As StereoView) As Boolean
         If paths Is Nothing OrElse paths.Count = 0 Then Return False
         Dim executable = Verified(context.GameRoot)
         Dim runtime = VrRuntime.Choose(context, settings)
@@ -28,6 +38,7 @@ Public NotInheritable Class PhotoVrViewer
         Dim start As New ProcessStartInfo(executable) With {.UseShellExecute = False, .WorkingDirectory = IO.Path.GetDirectoryName(executable)}
         start.ArgumentList.Add("--list") : start.ArgumentList.Add(list)
         start.ArgumentList.Add("--index") : start.ArgumentList.Add(Math.Clamp(index, 0, paths.Count - 1).ToString(Globalization.CultureInfo.InvariantCulture))
+        start.ArgumentList.Add("--view") : start.ArgumentList.Add(ViewArgument(view))
         runtime.Configure(start)
         Dim viewer = Process.Start(start)
         viewer.EnableRaisingEvents = True

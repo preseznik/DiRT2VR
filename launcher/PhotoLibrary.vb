@@ -97,8 +97,9 @@ Public Class PhotoPanel
     Private ReadOnly message As New Label With {.AutoSize = True, .UseMnemonic = False, .Name = "PhotoStatus"}
     Private ReadOnly viewButton As New Button With {.Text = "View", .AutoSize = True, .Name = "ViewPhoto"}
     Private ReadOnly vrButton As New Button With {.Text = "View in VR", .AutoSize = True, .Name = "ViewPhotoInVr"}
-    ' Shows photos in the headset (set by the launcher window): the list and the one to start with.
-    Public ShowInVr As Action(Of List(Of String), Integer)
+    ' Shows photos in the headset (set by the launcher window): the list, the one to start with and
+    ' what side-by-side photos show.
+    Public ShowInVr As Action(Of List(Of String), Integer, StereoView)
     Private ReadOnly openButton As New Button With {.Text = "Open", .AutoSize = True, .Name = "OpenPhoto"}
     Private ReadOnly showButton As New Button With {.Text = "Show in folder", .AutoSize = True, .Name = "ShowPhoto"}
     Private ReadOnly copyButton As New Button With {.Text = "Copy", .AutoSize = True, .Name = "CopyPhoto"}
@@ -124,7 +125,7 @@ Public Class PhotoPanel
         AddHandler viewButton.Click, Sub() ShowViewer()
         AddHandler vrButton.Click, Sub()
                                        Dim all = grid.Items.Cast(Of ListViewItem)().Select(Function(i) CStr(i.Tag)).ToList()
-                                       If Selected.Count > 0 AndAlso ShowInVr IsNot Nothing Then ShowInVr.Invoke(all, all.IndexOf(Selected.First()))
+                                       If Selected.Count > 0 AndAlso ShowInVr IsNot Nothing Then ShowInVr.Invoke(all, all.IndexOf(Selected.First()), StereoView.SideBySide)
                                    End Sub
         AddHandler openButton.Click, Sub() Run(Sub() Process.Start(New ProcessStartInfo(Selected.First()) With {.UseShellExecute = True}))
         AddHandler showButton.Click, Sub() Run(Sub() Process.Start("explorer.exe", "/select,""" & Selected.First() & """"))
@@ -270,7 +271,7 @@ Public Class PhotoViewer
     Private ReadOnly paths As List(Of String)
     Private index As Integer
     Private photo As Bitmap
-    Public ShowInVr As Action(Of List(Of String), Integer)
+    Public ShowInVr As Action(Of List(Of String), Integer, StereoView)
     Private ReadOnly picture As New PictureBox With {.Dock = DockStyle.Fill, .SizeMode = PictureBoxSizeMode.Zoom, .BackColor = Color.Black, .Name = "PhotoView"}
     Private ReadOnly stereo As New ComboBox With {.DropDownStyle = ComboBoxStyle.DropDownList, .Width = 210, .Name = "StereoView", .AccessibleName = "Stereo view"}
     Private ReadOnly caption As New Label With {.AutoSize = True, .UseMnemonic = False, .Margin = New Padding(12, 8, 12, 0), .Name = "PhotoCaption"}
@@ -297,7 +298,8 @@ Public Class PhotoViewer
         AddHandler full.Click, Sub() ToggleFullScreen()
         AddHandler open.Click, Sub() Process.Start(New ProcessStartInfo(paths(index)) With {.UseShellExecute = True})
         AddHandler vr.Click, Sub()
-                                 If ShowInVr IsNot Nothing AndAlso paths.Count > 0 Then ShowInVr.Invoke(paths, index)
+                                 ' In the headset as chosen here: 3D, one eye, or the eyes swapped.
+                                 If ShowInVr IsNot Nothing AndAlso paths.Count > 0 Then ShowInVr.Invoke(paths, index, CType(stereo.SelectedIndex, StereoView))
                              End Sub
         AddHandler delete.Click, Sub() DeleteCurrent()
         AddHandler close.Click, Sub() Me.Close()

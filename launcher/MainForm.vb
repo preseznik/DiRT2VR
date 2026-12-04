@@ -489,10 +489,10 @@ Public Class MainForm
         Dim photoPage As New TabPage("Photos") With {.AutoScroll = True, .UseVisualStyleBackColor = False}
         Dim photoContent As New VerticalStack With {.Dock = DockStyle.Top, .Padding = content.Padding}
         Dim photos As New PhotoPanel()
-        photos.ShowInVr = Sub(list, index)
+        photos.ShowInVr = Sub(list, index, view)
                               Try
                                   SaveSettings()
-                                  PhotoVrViewer.Show(context, settings, list, index)
+                                  PhotoVrViewer.Show(context, settings, list, index, view)
                               Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is System.ComponentModel.Win32Exception
                                   MessageBox.Show(Me, ex.Message, "View in VR", MessageBoxButtons.OK, MessageBoxIcon.Warning)
                               End Try

@@ -99,8 +99,8 @@ The game's menu camera animations still move the view; disable this option if un
 
 ### Chase replays (Experimental)
 
-Enable **Advanced → Graphics → 3D chase replays**, save and relaunch VR for stereo depth and head tracking in replay chase views. It starts off and works independently of **3D beyond the cockpit**. Cinematic replay angles stay on the flat screen; Toggle VR also returns to the flat screen.
+Enable **Advanced → Graphics → 3D chase replays**, save and relaunch VR for stereo depth and head tracking in replay chase views. It starts off and works independently of **3D beyond the cockpit**. With it on, replays in VR start in the near chase view, so they are in 3D from the first frame, instead of on the cinematic angles. Cinematic replay angles stay on the flat screen; Toggle VR also returns to the flat screen.
 
 For orbit and zoom on desktop or in VR, enable **Controls → General → Chase camera → Free look**. The same mouse activation, sensitivity and invert settings apply. Orbit and zoom work during playback and while the replay is paused. Pausing playback holds the angle rather than returning behind the car; opening the game menu or switching away suspends input.
 
-Use the game's **replay camera next/previous** controls to choose a chase view or return to cinematic angles (default **F8/F7**, or Xbox **RB/LB**). These are the replay controls, not the driving Change camera action. Choose **Full Replay** after finishing Direct Practice or Race, or play a saved recording from **Launcher → Replays**. Only chase replay cameras support 3D; cinematic angles remain on the flat screen. See also [Controls → Replay controls](controls.md#replay-controls).
+Use the game's **replay camera next/previous** controls to choose another chase view or return to cinematic angles (default **F8/F7**, or Xbox **RB/LB**). These are the replay controls, not the driving Change camera action. Choose **Full Replay** after finishing Direct Practice or Race, or play a saved recording from **Launcher → Replays**. Only chase replay cameras support 3D; cinematic angles remain on the flat screen. See also [Controls → Replay controls](controls.md#replay-controls).

@@ -1,7 +1,10 @@
 // DiRT2VR photo viewer: shows saved Photo Mode pictures in the headset. A side-by-side (-SBS) photo
 // gives each eye its own half with the field of view it was taken with (from the -SBS.json beside it),
 // so it is seen in 3D at its real size. Other photos are shown on a large screen in front of you.
-// Usage: photo_viewer.exe --list <UTF-8 file, one photo path per line> [--index N] [--log <file>]
+// --view picks what a side-by-side photo shows, as the launcher's viewer does: sbs (each eye its own
+// half, the default), left or right (that half to both eyes, flat) or swapped (each eye the other's).
+// Usage: photo_viewer.exe --list <UTF-8 file, one photo path per line> [--index N]
+//        [--view sbs|left|right|swapped] [--log <file>]
 #include <windows.h>
 #include <shellapi.h>
 #include <d3d11.h>
@@ -86,14 +89,33 @@ bool LoadPhoto(IWICImagingFactory* wic,const std::wstring& path,Photo& out) {
 }
 
 // ---- Window -----------------------------------------------------------------------------------------
+enum class StereoView { SideBySide,LeftEye,RightEye,Swapped };
 struct State {
     std::vector<std::wstring> paths;
     int index{};
     Photo photo;
+    StereoView view{StereoView::SideBySide};
     bool loaded{},changed{true},recenter{true},quit{};
     std::wstring status=L"Starting VR…";
     HWND window{};
 } state;
+// The half of a side-by-side photo an eye (0 left, 1 right) is shown.
+unsigned SourceHalf(unsigned eye) {
+    switch(state.view) {
+    case StereoView::LeftEye: return 0;
+    case StereoView::RightEye: return 1;
+    case StereoView::Swapped: return 1-eye;
+    default: return eye;
+    }
+}
+const wchar_t* StereoViewName() {
+    switch(state.view) {
+    case StereoView::LeftEye: return L"left eye to both eyes (flat)";
+    case StereoView::RightEye: return L"right eye to both eyes (flat)";
+    case StereoView::Swapped: return L"cross-eyed (eyes swapped)";
+    default: return L"3D (side by side)";
+    }
+}
 void Step(int direction) {
     if(state.paths.empty())return;
     state.index=(state.index+direction+int(state.paths.size()))%int(state.paths.size());
@@ -113,15 +135,16 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         FillRect(dc,&client,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         const int textHeight=86;
         if(state.loaded && !state.photo.bgra.empty()) {
-            // Preview: the left eye of a side-by-side photo, or the whole picture.
+            // Preview: the half the left eye is shown of a side-by-side photo, or the whole picture.
             const int sourceWidth=int(state.photo.width/(state.photo.stereo?2:1)),sourceHeight=int(state.photo.height);
+            const int sourceLeft=state.photo.stereo?int(SourceHalf(0))*sourceWidth:0;
             const int areaWidth=client.right,areaHeight=std::max(1,int(client.bottom)-textHeight);
             const float scale=std::min(float(areaWidth)/sourceWidth,float(areaHeight)/sourceHeight);
             const int shownWidth=int(sourceWidth*scale),shownHeight=int(sourceHeight*scale);
             BITMAPINFO info{};info.bmiHeader.biSize=sizeof info.bmiHeader;info.bmiHeader.biWidth=int(state.photo.width);
             info.bmiHeader.biHeight=-int(state.photo.height);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
             SetStretchBltMode(dc,HALFTONE);
-            StretchDIBits(dc,(areaWidth-shownWidth)/2,(areaHeight-shownHeight)/2,shownWidth,shownHeight,0,0,sourceWidth,sourceHeight,state.photo.bgra.data(),&info,DIB_RGB_COLORS,SRCCOPY);
+            StretchDIBits(dc,(areaWidth-shownWidth)/2,(areaHeight-shownHeight)/2,shownWidth,shownHeight,sourceLeft,0,sourceWidth,sourceHeight,state.photo.bgra.data(),&info,DIB_RGB_COLORS,SRCCOPY);
         }
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,238,240));
         HFONT font=CreateFontW(-18,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
@@ -129,8 +152,8 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         std::wstring name=state.paths.empty()?L"":state.paths[state.index];
         name=name.substr(name.find_last_of(L"\\/")+1);
         wchar_t line[512]{};
-        swprintf_s(line,L"%d / %d   %s%s",state.index+1,int(state.paths.size()),name.c_str(),
-            !state.loaded?L"":state.photo.stereo?L"   ·   3D (side by side)":L"   ·   flat");
+        swprintf_s(line,L"%d / %d   %s%s%s",state.index+1,int(state.paths.size()),name.c_str(),
+            !state.loaded?L"":L"   ·   ",!state.loaded?L"":state.photo.stereo?StereoViewName():L"flat");
         RECT text{12,int(client.bottom)-textHeight+8,client.right-12,client.bottom};
         DrawTextW(dc,line,-1,&text,DT_LEFT|DT_SINGLELINE|DT_END_ELLIPSIS);
         text.top+=26;DrawTextW(dc,state.status.c_str(),-1,&text,DT_LEFT|DT_SINGLELINE|DT_END_ELLIPSIS);
@@ -302,7 +325,7 @@ void Frame(IWICImagingFactory* wic) {
         state.recenter=true; // Each photo straight ahead.
         state.status=state.loaded?(state.photo.stereo && !state.photo.viewFromFile?L"Showing in the headset (field of view not saved with this photo: shown at 90°).":L"Showing in the headset."):
             L"This photo could not be shown.";
-        Log("photo %d loaded=%d stereo=%d size=%ux%u view_from_file=%d",state.index,state.loaded,state.photo.stereo,state.photo.width,state.photo.height,state.photo.viewFromFile);
+        Log("photo %d loaded=%d stereo=%d size=%ux%u view_from_file=%d stereo_view=%d",state.index,state.loaded,state.photo.stereo,state.photo.width,state.photo.height,state.photo.viewFromFile,int(state.view));
         InvalidateRect(state.window,nullptr,FALSE);
     }
     XrCompositionLayerProjection projection{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
@@ -312,14 +335,16 @@ void Frame(IWICImagingFactory* wic) {
     if(frame.shouldRender && state.loaded && xr.anchored) {
         if(state.photo.stereo) {
             // Each eye as it was taken: its own picture, field of view and place, fixed in front of you.
+            // Another view gives an eye the other half, still with that half's own view.
             for(unsigned eye=0;eye<2;++eye) {
                 auto& v=views[eye];
-                const float side=(eye?.5f:-.5f)*state.photo.eyeDistance;
+                const unsigned source=SourceHalf(eye);
+                const float side=(source?.5f:-.5f)*state.photo.eyeDistance;
                 const XrVector3f offset=Rotate(xr.anchor.orientation,{side,0,0});
                 v.pose={xr.anchor.orientation,{xr.anchor.position.x+offset.x,xr.anchor.position.y+offset.y,xr.anchor.position.z+offset.z}};
-                const auto& t=state.photo.tangents[eye];
+                const auto& t=state.photo.tangents[source];
                 v.fov={std::atan(t[0]),std::atan(t[1]),std::atan(t[2]),std::atan(t[3])};
-                v.subImage.swapchain=xr.images[eye].chain;v.subImage.imageRect={{0,0},{xr.images[eye].width,xr.images[eye].height}};
+                v.subImage.swapchain=xr.images[source].chain;v.subImage.imageRect={{0,0},{xr.images[source].width,xr.images[source].height}};
             }
             projection.space=xr.local;projection.viewCount=2;projection.views=views.data();
             layers[layerCount++]=reinterpret_cast<const XrCompositionLayerBaseHeader*>(&projection);
@@ -360,6 +385,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
     for(int i=1;i+1<argc;++i) {
         if(!wcscmp(argv[i],L"--list"))list=argv[++i];
         else if(!wcscmp(argv[i],L"--index"))state.index=_wtoi(argv[++i]);
+        else if(!wcscmp(argv[i],L"--view")) {
+            const wchar_t* view=argv[++i];
+            state.view=!wcscmp(view,L"left")?StereoView::LeftEye:!wcscmp(view,L"right")?StereoView::RightEye:
+                !wcscmp(view,L"swapped")?StereoView::Swapped:StereoView::SideBySide;
+        }
         else if(!wcscmp(argv[i],L"--log"))logFile=_wfsopen(argv[++i],L"w",_SH_DENYWR); // Readable while it runs.
     }
     LocalFree(argv);
