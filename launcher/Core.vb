@@ -176,6 +176,7 @@ Public Class VrSettings
     Public Property ChaseInvertVertical As Boolean = True
     Public Property VrExtendedViews As Boolean = False
     Public Property VrReplayCameras As Boolean = False
+    Public Property VrReplayTrackside As Boolean = False
     Public Property VrTrailerMenus As Boolean = False
     Public Property VrPaddockZoom As Boolean = False
     Public Property ExtendedGrass As Boolean = True

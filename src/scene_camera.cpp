@@ -6,6 +6,7 @@
 #include "replay_camera.h"
 #include "photo_mode.h"
 #include "car_follow.h"
+#include "replay_trackside.h"
 #include <intrin.h>
 #include <MinHook.h>
 #include <array>
@@ -180,8 +181,10 @@ SceneCamera IdentifySceneCamera(const float* a,const float* b,uint64_t frame) {
     if(MatchingPhotoCamera(a,b) || MatchingLabCamera(a,b))return SceneCamera::Photo;
     if(MatchingTrailerCamera(a,b))return SceneCamera::Frontend;
     if(ReplayCamerasEnabled() && ObservedReplayPlayback().Available(GetTickCount64())) {
-        // The replay's own chase camera, or our chase view behind a followed car (F5/F6).
-        return ReplayStereoEnabled() && (MatchingReplayChaseCamera(a,b) || MatchingFollowCamera(a,b)) ? SceneCamera::ReplayChase : SceneCamera::Unknown;
+        // The replay's own chase camera, our chase view behind a followed car (F5/F6), or a
+        // cinematic shot as a place to stand (3D trackside replays).
+        return ReplayStereoEnabled() && (MatchingReplayChaseCamera(a,b) || MatchingFollowCamera(a,b) || MatchingTracksideCamera(a,b)) ?
+            SceneCamera::ReplayChase : SceneCamera::Unknown;
     }
     if(ExtendedViewsEnabled() && !LiveDrivingCameraState())return SceneCamera::Unknown;
     static const float cockpitNear=[] {
