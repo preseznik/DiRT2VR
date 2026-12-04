@@ -264,6 +264,7 @@ bool EnableRumble() {
         const wchar_t* reason=!wcscmp(value,L"extradata") ? L"the player's own motion telemetry has extradata below 3; set extradata=\"3\" in hardware_settings_config.xml" :
                               !wcscmp(value,L"port") ? L"the player's own motion telemetry has no usable port" :
                               !wcscmp(value,L"motion") ? L"hardware_settings_config.xml has no <motion> element" :
+                              !wcscmp(value,L"dbox") ? L"the game's motion output goes to D-BOX (ip=\"dbox\" with D-BOX's software on this PC) and is left as it is" :
                               !wcscmp(value,L"file") ? L"no hardware_settings_config.xml yet; run the game once" : value;
         Log("Rumble: no engine or braking rumble: %ls",reason);
     }

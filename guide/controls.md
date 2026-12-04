@@ -53,7 +53,8 @@ Only a controller you drive with rumbles: one whose sticks, triggers or buttons 
 
 Engine and braking rumble come from the game's motion telemetry (`<motion>` in `Documents\My Games\DiRT2\hardwaresettings\hardware_settings_config.xml`):
 
-- **Off, or the game's default `ip="dbox"`:** for the session, the launcher has the game send it to this PC on port 20799. DiRT2VR keeps it, so nothing goes on the network, and the launcher puts your file back afterwards. A D-BOX motion seat gets no motion while Engine or Braking is on, so set both to Off if you use one.
+- **Off, or the game's default `ip="dbox"`:** for the session, the launcher has the game send it to this PC on port 20799. DiRT2VR keeps it, so nothing goes on the network, and the launcher puts your file back afterwards.
+- **A D-BOX motion seat** (`ip="dbox"` with D-BOX's software installed on this PC): the launcher leaves the setting alone, so the seat keeps moving, and there is no engine or braking rumble. The session log says why. Strength still works.
 - **Your own telemetry with `extradata="3"`** (SimHub and the like): it is read and still sent to your program as before.
 - **Your own telemetry with a lower `extradata`:** there is no engine or braking rumble, and the session log says why. Set `extradata="3"` to get them. Strength still works.
 
