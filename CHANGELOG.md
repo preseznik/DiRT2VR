@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.18.42 — 2026-12-04 — Experimental
+
+Changes since 0.18.40, the last published release. These changes were first packaged as 0.18.41, which was not published.
+
 - **Controller rumble (experimental):** **Controls → Driving → Controller rumble** makes DiRT 2's weak Xbox controller rumble stronger (**Strength**, default 300%). It also adds rumble the game doesn't have: **Engine** on the light motor, rising with the revs and pulsing at the limiter, and **Braking** on the heavy motor, pulsing when a wheel locks. Engine and braking rumble come from the game's motion telemetry, which stays on this PC. If you already send telemetry with `extradata="3"` (SimHub and the like), it is read and still sent. Only a controller you drive with rumbles: DiRT 2 keeps rumbling the controller while you drive with a keyboard or wheel, and one left untouched for 20 seconds now stays quiet, the game's own rumble included. A D-BOX motion seat gets no motion while Engine or Braking is on. Works in Normal Launch, Practice, Race and HOST/JOIN, desktop (DX11) and VR. See [Controls](guide/controls.md#controller-rumble-experimental). Checked with automated tests, lab runs and drives with an Xbox controller: engine and braking rumble felt right, and the controller went quiet 20 seconds after switching to the keyboard.
 - **Normal Launch hides Best times:** since 0.18.40, Normal Launch hides the car choices, but it still showed **Best times…** for the track and car picked for Direct practice and Race, which Normal Launch doesn't use. That button is now hidden in Normal Launch too and returns in Direct practice and Race. **Leaderboards…** still shows every saved time. Checked with automated launcher checks and by hand in the launcher.
 

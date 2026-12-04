@@ -1,10 +1,15 @@
-DiRT2VR 0.18.40 — Experimental
+DiRT2VR 0.18.42 — Experimental
 
-LATEST CHANGES (since 0.18.38)
+LATEST CHANGES (since 0.18.40)
 
-- Fixed: since the SteamVR 2.19 update, menus, loading screens and other flat pictures shook inside their screen in the headset when you moved your head, even on still screens. DiRT2VR now draws the flat screen into the headset picture itself, like 3D scenes. Checked in a headset with SteamVR 2.19.6.
-- Normal Launch now switches CUSTOM cars off and hides the car choices, because the game's own menus choose the car there. Before, Normal Launch with CUSTOM cars on greyed out Launch. Direct practice and Race show the car choices again.
-- External track packs can include a night lighting condition, with headlights, tail lights and the track's night lighting. Packs that use it need this version or later. Not yet checked in a headset.
+- New: Controller rumble (experimental), under Controls → Driving.
+  - Strength makes DiRT 2's weak Xbox controller rumble stronger (default 300%).
+  - Engine and Braking add rumble the game doesn't have. The engine rises with the revs and pulses at the rev limiter. Braking pulses when a wheel locks.
+  - They use the game's motion telemetry, which stays on this PC. Telemetry you already send with extradata="3" (SimHub and the like) is still sent.
+  - Only a controller you drive with rumbles: one left untouched for 20 seconds goes quiet.
+  - A D-BOX motion seat gets no motion while Engine or Braking is on.
+  - Desktop requires DX11. Details are in the Controls guide.
+- Normal Launch now also hides Best times, which only applies to Direct practice and Race.
 - Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
 - If you see it, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens, then attach that session's folder from Open logs.
 
@@ -12,6 +17,10 @@ LATEST CHANGES (since 0.18.38)
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.40 — Experimental (changes since 0.18.38)
+
+- Flat screens no longer shake in the headset after the SteamVR 2.19 update, Normal Launch hides the car choices, and External track packs can have a night condition.
 
 0.18.38 — Experimental (changes since 0.18.37)
 
