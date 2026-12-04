@@ -23,7 +23,9 @@ Friend Module DirectVrLaunch
     Friend Sub ConfigurePrivateGame(start As ProcessStartInfo, run As String, settings As VrSettings, layers As IReadOnlyList(Of VrLayerBypass))
         Dim hardware = IO.Path.Combine(run, "Documents", "My Games", "DiRT2", "hardwaresettings", "hardware_settings_config.xml")
         Dim privateContext As New InstallContext(start.WorkingDirectory, run, hardware)
-        Call (New GraphicsTransaction(privateContext)).Prepare(settings, forceDx11:=True)
+        Dim graphics As New GraphicsTransaction(privateContext)
+        graphics.Prepare(settings, forceDx11:=True, rumble:=True)
         Session.ConfigureVrRenderer(start, settings, Nothing, run, layers)
+        RumbleLaunch.Configure(start, settings, graphics.Telemetry)
     End Sub
 End Module

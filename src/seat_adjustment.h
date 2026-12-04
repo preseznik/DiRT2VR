@@ -22,6 +22,7 @@ bool SeatWindowKey(UINT message,WPARAM key);
 bool SeatBlocksKey(unsigned virtualKey);
 bool SeatInputReady();
 bool EnableSeatInput();
+bool EnableXboxInput();
 void SeatFilterController(const GUID& device,bool keyboard,unsigned offset,unsigned type,void* value,unsigned bytes);
 void SeatFilterXbox(unsigned slot,WORD& buttons);
 }

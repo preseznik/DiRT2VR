@@ -268,7 +268,10 @@ Public Class GraphicsTransaction
             Return File.Exists(journalPath)
         End Get
     End Property
-    Public Sub Prepare(Optional settings As VrSettings = Nothing, Optional forceDx11 As Boolean = False)
+    ' This session's controller rumble telemetry (RumbleLaunch.Plan), from the last Prepare given
+    ' rumble settings; its <motion> changes are staged and restored with the others.
+    Public ReadOnly Property Telemetry As RumbleTelemetry
+    Public Sub Prepare(Optional settings As VrSettings = Nothing, Optional forceDx11 As Boolean = False, Optional rumble As Boolean = False)
         settings = If(settings, New VrSettings())
         settings.Validate()
         Dim specs As New List(Of String) From {$"crowd|enabled|{If(settings.VrCrowds, "true", "false")}", $"particles|enabled|{If(settings.VrParticles, "true", "false")}", $"shadows|enabled|{If(settings.VrShadows, "true", "false")}", "postprocess|quality|0", "cpu/threadStrategy|parallelUpdateRender|false", "dynamic_ambient_occ|enabled|false", $"graphics_card/resolution|width|{settings.RenderWidth}", $"graphics_card/resolution|height|{settings.RenderHeight}", "graphics_card/resolution|fullscreen|false", "graphics_card/resolution|vsync|0"}
@@ -289,21 +292,25 @@ Public Class GraphicsTransaction
             specs.Add(detail.Item1 & "|lod|" & {"0.5", "0.75", "1.0", "1.25", "1.5"}(detail.Item2 - 1))
             specs.Add(detail.Item1 & "|maxlod|" & If(detail.Item2 <= 2, "1", "0"))
         Next
-        PrepareChanges(specs)
+        PrepareChanges(specs, If(rumble, settings, Nothing))
     End Sub
-    Public Sub PrepareDesktop(Optional width As Integer = 0, Optional height As Integer = 0, Optional vsync As Boolean = True)
+    Public Sub PrepareDesktop(Optional width As Integer = 0, Optional height As Integer = 0, Optional vsync As Boolean = True, Optional rumble As VrSettings = Nothing)
         If width < 0 OrElse height < 0 OrElse (width = 0) <> (height = 0) Then Throw New IOException("The primary display has no usable resolution.")
         Dim changes As New List(Of String) From {"graphics_card/resolution|vsync|" & If(vsync, "1", "0")}
         If width > 0 Then changes.AddRange({$"graphics_card/resolution|width|{width}", $"graphics_card/resolution|height|{height}", "graphics_card/resolution|fullscreen|false"})
-        PrepareChanges(changes)
+        PrepareChanges(changes, rumble)
     End Sub
-    Private Sub PrepareChanges(specs As IEnumerable(Of String))
+    Private Sub PrepareChanges(specs As IEnumerable(Of String), rumble As VrSettings)
+        _Telemetry = Nothing
         context.RequireClosed()
         If Pending Then Throw New IOException("Graphics settings recovery is pending.")
         If Not File.Exists(context.GraphicsPath) Then Throw New IOException("Run DiRT 2 normally once to create graphics settings.")
         Dim original = File.ReadAllBytes(context.GraphicsPath)
         Dim document = XmlPatches.Read(original)
         Dim journal As New GraphicsJournal With {.Version = 2, .ReadOnlyFile = (File.GetAttributes(context.GraphicsPath) And FileAttributes.ReadOnly) <> 0}
+        ' Decided from the player's own <motion> before any change.
+        Dim telemetry = If(rumble Is Nothing, Nothing, RumbleLaunch.Plan(document, rumble))
+        If telemetry IsNot Nothing Then specs = specs.Concat(telemetry.Specs).ToList()
         For Each spec In specs
             Dim parts = spec.Split("|"c)
             Dim node = TryCast(document.SelectSingleNode("/hardware_settings_config/" & parts(0)), XmlElement)
@@ -318,6 +325,7 @@ Public Class GraphicsTransaction
         Files.SaveJson(journalPath, journal)
         If Files.Hash(context.GraphicsPath) <> journal.OriginalHash Then Throw New IOException("Graphics settings changed during preparation.")
         Files.AtomicWrite(context.GraphicsPath, modified)
+        _Telemetry = telemetry
     End Sub
     Public Sub Recover()
         context.RequireClosed()

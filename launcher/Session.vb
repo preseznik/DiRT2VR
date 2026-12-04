@@ -83,6 +83,8 @@ Public Class Session
     Private chosenEvent As NextEvent
     Private profile As ProfileSession
     Private filterSnapshot As String
+    ' Controller rumble's telemetry for this launch (GraphicsTransaction.Telemetry).
+    Private rumbleTelemetry As RumbleTelemetry
     Private ReadOnly replayId As String
     Private preparedReplay As PreparedReplay
     Private ReadOnly vrLayerBypasses As New List(Of VrLayerBypass)()
@@ -191,9 +193,11 @@ Public Class Session
                             If Screen.PrimaryScreen Is Nothing Then Throw New IOException("The primary display is unavailable.")
                             desktopBounds = Screen.PrimaryScreen.Bounds
                         End If
+                        rumbleTelemetry = Nothing
                         If File.Exists(context.GraphicsPath) OrElse settings.BorderlessDesktop Then
                             Progress("Applying desktop graphics settings…")
-                            graphics.PrepareDesktop(desktopBounds.GetValueOrDefault().Width, desktopBounds.GetValueOrDefault().Height, settings.DesktopVSync)
+                            graphics.PrepareDesktop(desktopBounds.GetValueOrDefault().Width, desktopBounds.GetValueOrDefault().Height, settings.DesktopVSync, settings)
+                            rumbleTelemetry = graphics.Telemetry
                         Else
                             ' Let a first Normal Launch create its graphics file; apply the preference on the next session.
                             displayWarning = "Run the game once to create graphics settings; desktop VSync will apply on your next launch."
@@ -249,7 +253,8 @@ Public Class Session
                         CarLiveries.Configure(start, context, settings)
                         CarLiveries.ConfigureOpponents(start, context, settings)
                         Progress("Applying VR graphics settings…")
-                        graphics.Prepare(settings)
+                        graphics.Prepare(settings, rumble:=True)
+                        rumbleTelemetry = graphics.Telemetry
                         Progress("Preparing the player profile…")
                         profile.Configure(start, settings.LaunchMode = "lan")
                         profile.Prepare(settings.LaunchMode = "lan")
@@ -509,6 +514,7 @@ Public Class Session
         ChaseCameraLaunch.Configure(start, settings)
         BackgroundPlayLaunch.Configure(start, settings)
         ForceFeedbackLaunch.Configure(start, settings)
+        RumbleLaunch.Configure(start, settings, rumbleTelemetry)
         AnisotropicFiltering.Configure(start, settings)
         GrassLaunch.Configure(start, settings)
         DesktopShadows.Configure(start, settings)

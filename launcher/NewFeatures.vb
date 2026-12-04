@@ -9,6 +9,7 @@ Public Module NewFeatures
     Public Property LastPublished As String = "0.18.40"
     ' Control name -> the published release it was added after.
     Private ReadOnly addedAfter As New Dictionary(Of String, String) From {
+        {"ControllerRumble", "0.18.40"}, {"RumbleEngine", "0.18.40"}, {"RumbleBraking", "0.18.40"},
         {"VrParticles", "0.18.36"},
         {"DistanceBlur", "0.18.20"}, {"CustomCarSelectionStockLivery", "0.18.20"}, {"CustomCarSelectionTrackLivery", "0.18.20"},
         {"NeuralRuntimeFolder", "0.18.11"}, {"NeuralWhileDriving", "0.18.11"}, {"NeuralStyle", "0.18.11"}, {"NeuralStrength", "0.18.11"},

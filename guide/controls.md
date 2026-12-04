@@ -40,6 +40,27 @@ Driving capture uses XInput for Xbox controllers and non-exclusive DirectInput f
 
 **Controls → Driving → Force feedback → Keep on** is on by default. For wheels DiRT 2 doesn't recognise, such as the Logitech G920, its force feedback option is off again at every launch, so turning it on in the game's Options didn't last. Keep on switches it back on at the start of each race in Normal Launch, Practice, Race and HOST/JOIN, desktop and VR, using the DX11 renderer. To keep force feedback off, turn Keep on off; the game's own choice then applies. Save and relaunch to apply. Not yet checked on every wheel.
 
+### Controller rumble (Experimental)
+
+**Controls → Driving → Controller rumble** is for Xbox controllers. Wheel force feedback is not affected.
+
+- **Strength** (100–400%, default 300%) makes DiRT 2's own controller rumble stronger. The game scales most effects far down for a controller, so you mostly feel hard hits. At 300% weak rumble is about three times stronger, while hits still stand out. 100% is the game's own rumble. The game's own vibration setting still applies. Gravel, sand and cobblestones stay without rumble, because the game sets them to zero for a controller.
+- **Engine** (default 40%) adds the engine on the controller's light motor. It rises with the revs and pulses at the rev limiter.
+- **Braking** (default 60%) adds braking on the heavy motor. It is stronger the harder you brake and the faster you go, and it pulses when a wheel locks.
+- **Off** turns engine or braking rumble off.
+
+Only a controller you drive with rumbles: one whose sticks, triggers or buttons moved in the last 20 seconds. DiRT 2 keeps rumbling the controller while you drive with a keyboard or wheel. With these settings on, a controller left untouched for 20 seconds stays quiet, the game's own rumble included, until you use it again. Engine and braking rumble also stop when the race is paused or ends.
+
+Engine and braking rumble come from the game's motion telemetry (`<motion>` in `Documents\My Games\DiRT2\hardwaresettings\hardware_settings_config.xml`):
+
+- **Off, or the game's default `ip="dbox"`:** for the session, the launcher has the game send it to this PC on port 20799. DiRT2VR keeps it, so nothing goes on the network, and the launcher puts your file back afterwards. A D-BOX motion seat gets no motion while Engine or Braking is on, so set both to Off if you use one.
+- **Your own telemetry with `extradata="3"`** (SimHub and the like): it is read and still sent to your program as before.
+- **Your own telemetry with a lower `extradata`:** there is no engine or braking rumble, and the session log says why. Set `extradata="3"` to get them. Strength still works.
+
+All three work in Normal Launch, Practice, Race and HOST/JOIN, desktop and VR. Desktop requires DX11. Save and relaunch to apply.
+
+Strength 100% with Engine and Braking Off is the game's own rumble, unchanged, an idle controller included. Tried on one Xbox controller so far.
+
 ## VR shortcuts
 
 Controller shortcuts start unassigned. Choose **Bind…** in the desired action's row, press one button or two buttons together on the same device, then release them. Multiple devices may be assigned to each action. Select an assignment and choose **Remove selected** to clear it. The launcher rejects overlapping assignments. Choose **Save settings**; changes apply on the next launch.

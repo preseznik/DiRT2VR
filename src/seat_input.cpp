@@ -5,6 +5,7 @@
 #include "common.h"
 #include "photo_mode.h"
 #include "live_neural.h"
+#include "rumble.h"
 #include <dinput.h>
 #include <xinput.h>
 #include <MinHook.h>
@@ -196,6 +197,7 @@ XboxFn xbox[4]{};
 template<unsigned I> DWORD WINAPI Xbox(DWORD slot,XINPUT_STATE* output) {
     const auto result=xbox[I](slot,output);
     if(result==ERROR_SUCCESS && output) {
+        RumbleObserveInput(slot,output->Gamepad);
         if(GameCaller(_ReturnAddress()) && PhotoModeBlocksInput())output->Gamepad={};
         else {
             SeatFilterXbox(slot,output->Gamepad.wButtons);
@@ -228,6 +230,15 @@ bool EnableSeatInput() {
     } else ok=false;
     auto user=GetModuleHandleW(L"user32.dll");
     ok=Hook(reinterpret_cast<void*>(GetProcAddress(user,"GetAsyncKeyState")),reinterpret_cast<void*>(AsyncKey),reinterpret_cast<void**>(&asyncKey)) && ok;
+    ok=EnableXboxInput() && ok;
+    ready=ok;return ready;
+}
+// The XInputGetState exports, also for controller rumble's in-use check without the rest.
+bool EnableXboxInput() {
+    static bool attempted{},ready{};
+    if(attempted)return ready;
+    attempted=true;
+    bool ok=true;
     const wchar_t* libraries[]={L"xinput1_3.dll",L"xinput1_4.dll",L"xinput9_1_0.dll",L"xinput1_2.dll"};
     void* replacements[]={reinterpret_cast<void*>(Xbox<0>),reinterpret_cast<void*>(Xbox<1>),reinterpret_cast<void*>(Xbox<2>),reinterpret_cast<void*>(Xbox<3>)};
     std::vector<void*> targets;

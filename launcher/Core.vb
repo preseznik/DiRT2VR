@@ -162,6 +162,11 @@ Public Class VrSettings
     Public Property ChaseFreeLook As Boolean = False
     Public Property ChaseKeepAngle As Boolean = False
     Public Property ForceFeedbackOn As Boolean = True
+    ' Controller rumble (RumbleLaunch): the game's own rumble strength, 100-400 % in steps of 10, and
+    ' engine and braking rumble from motion telemetry, 0-100 % in steps of 5.
+    Public Property ControllerRumble As Integer = RumbleLaunch.DefaultStrength
+    Public Property RumbleEngine As Integer = RumbleLaunch.DefaultEngine
+    Public Property RumbleBraking As Integer = RumbleLaunch.DefaultBraking
     Public Property ChaseMouseSensitivity As Integer = 100
     Public Property ChaseMouseMode As String = "right"
     Public Property ChaseStickSensitivity As Integer = 100
@@ -259,6 +264,7 @@ Public Class VrSettings
         If DesktopRoadSheen < 0 OrElse DesktopRoadSheen > 100 OrElse VrRoadSheen < 0 OrElse VrRoadSheen > 100 Then Throw New IOException("Choose road sheen between 0 and 100 percent.")
         If VrShadowQuality < 0 OrElse VrShadowQuality > 3 Then Throw New IOException("Choose Game, Low, Medium or High shadow quality.")
         HudDistance = Math.Round(Math.Clamp(HudDistance, 1D, 20D) * 2D, MidpointRounding.AwayFromZero) / 2D
+        RumbleLaunch.Normalize(Me)
         If Version <> 3 Then Throw New IOException("Unsupported settings version.")
         If Not {"menus", "practice", "race", "lan"}.Contains(LaunchMode) Then Throw New IOException("Unknown launch mode.")
         If Opponents < 1 OrElse Opponents > 7 Then Throw New IOException("Choose between one and seven race opponents.")

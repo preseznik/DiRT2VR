@@ -24,6 +24,9 @@ Public Class MainForm
     Private ReadOnly logging As New CheckBox With {.Text = "Enable diagnostic logging", .Name = "LoggingEnabled", .AutoSize = True}
     Private ReadOnly chaseFreeLook As New CheckBox With {.Text = "On (Experimental)", .Name = "ChaseFreeLook", .AccessibleName = "Free look", .AutoSize = True}
     Private ReadOnly forceFeedback As New CheckBox With {.Text = "Keep on", .Name = "ForceFeedbackOn", .AccessibleName = "Keep force feedback on", .AutoSize = True}
+    Private ReadOnly rumbleStrength As New ValueSlider("ControllerRumble", 10, 40, 30, valueLabels:=Enumerable.Range(10, 31).Select(Function(value) (value * 10).ToString() & "%").ToArray()) With {.AccessibleName = "Controller rumble strength"}
+    Private ReadOnly rumbleEngine As New ValueSlider("RumbleEngine", 0, 20, 8, valueLabels:=Enumerable.Range(0, 21).Select(Function(value) If(value = 0, "Off", (value * 5).ToString() & "%")).ToArray()) With {.AccessibleName = "Engine rumble"}
+    Private ReadOnly rumbleBraking As New ValueSlider("RumbleBraking", 0, 20, 12, valueLabels:=Enumerable.Range(0, 21).Select(Function(value) If(value = 0, "Off", (value * 5).ToString() & "%")).ToArray()) With {.AccessibleName = "Braking rumble"}
     Private ReadOnly chaseKeepAngle As New CheckBox With {.Text = "Keep camera angle", .Name = "ChaseKeepAngle", .AutoSize = True}
     Private ReadOnly chaseInvert As New CheckBox With {.Text = "On", .Name = "ChaseInvertVertical", .AutoSize = True}
     Private ReadOnly chaseMouse As New ValueSlider("ChaseMouseSensitivity", 25, 300, 100, "%")
@@ -1157,6 +1160,16 @@ Public Class MainForm
         forceFeedback.Checked = settings.ForceFeedbackOn
         Tip(forceFeedback, "For wheels DiRT 2 doesn't recognise, such as the Logitech G920, its force feedback option is off again at every launch, so turning it on in the game's Options doesn't last. Keep on switches it back on at the start of each race in Normal, Direct and LAN sessions. To keep it off, turn this off. Desktop requires DX11. Save and relaunch.")
         Field(content, "Force feedback", forceFeedback)
+        content.Controls.Add(New Label With {.Text = "Controller rumble", .AutoSize = True, .Font = New Font(Font, FontStyle.Bold), .Margin = New Padding(0, 20, 0, 8)})
+        rumbleStrength.Value = settings.ControllerRumble \ 10
+        Tip(rumbleStrength, RumbleLaunch.StrengthHelp)
+        Field(content, "Strength", rumbleStrength)
+        rumbleEngine.Value = settings.RumbleEngine \ 5
+        Tip(rumbleEngine, RumbleLaunch.EffectsHelp)
+        Field(content, "Engine", rumbleEngine)
+        rumbleBraking.Value = settings.RumbleBraking \ 5
+        Tip(rumbleBraking, RumbleLaunch.EffectsHelp)
+        Field(content, "Braking", rumbleBraking)
         content = general
         content.Controls.Add(New Label With {.Text = "Cockpit animation", .AutoSize = True, .Font = New Font(Font, FontStyle.Bold), .Margin = New Padding(0, 20, 0, 8)})
         steeringAnimation.Checked = settings.VrSteeringAnimation
@@ -1248,6 +1261,8 @@ Public Class MainForm
         settings.ChaseFreeLook = chaseFreeLook.Checked
         settings.ChaseKeepAngle = chaseKeepAngle.Checked
         settings.ForceFeedbackOn = forceFeedback.Checked
+        settings.ControllerRumble = rumbleStrength.Value * 10
+        settings.RumbleEngine = rumbleEngine.Value * 5 : settings.RumbleBraking = rumbleBraking.Value * 5
         settings.ChaseMouseSensitivity = chaseMouse.Value : settings.ChaseStickSensitivity = chaseStick.Value
         settings.ChaseMaxZoomOut = chaseMaxZoomOut.Value * 10
         settings.ChaseMouseMode = chaseMouseMode.SelectedMode
