@@ -99,12 +99,12 @@ std::wstring PhotoFolder() {
     if(!CreateDirectoryW(folder.c_str(),nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS)return {};
     return folder;
 }
-// VR photos as JPEG (Launcher: Graphics > VR photos, on by default); otherwise PNG.
+// VR photos as JPEG (Launcher > Photos > Save as JPEG, on by default); otherwise PNG.
 bool StereoJpeg() {
     static const bool jpeg=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_PHOTO_JPEG",value,8)==1 && value[0]==L'1';}();
     return jpeg;
 }
-// VR photos for cross-eyed viewing (Launcher: Graphics > VR photos > Save cross-eyed): the right
+// VR photos for cross-eyed viewing (Launcher > Photos > Save cross-eyed): the right
 // eye's picture on the left, named -CROSS instead of -SBS.
 bool StereoCross() {
     static const bool cross=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_PHOTO_CROSS",value,8)==1 && value[0]==L'1';}();

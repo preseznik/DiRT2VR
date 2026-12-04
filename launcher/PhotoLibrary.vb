@@ -120,7 +120,7 @@ Public Class PhotoPanel
     Public Sub New()
         Name = "PhotoLibrary" : Margin = New Padding(0)
         Controls.Add(New Label With {.Text = "Photos", .AutoSize = True, .Font = New Font("Segoe UI", 12, FontStyle.Bold)})
-        Controls.Add(New Label With {.Text = "Photos you save in Photo Mode (P, or A on a controller) are kept in Pictures\DiRT2VR. Photos taken in VR are saved side by side (SBS, left eye on the left), or for cross-eyed viewing (CROSS, right eye on the left) when Graphics → VR photos → Save cross-eyed is on; the viewer can show either kind side by side, one eye at a time, or cross-eyed, and View in VR shows them in 3D in your headset.", .AutoSize = True})
+        Controls.Add(New Label With {.Text = "Photos you save in Photo Mode (P, or A on a controller) are kept in Pictures\DiRT2VR. Photos taken in VR are saved side by side (SBS, left eye on the left), or for cross-eyed viewing (CROSS, right eye on the left) when Save cross-eyed above is on; the viewer can show either kind side by side, one eye at a time, or cross-eyed, and View in VR shows them in 3D in your headset.", .AutoSize = True})
         grid.LargeImageList = images
         Controls.Add(grid) : Controls.Add(detail)
         Dim actions As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = True, .Margin = New Padding(0, 8, 0, 8)}

@@ -491,6 +491,12 @@ Public Class MainForm
         replayContent.Controls.Add(replays) : replayPage.Controls.Add(replayContent)
         Dim photoPage As New TabPage("Photos") With {.AutoScroll = True, .UseVisualStyleBackColor = False}
         Dim photoContent As New VerticalStack With {.Dock = DockStyle.Top, .Padding = content.Padding}
+        ' How VR photos are saved, beside the photos themselves.
+        Dim saving = Section(photoContent, "Saving VR photos")
+        vrPhotoJpeg.Checked = settings.VrPhotoJpeg : Field(saving, "Save as JPEG (100% quality)", vrPhotoJpeg)
+        vrPhotoCrossEyed.Checked = settings.VrPhotoCrossEyed : Field(saving, "Save cross-eyed", vrPhotoCrossEyed)
+        Tip(vrPhotoJpeg, "Saves Photo Mode's side-by-side VR photos as JPEG at 100% quality:" & vbCrLf & "about half the size of PNG. Off saves them as PNG (lossless, larger). Desktop photos stay PNG.")
+        Tip(vrPhotoCrossEyed, "Saves VR photos for cross-eyed viewing: the right eye's picture on the left, named -CROSS instead of -SBS." & vbCrLf & "Off saves them for parallel viewing (left eye on the left). The photo list and View in VR show both kinds correctly.")
         Dim photos As New PhotoPanel()
         photos.ShowInVr = Sub(list, index, view)
                               Try
@@ -944,11 +950,6 @@ Public Class MainForm
             element.Margin = New Padding(0, 4, 16, 4) : hudElements.Controls.Add(element)
         Next
         Field(hud, "Show", hudElements)
-        Dim vrPhotos = Section(columns.Second, "VR photos")
-        vrPhotoJpeg.Checked = settings.VrPhotoJpeg : Field(vrPhotos, "Save as JPEG (100% quality)", vrPhotoJpeg)
-        vrPhotoCrossEyed.Checked = settings.VrPhotoCrossEyed : Field(vrPhotos, "Save cross-eyed", vrPhotoCrossEyed)
-        Tip(vrPhotoJpeg, "Saves Photo Mode's side-by-side VR photos as JPEG at 100% quality:" & vbCrLf & "about half the size of PNG. Off saves them as PNG (lossless, larger). Desktop photos stay PNG.")
-        Tip(vrPhotoCrossEyed, "Saves VR photos for cross-eyed viewing: the right eye's picture on the left, named -CROSS instead of -SBS." & vbCrLf & "Off saves them for parallel viewing (left eye on the left). Launcher → Photos and View in VR show both kinds correctly.")
         Dim defaults As New Button With {.Text = "Restore defaults", .Name = "GraphicsDefaults", .AutoSize = True}
         AddHandler defaults.Click, Sub()
                                        borderless.Checked = False : desktopVSync.Checked = True
@@ -961,7 +962,6 @@ Public Class MainForm
                                        desktopRoadSheen.UseTrackDefault = True : vrRoadSheen.UseTrackDefault = True
                                        desktopRoadSheen.Percent = 25 : vrRoadSheen.Percent = 25
                                        filters.ResetSelections()
-                                       vrPhotoJpeg.Checked = True
                                        msaa.Value = 1 : vrShadows.Checked = False : vrShadowQuality.SelectedIndex = 0 : vrShadowDetailDistance.Value = 14 : vrCrowds.Checked = False : vrParticles.Checked = False
                                        renderScale.Value = 100 : fieldOfView.Value = 100 : mirrors.SelectedIndex = 0
                                        desktopCockpitFov.Value = DesktopSeatTransaction.GameFov
