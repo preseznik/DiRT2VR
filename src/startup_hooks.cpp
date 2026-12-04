@@ -60,7 +60,7 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     if(!chaseReady)Log("chase camera: unavailable; native view retained");
     if(photo && (!chaseReady || !playerCameraReady || !observerReady || !EnablePhotoMode())) {Log("photo mode: incompatible process");return false;}
     // VR with 3D chase replays: replays start in the chase view, since the cinematic cameras stay
-    // flat. With 3D trackside replays they are 3D too, so replays start on them as the game intends.
+    // flat. With 3D cinematic replays they are 3D too, so replays start on them as the game intends.
     if(headset && ReplayStereoEnabled() && !TracksideRequested() && !EnableReplayStartCamera()) Log("replay start camera: unavailable; replays start on the cinematic cameras");
     if(headset && !EnableLanMemory()) Log("VR LAN: in-memory camera/motion-blur changes unavailable; original files are kept");
     if((headset || desktopSeat) && !EnableSeatAdjustment()) Log("seat adjustment: unavailable; %s",headset ? "existing VR remains active" : "desktop seat panel off");

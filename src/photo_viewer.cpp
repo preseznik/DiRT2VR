@@ -1,8 +1,10 @@
-// DiRT2VR photo viewer: shows saved Photo Mode pictures in the headset. A side-by-side (-SBS) photo
-// gives each eye its own half with the field of view it was taken with (from the -SBS.json beside it),
-// so it is seen in 3D at its real size. Other photos are shown on a large screen in front of you.
-// --view picks what a side-by-side photo shows, as the launcher's viewer does: sbs (each eye its own
-// half, the default), left or right (that half to both eyes, flat) or swapped (each eye the other's).
+// DiRT2VR photo viewer: shows saved Photo Mode pictures in the headset. A side-by-side photo gives
+// each eye its own half with the field of view it was taken with (from the .json beside it), so it
+// is seen in 3D at its real size: -SBS photos have the left eye on the left, -CROSS photos (saved for
+// cross-eyed viewing) the right eye on the left. Other photos are shown on a large screen in front of
+// you. --view picks what a side-by-side photo shows, as the launcher's viewer does: sbs (each eye its
+// own picture, the default), left or right (that eye's picture to both eyes, flat) or swapped (each
+// eye the other's).
 // Usage: photo_viewer.exe --list <UTF-8 file, one photo path per line> [--index N]
 //        [--view sbs|left|right|swapped] [--log <file>]
 #include <windows.h>
@@ -40,6 +42,7 @@ bool Check(XrResult result,const char* what){if(XR_FAILED(result))Log("%s failed
 struct Photo {
     std::wstring path;
     bool stereo{};
+    bool cross{};                    // Saved for cross-eyed viewing: the right eye's picture on the left.
     UINT width{},height{};          // The whole picture.
     std::vector<unsigned char> bgra; // Top-down rows.
     float tangents[2][4]{};          // Per eye: tan(left), tan(right), tan(up), tan(down) as in OpenXR.
@@ -81,7 +84,8 @@ bool LoadPhoto(IWICImagingFactory* wic,const std::wstring& path,Photo& out) {
        FAILED(converter->GetSize(&out.width,&out.height)) || !out.width || !out.height || out.width>16384 || out.height>16384)return false;
     out.bgra.resize(size_t(out.width)*out.height*4);
     if(FAILED(converter->CopyPixels(nullptr,out.width*4,UINT(out.bgra.size()),out.bgra.data())))return false;
-    out.stereo=(EndsWith(path,L"-SBS.png") || EndsWith(path,L"-SBS.jpg")) && out.width>=2;
+    out.cross=EndsWith(path,L"-CROSS.png") || EndsWith(path,L"-CROSS.jpg");
+    out.stereo=(EndsWith(path,L"-SBS.png") || EndsWith(path,L"-SBS.jpg") || out.cross) && out.width>=2;
     const float aspect=float(out.width/(out.stereo?2:1))/float(out.height);
     if(out.stereo && ReadView(path,out))out.viewFromFile=true;
     else for(auto& eye:out.tangents){eye[0]=-1;eye[1]=1;eye[2]=1/aspect;eye[3]=-1/aspect;} // 90 degrees across.
@@ -99,7 +103,7 @@ struct State {
     std::wstring status=L"Starting VR…";
     HWND window{};
 } state;
-// The half of a side-by-side photo an eye (0 left, 1 right) is shown.
+// Which eye's picture (0 left, 1 right) of a side-by-side photo an eye is shown.
 unsigned SourceHalf(unsigned eye) {
     switch(state.view) {
     case StereoView::LeftEye: return 0;
@@ -108,6 +112,8 @@ unsigned SourceHalf(unsigned eye) {
     default: return eye;
     }
 }
+// Where an eye's picture is in the file: a cross-eyed photo has the right eye's picture on the left.
+unsigned FileHalf(const Photo& photo,unsigned picture) { return photo.cross?1-picture:picture; }
 const wchar_t* StereoViewName() {
     switch(state.view) {
     case StereoView::LeftEye: return L"left eye to both eyes (flat)";
@@ -137,7 +143,7 @@ LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM w,LPARAM l) {
         if(state.loaded && !state.photo.bgra.empty()) {
             // Preview: the half the left eye is shown of a side-by-side photo, or the whole picture.
             const int sourceWidth=int(state.photo.width/(state.photo.stereo?2:1)),sourceHeight=int(state.photo.height);
-            const int sourceLeft=state.photo.stereo?int(SourceHalf(0))*sourceWidth:0;
+            const int sourceLeft=state.photo.stereo?int(FileHalf(state.photo,SourceHalf(0)))*sourceWidth:0;
             const int areaWidth=client.right,areaHeight=std::max(1,int(client.bottom)-textHeight);
             const float scale=std::min(float(areaWidth)/sourceWidth,float(areaHeight)/sourceHeight);
             const int shownWidth=int(sourceWidth*scale),shownHeight=int(sourceHeight*scale);
@@ -254,7 +260,8 @@ void DestroyImages() {
     for(auto& image:xr.images)if(image.chain){xrDestroySwapchain(image.chain);image={};}
     xr.imageCount=0;
 }
-// The current photo into one swapchain per eye (side by side) or one for both (flat).
+// The current photo into one swapchain per eye's picture (side by side; images[0] the left eye's,
+// wherever it is in the file) or one for both (flat).
 bool Upload(const Photo& photo) {
     DestroyImages();
     xr.imageCount=photo.stereo?2:1;
@@ -272,7 +279,7 @@ bool Upload(const Photo& photo) {
         std::vector<XrSwapchainImageD3D11KHR> textures(count,{XR_TYPE_SWAPCHAIN_IMAGE_D3D11_KHR});
         if(!Check(xrEnumerateSwapchainImages(image.chain,count,&count,reinterpret_cast<XrSwapchainImageBaseHeader*>(textures.data())),"swapchain images"))return false;
         for(int32_t y=0;y<height;++y) {
-            const unsigned char* in=photo.bgra.data()+(size_t(y)*photo.width+size_t(eye)*width)*4;
+            const unsigned char* in=photo.bgra.data()+(size_t(y)*photo.width+size_t(photo.stereo?FileHalf(photo,eye):0)*width)*4;
             unsigned char* out=rows.data()+size_t(y)*width*4;
             for(int32_t x=0;x<width;++x,in+=4,out+=4) {
                 unsigned char b=in[0],g=in[1],r=in[2];

@@ -1,11 +1,13 @@
-// VR replays: the game's cinematic (trackside) cameras as places to stand.
+// VR replays: the game's cinematic cameras in 3D.
 //
-// The cinematic replay cameras zoom and turn to follow the car, and cut every few seconds, which
-// works on a flat screen but not in a headset. With 3D trackside replays on, the camera the replay
+// The trackside replay cameras zoom and turn to follow the car, and cut every few seconds, which
+// works on a flat screen but not in a headset. With 3D cinematic replays on, the camera the replay
 // exports for rendering (owner +0x24 is its manager) is replaced while a trackside camera is shown
 // (by name, TracksideCameraName): the same position, level, facing where the shot began, with a
-// normal field of view (trackside_view.h). The cameras on the car stay as the game has them. The renderer then recognises it, as it does the F5/F6 follow view, and draws
-// it in 3D with head tracking and the scene widened to every direction.
+// normal field of view (trackside_view.h). A camera on the car (CarCameraName) keeps its place and
+// turning, riding with the car like the cockpit view when driving, with a normal field of view. The
+// renderer then recognises the exported view, as it does the F5/F6 follow view, and draws it in 3D
+// with head tracking and the scene widened to every direction.
 #include "replay_trackside.h"
 #include "trackside_view.h"
 #include "common.h"
@@ -32,12 +34,16 @@ template<class T> bool Read(const void* object,unsigned offset,T& value) {
 }
 // Which replay cameras are shown, for the log: each change while a replay plays, bounded. The game
 // reuses one camera object and renames it, so the name counts as a change too.
-void NoteCamera(const void* camera,const char* name,bool cinematic,const float* native) {
+void NoteCamera(const void* camera,const char* name,const char* kind,const float* native) {
     static const void* previous{};static char previousName[48]{};static unsigned logged{};
     if((camera==previous && !strcmp(name,previousName)) || logged>=200)return;
     previous=camera;strcpy_s(previousName,name);++logged;
-    Log("replay trackside: shown camera=%p name=%s cinematic=%d p=%.2f,%.2f,%.2f fov=%.3f near=%.3f",
-        camera,name,cinematic,native[16],native[17],native[18],native[20],native[21]);
+    Log("replay trackside: shown camera=%p name=%s kind=%s p=%.2f,%.2f,%.2f fov=%.3f near=%.3f",
+        camera,name,kind,native[16],native[17],native[18],native[20],native[21]);
+}
+bool Finite(const float* record) {
+    for(int i:{4,5,6,8,9,10,12,13,14,16,17,18,20,21,22})if(!std::isfinite(record[i]))return false;
+    return true;
 }
 }
 
@@ -53,14 +59,23 @@ float* TracksideExport(void* owner,const float* native) {
     if(!ObservedReplayPlayback().Available(now) || !Read(owner,0x24,manager) || !manager || manager!=ObservedDisplayManager())return nullptr;
     void* camera=ObservedDisplayCamera();char name[48]{};
     if(!camera || !Read(camera,0x80,name) || !memchr(name,0,sizeof(name)))return nullptr;
-    const bool cinematic=TracksideCameraName(name);
+    const bool trackside=TracksideCameraName(name),car=CarCameraName(name);
     std::lock_guard lock(mutex);
-    NoteCamera(camera,name,cinematic,native);
+    NoteCamera(camera,name,trackside?"trackside":car?"car":"other",native);
     // The game reuses one camera object for every shot and renames it, so a new name is a new shot.
     static char shown[48]{};
     if(strcmp(name,shown)){strcpy_s(shown,name);view.Cut();}
-    if(!cinematic){view.Cut();return nullptr;}
     alignas(16) thread_local std::array<float,28> output;
+    if(car) {
+        // On the car: as the game has it, only with a normal field of view.
+        view.Cut();
+        if(!Finite(native))return nullptr;
+        for(int i=0;i<28;++i)output[i]=native[i];
+        output[20]=std::max(native[20],MinimumFov);
+        exported[exportNext++%exported.size()]=output;exportTick=now;
+        return output.data();
+    }
+    if(!trackside){view.Cut();return nullptr;}
     if(!view.Update(camera,native,now,output,MinimumFov))return nullptr;
     if(view.started && view.shots<=300)
         Log("replay trackside: shot %u camera=%p p=%.2f,%.2f,%.2f heading=%.3f,%.3f fov=%.3f->%.3f",

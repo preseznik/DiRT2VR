@@ -9,7 +9,7 @@ Public Module NewFeatures
     Public Property LastPublished As String = "0.18.43"
     ' Control name -> the published release it was added after.
     Private ReadOnly addedAfter As New Dictionary(Of String, String) From {
-        {"VrPhotoJpeg", "0.18.43"}, {"VrReplayTrackside", "0.18.43"},
+        {"VrPhotoJpeg", "0.18.43"}, {"VrPhotoCrossEyed", "0.18.43"}, {"VrReplayTrackside", "0.18.43"},
         {"ControllerRumble", "0.18.40"}, {"RumbleEngine", "0.18.40"}, {"RumbleBraking", "0.18.40"},
         {"VrParticles", "0.18.36"},
         {"DistanceBlur", "0.18.20"}, {"CustomCarSelectionStockLivery", "0.18.20"}, {"CustomCarSelectionTrackLivery", "0.18.20"},

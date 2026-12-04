@@ -9,6 +9,11 @@ namespace vr {
 inline bool TracksideCameraName(std::string_view name) {
     return name.starts_with("camera_") || name.starts_with("initial_camera_");
 }
+// The game's replay cameras mounted on the car: shown as they are, riding with the car like the
+// cockpit view when driving, with head tracking. (The replay chase views are chase_close/chase_far.)
+inline bool CarCameraName(std::string_view name) {
+    return name.starts_with("replay_");
+}
 // A replay's cinematic (trackside) camera as a place to stand in VR. The view keeps the camera's
 // position but stays level and faces the way the camera looked when the shot began, with at least
 // a normal field of view: the camera's own zoom and turning are left out, and your head does the

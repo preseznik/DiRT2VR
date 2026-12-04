@@ -328,7 +328,7 @@ Public Class Session
     End Sub
     ' VR particles need Large Address Aware: without it, fake-headset races with particles ran the 32-bit game
     ' down to a 31 MB largest free block and crashed (ProJict fdb66f62), so they apply it for that session.
-    ' 3D trackside replays too: replays then start on the cinematic cameras, and fake-headset replays fell
+    ' 3D cinematic replays too: replays then start on the cinematic cameras, and fake-headset replays fell
     ' to a 23 MB block and the GPU hung once (DEVICE_HUNG), against about 50 MB starting in the chase view.
     Public Shared Function UsesLargeAddressAware(settings As VrSettings, vr As Boolean) As Boolean
         Return settings.ExperimentalLaa OrElse (vr AndAlso (settings.VrParticles OrElse ReplayCameraLaunch.Trackside(settings, vr)))
@@ -524,7 +524,7 @@ Public Class Session
         ReplayCameraLaunch.Configure(start, settings)
         Dim headsetLaunch = start.Environment.ContainsKey("DIRT2VR_HEADSET") AndAlso start.Environment("DIRT2VR_HEADSET") = "1"
         Dim photoLaunch = PhotoModeLaunch.Eligible(context, settings, headsetLaunch, replayId IsNot Nothing)
-        PhotoModeLaunch.Configure(start, photoLaunch, headsetLaunch AndAlso settings.VrPhotoJpeg)
+        PhotoModeLaunch.Configure(start, photoLaunch, headsetLaunch AndAlso settings.VrPhotoJpeg, headsetLaunch AndAlso settings.VrPhotoCrossEyed)
         If photoLaunch AndAlso Not headsetLaunch Then PhotoModeLaunch.ConfigureLooks(start, context)
         NeuralRendering.Configure(start, context, settings, photoLaunch, headsetLaunch)
         replayControls.ConfigureZoom(start)

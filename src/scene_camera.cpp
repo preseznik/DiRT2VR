@@ -182,7 +182,7 @@ SceneCamera IdentifySceneCamera(const float* a,const float* b,uint64_t frame) {
     if(MatchingTrailerCamera(a,b))return SceneCamera::Frontend;
     if(ReplayCamerasEnabled() && ObservedReplayPlayback().Available(GetTickCount64())) {
         // The replay's own chase camera, our chase view behind a followed car (F5/F6), or a
-        // cinematic shot as a place to stand (3D trackside replays).
+        // cinematic shot as a place to stand or riding on the car (3D cinematic replays).
         return ReplayStereoEnabled() && (MatchingReplayChaseCamera(a,b) || MatchingFollowCamera(a,b) || MatchingTracksideCamera(a,b)) ?
             SceneCamera::ReplayChase : SceneCamera::Unknown;
     }

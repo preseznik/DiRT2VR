@@ -104,13 +104,20 @@ bool StereoJpeg() {
     static const bool jpeg=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_PHOTO_JPEG",value,8)==1 && value[0]==L'1';}();
     return jpeg;
 }
+// VR photos for cross-eyed viewing (Launcher: Graphics > VR photos > Save cross-eyed): the right
+// eye's picture on the left, named -CROSS instead of -SBS.
+bool StereoCross() {
+    static const bool cross=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_PHOTO_CROSS",value,8)==1 && value[0]==L'1';}();
+    return cross;
+}
 // Runs on its own thread so compression never stalls the game.
 void Encode(std::shared_ptr<Picture> picture,bool stereo,PhotoStereoView view) {
     SYSTEMTIME t{};GetLocalTime(&t);
     auto name=PhotoFileName(t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds);
-    // Side-by-side stereo (left eye on the left), marked in the name for viewers and the launcher.
+    // Side-by-side stereo, marked in the name for viewers and the launcher: -SBS with the left eye on
+    // the left (parallel viewing), -CROSS with the right eye on the left (cross-eyed viewing).
     const bool jpeg=stereo && StereoJpeg();
-    if(stereo)name.insert(name.size()-4,L"-SBS");
+    if(stereo)name.insert(name.size()-4,StereoCross()?L"-CROSS":L"-SBS");
     if(jpeg)name.replace(name.size()-4,4,L".jpg");
     const auto folder=PhotoFolder();
     const UINT width=picture->width,height=picture->height;
@@ -119,8 +126,8 @@ void Encode(std::shared_ptr<Picture> picture,bool stereo,PhotoStereoView view) {
     if(saved && stereo && view.valid) {
         // The view beside the photo: the 3D viewer shows each eye with the field of view it was taken with.
         char json[512]{};
-        std::snprintf(json,sizeof json,"{\"format\":\"dirt2vr-sbs\",\"version\":1,\"eyeDistance\":%.5f,"
-            "\"left\":[%.6f,%.6f,%.6f,%.6f],\"right\":[%.6f,%.6f,%.6f,%.6f]}\n",view.eyeDistance,
+        std::snprintf(json,sizeof json,"{\"format\":\"dirt2vr-sbs\",\"version\":1,\"layout\":\"%s\",\"eyeDistance\":%.5f,"
+            "\"left\":[%.6f,%.6f,%.6f,%.6f],\"right\":[%.6f,%.6f,%.6f,%.6f]}\n",StereoCross()?"cross":"parallel",view.eyeDistance,
             view.tangents[0][0],view.tangents[0][1],view.tangents[0][2],view.tangents[0][3],
             view.tangents[1][0],view.tangents[1][1],view.tangents[1][2],view.tangents[1][3]);
         auto sidecar=folder+L"\\"+name;sidecar.replace(sidecar.size()-4,4,L".json");
@@ -300,22 +307,24 @@ void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const Photo
         D3D11_TEXTURE2D_DESC c{},d{};leftSide->GetDesc(&c);rightSide->GetDesc(&d);
         if(c.Width!=a.Width || c.Height!=a.Height || d.Width!=b.Width || d.Height!=b.Height || n>=std::min(a.Width,b.Width))return fail("side sizes");
     }
-    // Left eye on the left, right eye on the right (parallel viewing): left eye, its added right
-    // side, the right eye's added left side, right eye.
+    // Parallel viewing: left eye, its added right side, then the right eye's added left side, right
+    // eye. Cross-eyed: the same two blocks the other way round, the right eye's block first.
+    const bool cross=StereoCross();
+    const UINT leftX=cross?b.Width+n:0,rightX=cross?0:a.Width+n; // each eye's block in the picture
     const auto picture=NewPicture(a.Width+b.Width+2*n,a.Height);
     if(!picture)return fail("memory");
     // A side render also shows the eye's own picture next to its strip, shifted by n columns. Screen
     // effects such as sun glare differ between the two renders, so the eye fades into the side
     // render over that many columns before the strip: a gradual change, not a visible join.
     const UINT fade=std::min({n,a.Width-n,b.Width-n});
-    const UINT right0=a.Width+2*n; // the right eye's first column in the picture
+    const UINT right0=rightX+n; // the right eye's first column in the picture
     const char* why="";
-    const bool read=ReadInto(left,*picture,0,why) &&
-        (!n || (ReadInto(leftSide,*picture,a.Width-fade,why,a.Width-n-fade,fade,1) && ReadInto(leftSide,*picture,a.Width,why,a.Width-n,n))) &&
+    const bool read=ReadInto(left,*picture,leftX,why) &&
+        (!n || (ReadInto(leftSide,*picture,leftX+a.Width-fade,why,a.Width-n-fade,fade,1) && ReadInto(leftSide,*picture,leftX+a.Width,why,a.Width-n,n))) &&
         ReadInto(right,*picture,right0,why) &&
-        (!n || (ReadInto(rightSide,*picture,right0,why,n,fade,-1) && ReadInto(rightSide,*picture,a.Width+n,why,0,n)));
+        (!n || (ReadInto(rightSide,*picture,right0,why,n,fade,-1) && ReadInto(rightSide,*picture,rightX,why,0,n)));
     if(!read)return fail(why);
-    Log("photo capture: stereo eyes=%ux%u,%ux%u added_columns=%u faded_columns=%u",a.Width,a.Height,b.Width,b.Height,n,n?fade:0);
+    Log("photo capture: stereo eyes=%ux%u,%ux%u added_columns=%u faded_columns=%u cross=%d",a.Width,a.Height,b.Width,b.Height,n,n?fade:0,cross);
     graphics::Memory("photo capture","after");
     StartEncode(picture,true,view);
 }

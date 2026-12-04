@@ -2,10 +2,12 @@ Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 
-' Photos saved in Photo Mode (Pictures\DiRT2VR), PNG or JPEG. VR photos are side by side,
-' left eye on the left, and their names end in -SBS.jpg (or -SBS.png).
+' Photos saved in Photo Mode (Pictures\DiRT2VR), PNG or JPEG. VR photos are side by side: left eye
+' on the left, names ending -SBS.jpg (or -SBS.png), or saved cross-eyed, right eye on the left,
+' names ending -CROSS.jpg (or -CROSS.png).
 Public NotInheritable Class PhotoLibrary
-    Public Shared ReadOnly StereoSuffixes As String() = {"-SBS.jpg", "-SBS.png"}
+    Public Shared ReadOnly StereoSuffixes As String() = {"-SBS.jpg", "-SBS.png", "-CROSS.jpg", "-CROSS.png"}
+    Public Shared ReadOnly CrossEyedSuffixes As String() = {"-CROSS.jpg", "-CROSS.png"}
     Public Shared ReadOnly Property Folder As String
         Get
             Return IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "DiRT2VR")
@@ -13,6 +15,10 @@ Public NotInheritable Class PhotoLibrary
     End Property
     Public Shared Function IsStereo(path As String) As Boolean
         Return StereoSuffixes.Any(Function(suffix) path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+    End Function
+    ' A VR photo saved for cross-eyed viewing: the right eye's picture on the left.
+    Public Shared Function IsCrossEyed(path As String) As Boolean
+        Return CrossEyedSuffixes.Any(Function(suffix) path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
     End Function
     Public Shared Function IsPhoto(path As String) As Boolean
         Return path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) OrElse path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
@@ -30,17 +36,21 @@ Public NotInheritable Class PhotoLibrary
             Return New Bitmap(decoded)
         End Using
     End Function
-    ' One eye of a side-by-side photo, both halves swapped (cross-eyed viewing), or the photo as saved.
-    Public Shared Function View(photo As Bitmap, mode As StereoView) As Bitmap
+    ' One eye of a side-by-side photo, both eyes for parallel viewing (left eye on the left) or for
+    ' cross-eyed viewing (right eye on the left), whichever way the photo was saved (crossEyed: right
+    ' eye on the left in the file).
+    Public Shared Function View(photo As Bitmap, mode As StereoView, Optional crossEyed As Boolean = False) As Bitmap
         Dim half = photo.Width \ 2
+        Dim first As New Rectangle(0, 0, half, photo.Height), second As New Rectangle(half, 0, photo.Width - half, photo.Height)
         Select Case mode
-            Case StereoView.LeftEye : Return photo.Clone(New Rectangle(0, 0, half, photo.Height), photo.PixelFormat)
-            Case StereoView.RightEye : Return photo.Clone(New Rectangle(half, 0, photo.Width - half, photo.Height), photo.PixelFormat)
-            Case StereoView.CrossEyed
+            Case StereoView.LeftEye : Return photo.Clone(If(crossEyed, second, first), photo.PixelFormat)
+            Case StereoView.RightEye : Return photo.Clone(If(crossEyed, first, second), photo.PixelFormat)
+            Case StereoView.CrossEyed, StereoView.SideBySide
+                If (mode = StereoView.CrossEyed) = crossEyed Then Return New Bitmap(photo)
                 Dim swapped As New Bitmap(photo.Width, photo.Height)
                 Using g = Graphics.FromImage(swapped)
-                    g.DrawImage(photo, New Rectangle(0, 0, photo.Width - half, photo.Height), New Rectangle(half, 0, photo.Width - half, photo.Height), GraphicsUnit.Pixel)
-                    g.DrawImage(photo, New Rectangle(photo.Width - half, 0, half, photo.Height), New Rectangle(0, 0, half, photo.Height), GraphicsUnit.Pixel)
+                    g.DrawImage(photo, New Rectangle(0, 0, photo.Width - half, photo.Height), second, GraphicsUnit.Pixel)
+                    g.DrawImage(photo, New Rectangle(photo.Width - half, 0, half, photo.Height), first, GraphicsUnit.Pixel)
                 End Using
                 Return swapped
             Case Else : Return New Bitmap(photo)
@@ -49,7 +59,7 @@ Public NotInheritable Class PhotoLibrary
     Public Shared Function Thumbnail(path As String, size As Size) As Bitmap
         Using photo = Load(path)
             ' A stereo photo shows its left eye, so the thumbnail is not two small pictures.
-            Using source = If(IsStereo(path), View(photo, StereoView.LeftEye), New Bitmap(photo))
+            Using source = If(IsStereo(path), View(photo, StereoView.LeftEye, IsCrossEyed(path)), New Bitmap(photo))
                 Dim result As New Bitmap(size.Width, size.Height)
                 Using g = Graphics.FromImage(result)
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic : g.Clear(Color.Black)
@@ -58,8 +68,9 @@ Public NotInheritable Class PhotoLibrary
                     g.DrawImage(source, (size.Width - w) \ 2, (size.Height - h) \ 2, w, h)
                     If IsStereo(path) Then
                         Using badge As New SolidBrush(Color.FromArgb(200, 0, 0, 0)), font As New Font("Segoe UI", 8, FontStyle.Bold)
-                            g.FillRectangle(badge, 4, 4, 34, 16)
-                            TextRenderer.DrawText(g, "SBS", font, New Rectangle(4, 4, 34, 16), Color.FromArgb(183, 232, 49), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                            Dim label = If(IsCrossEyed(path), "CROSS", "SBS"), width = If(IsCrossEyed(path), 48, 34)
+                            g.FillRectangle(badge, 4, 4, width, 16)
+                            TextRenderer.DrawText(g, label, font, New Rectangle(4, 4, width, 16), Color.FromArgb(183, 232, 49), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
                         End Using
                     End If
                 End Using
@@ -109,7 +120,7 @@ Public Class PhotoPanel
     Public Sub New()
         Name = "PhotoLibrary" : Margin = New Padding(0)
         Controls.Add(New Label With {.Text = "Photos", .AutoSize = True, .Font = New Font("Segoe UI", 12, FontStyle.Bold)})
-        Controls.Add(New Label With {.Text = "Photos you save in Photo Mode (P, or A on a controller) are kept in Pictures\DiRT2VR. Photos taken in VR are saved side by side (SBS, left eye on the left); the viewer can show them side by side, one eye at a time, or swapped for cross-eyed viewing, and View in VR shows them in 3D in your headset.", .AutoSize = True})
+        Controls.Add(New Label With {.Text = "Photos you save in Photo Mode (P, or A on a controller) are kept in Pictures\DiRT2VR. Photos taken in VR are saved side by side (SBS, left eye on the left), or for cross-eyed viewing (CROSS, right eye on the left) when Graphics → VR photos → Save cross-eyed is on; the viewer can show either kind side by side, one eye at a time, or cross-eyed, and View in VR shows them in 3D in your headset.", .AutoSize = True})
         grid.LargeImageList = images
         Controls.Add(grid) : Controls.Add(detail)
         Dim actions As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = True, .Margin = New Padding(0, 8, 0, 8)}
@@ -175,7 +186,7 @@ Public Class PhotoPanel
             For Each image As Image In images.Images : image.Dispose() : Next
             images.Images.Clear()
             For Each file In files
-                Dim item As New ListViewItem(file.LastWriteTime.ToString("g") & If(PhotoLibrary.IsStereo(file.FullName), "  ·  SBS", "")) With {.Tag = file.FullName, .ImageIndex = -1}
+                Dim item As New ListViewItem(file.LastWriteTime.ToString("g") & If(PhotoLibrary.IsCrossEyed(file.FullName), "  ·  CROSS", If(PhotoLibrary.IsStereo(file.FullName), "  ·  SBS", ""))) With {.Tag = file.FullName, .ImageIndex = -1}
                 grid.Items.Add(item)
                 If keep.Contains(file.FullName) Then item.Selected = True
             Next
@@ -218,7 +229,7 @@ Public Class PhotoPanel
                     size = $"{image.Width} × {image.Height}"
                 End Using
                 detail.Text = info.Name & vbCrLf & $"{info.LastWriteTime:g}  ·  {size}  ·  {info.Length / 1048576.0:F1} MB" &
-                    If(PhotoLibrary.IsStereo(paths(0)), "  ·  VR side by side", "")
+                    If(PhotoLibrary.IsCrossEyed(paths(0)), "  ·  VR cross-eyed", If(PhotoLibrary.IsStereo(paths(0)), "  ·  VR side by side", ""))
             Catch ex As Exception
                 detail.Text = IO.Path.GetFileName(paths(0)) & " — " & ex.Message
             End Try
@@ -333,7 +344,7 @@ Public Class PhotoViewer
             Dim isStereo = PhotoLibrary.IsStereo(paths(index))
             stereo.Visible = isStereo
             Dim old = picture.Image
-            picture.Image = If(isStereo, PhotoLibrary.View(photo, CType(stereo.SelectedIndex, StereoView)), New Bitmap(photo))
+            picture.Image = If(isStereo, PhotoLibrary.View(photo, CType(stereo.SelectedIndex, StereoView), PhotoLibrary.IsCrossEyed(paths(index))), New Bitmap(photo))
             old?.Dispose()
             caption.Text = $"{index + 1} / {paths.Count}   {IO.Path.GetFileName(paths(index))}"
         Catch ex As Exception

@@ -159,6 +159,8 @@ Public Class VrSettings
     Public Property VrParticles As Boolean = False
     ' VR Photo Mode saves side-by-side photos as JPEG at 100% quality (PNG when off).
     Public Property VrPhotoJpeg As Boolean = True
+    ' VR photos saved cross-eyed: the right eye's picture on the left, named -CROSS instead of -SBS.
+    Public Property VrPhotoCrossEyed As Boolean = False
     Public Property VrSteeringAnimation As Boolean = False
     Public Property SteeringObserveOnly As Boolean = False
     Public Property ChaseFreeLook As Boolean = False

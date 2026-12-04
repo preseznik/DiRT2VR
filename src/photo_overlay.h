@@ -31,7 +31,8 @@ void PhotoCapture(IDXGISwapChain* swapchain);
 struct PhotoStereoView { float tangents[2][4]{}; float eyeDistance{}; bool valid{}; };
 // VR: both eyes' finished pictures saved side by side (left eye on the left), name ending -SBS.jpg
 // (or -SBS.png when JPEG is off), with a small -SBS.json beside it describing the view for the
-// launcher's 3D viewer. With side images (same sizes as the eyes), each eye is widened by columns:
+// launcher's 3D viewer. Saved cross-eyed (DIRT2VR_PHOTO_CROSS), the right eye's picture is on the
+// left and the names end -CROSS instead. With side images (same sizes as the eyes), each eye is widened by columns:
 // the left eye by the last columns of leftSide on its right, the right eye by the first columns of
 // rightSide on its left, so both cover what either eye saw. view describes the widened eyes.
 void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const PhotoStereoView& view={},
