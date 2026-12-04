@@ -29,9 +29,13 @@ void PhotoCapture(IDXGISwapChain* swapchain);
 // How a stereo photo was seen: each eye's field of view (tangents of the left, right, up and
 // down angles, left and up negative/positive as in OpenXR) and the distance between the eyes in metres.
 struct PhotoStereoView { float tangents[2][4]{}; float eyeDistance{}; bool valid{}; };
-// VR: both eyes' finished pictures saved side by side (left eye on the left), name ending -SBS.png,
-// with a small -SBS.json beside it describing the view for the launcher's 3D viewer.
-void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const PhotoStereoView& view={});
+// VR: both eyes' finished pictures saved side by side (left eye on the left), name ending -SBS.jpg
+// (or -SBS.png when JPEG is off), with a small -SBS.json beside it describing the view for the
+// launcher's 3D viewer. With side images (same sizes as the eyes), each eye is widened by columns:
+// the left eye by the last columns of leftSide on its right, the right eye by the first columns of
+// rightSide on its left, so both cover what either eye saw. view describes the widened eyes.
+void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const PhotoStereoView& view={},
+                        ID3D11Texture2D* leftSide=nullptr,ID3D11Texture2D* rightSide=nullptr,unsigned columns=0);
 // Draws the panel and/or the latest save message onto the frame.
 void PhotoPanelDraw(IDXGISwapChain* swapchain,const PhotoPanelState& state);
 // VR: the Photo panel for the headset layer, set each frame while Photo Mode is open (active=false hides it).

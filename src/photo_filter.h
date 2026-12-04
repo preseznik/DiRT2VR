@@ -45,8 +45,11 @@ struct PhotoFilterSettings {
 inline float PhotoLetterboxBar(float frameAspect,float target) {
     return target>frameAspect && frameAspect>0 ? .5f*(1-frameAspect/target) : 0;
 }
+// Where the frame sits in the saved picture, as fractions of the picture's width: a VR photo's
+// eye is widened by a strip from a second render, and the vignette and letterbox follow the whole eye.
+struct PhotoFrameWindow { float offset{}; float width{1}; };
 // Applies the look, brightness and letterbox to the finished frame (before photos are saved).
-bool PhotoFilterApply(IDXGISwapChain* swapchain,const PhotoFilterSettings& settings,unsigned frame);
+bool PhotoFilterApply(IDXGISwapChain* swapchain,const PhotoFilterSettings& settings,unsigned frame,const PhotoFrameWindow& window={});
 // Draws the thirds grid inside the visible picture (after photos are saved).
 bool PhotoGridDraw(IDXGISwapChain* swapchain,const PhotoFilterSettings& settings);
 }

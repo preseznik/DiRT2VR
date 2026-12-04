@@ -78,7 +78,7 @@ bool LoadPhoto(IWICImagingFactory* wic,const std::wstring& path,Photo& out) {
        FAILED(converter->GetSize(&out.width,&out.height)) || !out.width || !out.height || out.width>16384 || out.height>16384)return false;
     out.bgra.resize(size_t(out.width)*out.height*4);
     if(FAILED(converter->CopyPixels(nullptr,out.width*4,UINT(out.bgra.size()),out.bgra.data())))return false;
-    out.stereo=EndsWith(path,L"-SBS.png") && out.width>=2;
+    out.stereo=(EndsWith(path,L"-SBS.png") || EndsWith(path,L"-SBS.jpg")) && out.width>=2;
     const float aspect=float(out.width/(out.stereo?2:1))/float(out.height);
     if(out.stereo && ReadView(path,out))out.viewFromFile=true;
     else for(auto& eye:out.tangents){eye[0]=-1;eye[1]=1;eye[2]=1/aspect;eye[3]=-1/aspect;} // 90 degrees across.
@@ -348,7 +348,7 @@ std::vector<std::wstring> ReadList(const std::wstring& path) {
         if(line.empty())continue;
         std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8,0,line.data(),int(line.size()),nullptr,0)),L'\0');
         MultiByteToWideChar(CP_UTF8,0,line.data(),int(line.size()),wide.data(),int(wide.size()));
-        if(EndsWith(wide,L".png") && paths.size()<4096)paths.push_back(wide);
+        if((EndsWith(wide,L".png") || EndsWith(wide,L".jpg")) && paths.size()<4096)paths.push_back(wide);
     }
     return paths;
 }

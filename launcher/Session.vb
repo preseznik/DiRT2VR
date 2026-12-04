@@ -522,7 +522,7 @@ Public Class Session
         ReplayCameraLaunch.Configure(start, settings)
         Dim headsetLaunch = start.Environment.ContainsKey("DIRT2VR_HEADSET") AndAlso start.Environment("DIRT2VR_HEADSET") = "1"
         Dim photoLaunch = PhotoModeLaunch.Eligible(context, settings, headsetLaunch, replayId IsNot Nothing)
-        PhotoModeLaunch.Configure(start, photoLaunch)
+        PhotoModeLaunch.Configure(start, photoLaunch, headsetLaunch AndAlso settings.VrPhotoJpeg)
         If photoLaunch AndAlso Not headsetLaunch Then PhotoModeLaunch.ConfigureLooks(start, context)
         NeuralRendering.Configure(start, context, settings, photoLaunch, headsetLaunch)
         replayControls.ConfigureZoom(start)

@@ -91,6 +91,7 @@ Public Class MainForm
     Private ReadOnly vrShadowWarning As New Label With {.Name = "VrShadowWarning", .AutoSize = True, .Text = "Longer distances may cause flickering on walls and scenery.", .MaximumSize = New Size(710, 0)}
     Private ReadOnly vrCrowds As New CheckBox With {.Text = "On", .Name = "VrCrowds", .AutoSize = True}
     Private ReadOnly vrParticles As New CheckBox With {.Text = "On", .Name = "VrParticles", .AccessibleName = "Particles in VR (experimental)", .AutoSize = True}
+    Private ReadOnly vrPhotoJpeg As New CheckBox With {.Text = "On", .Name = "VrPhotoJpeg", .AccessibleName = "Save VR photos as JPEG (100% quality)", .AutoSize = True}
     Private ReadOnly steeringObserve As New CheckBox With {.Text = "Observe only — no correction", .Name = "SteeringObserveOnly", .AutoSize = True}
     Private ReadOnly steeringAnimation As New CheckBox With {.Text = "On (Experimental)", .Name = "VrSteeringAnimation", .AccessibleName = "Remove artificial steering corrections (Experimental)", .AutoSize = True}
     Private ReadOnly msaaWarning As New Label With {.Name = "MsaaWarning", .AutoSize = False}
@@ -936,6 +937,9 @@ Public Class MainForm
             element.Margin = New Padding(0, 4, 16, 4) : hudElements.Controls.Add(element)
         Next
         Field(hud, "Show", hudElements)
+        Dim vrPhotos = Section(columns.Second, "VR photos")
+        vrPhotoJpeg.Checked = settings.VrPhotoJpeg : Field(vrPhotos, "Save as JPEG (100% quality)", vrPhotoJpeg)
+        Tip(vrPhotoJpeg, "Saves Photo Mode's side-by-side VR photos as JPEG at 100% quality:" & vbCrLf & "about half the size of PNG. Off saves them as PNG (lossless, larger). Desktop photos stay PNG.")
         Dim defaults As New Button With {.Text = "Restore defaults", .Name = "GraphicsDefaults", .AutoSize = True}
         AddHandler defaults.Click, Sub()
                                        borderless.Checked = False : desktopVSync.Checked = True
@@ -948,6 +952,7 @@ Public Class MainForm
                                        desktopRoadSheen.UseTrackDefault = True : vrRoadSheen.UseTrackDefault = True
                                        desktopRoadSheen.Percent = 25 : vrRoadSheen.Percent = 25
                                        filters.ResetSelections()
+                                       vrPhotoJpeg.Checked = True
                                        msaa.Value = 1 : vrShadows.Checked = False : vrShadowQuality.SelectedIndex = 0 : vrShadowDetailDistance.Value = 14 : vrCrowds.Checked = False : vrParticles.Checked = False
                                        renderScale.Value = 100 : fieldOfView.Value = 100 : mirrors.SelectedIndex = 0
                                        desktopCockpitFov.Value = DesktopSeatTransaction.GameFov
@@ -1287,6 +1292,7 @@ Public Class MainForm
         settings.VrShadowQuality = vrShadowQuality.SelectedIndex
         settings.VrCrowds = vrCrowds.Checked
         settings.VrParticles = vrParticles.Checked
+        settings.VrPhotoJpeg = vrPhotoJpeg.Checked
         settings.FieldOfView = CInt(fieldOfView.Value) : settings.Mirrors = {"game", "on", "off"}(mirrors.SelectedIndex)
         settings.HudFollowView = hudFollow.Checked
         settings.HudDistance = hudDistance.Value / 2D

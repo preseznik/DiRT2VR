@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **VR photos as JPEG:** VR photos used to be saved as large PNGs. The new **Graphics → Main → VR photos → Save as JPEG (100% quality)** option is on by default and saves Photo Mode's side-by-side VR photos as **-SBS.jpg**, about half the size: a 5884 × 2206 photo went from 14.1 MB to 7.6 MB. Turn it off to save PNGs as before. Desktop photos stay PNG. **Launcher → Photos** and **View in VR** show both kinds. Checked with automated tests.
+- **No replay HUD in VR photos:** in VR Photo Mode during a replay, the replay's on-screen marker and controls were drawn at the same place in both eyes, so they sat at the wrong depth and appeared in photos. They are now hidden in VR Photo Mode, as on the desktop. Not yet checked in a headset.
+- **Wider VR photos:** each eye in a side-by-side photo showed only what that eye sees, so each outer edge had a strip that only one eye saw. When you save, DiRT2VR now renders each eye once more, turned outward, and adds that strip to its side, so each eye covers everything both eyes see in the headset. How much wider depends on how much the headset's two eye views differ. Filters, vignette and letterbox cover the wider picture, and **View in VR** shows it at its real size. Saving may cause a short hitch. The added width and the stitched picture are checked with automated tests. Not yet checked in a headset, including whether the join between the eye and the added strip is visible.
+
 ## 0.18.43 — 2026-12-04 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.43)

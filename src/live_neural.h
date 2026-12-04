@@ -9,6 +9,9 @@ namespace vr {
 // Present through the shared helper (showing the previous processed frame), and
 // the HUD is composited back on top, so it stays sharp.
 bool LiveNeuralRequested();
+// The EGO HUD vertex shaders by bytecode hash, the menu-only variants included (also used
+// to hide the replay HUD in VR Photo Mode).
+bool EgoHudShader(uint64_t hash);
 // From the desktop CreateVertexShader hook: remembers the EGO HUD shaders.
 void LiveNeuralVertexShader(void* shader,uint64_t hash);
 // From the desktop draw hooks. True when the draw was a HUD draw that went to the

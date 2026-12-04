@@ -2,23 +2,26 @@ Imports System.Drawing
 Imports System.Drawing.Drawing2D
 Imports System.Windows.Forms
 
-' Photos saved in Photo Mode (Pictures\DiRT2VR). VR photos are side by side, left eye on
-' the left, and their names end in -SBS.png.
+' Photos saved in Photo Mode (Pictures\DiRT2VR), PNG or JPEG. VR photos are side by side,
+' left eye on the left, and their names end in -SBS.jpg (or -SBS.png).
 Public NotInheritable Class PhotoLibrary
-    Public Const StereoSuffix As String = "-SBS.png"
+    Public Shared ReadOnly StereoSuffixes As String() = {"-SBS.jpg", "-SBS.png"}
     Public Shared ReadOnly Property Folder As String
         Get
             Return IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "DiRT2VR")
         End Get
     End Property
     Public Shared Function IsStereo(path As String) As Boolean
-        Return path.EndsWith(StereoSuffix, StringComparison.OrdinalIgnoreCase)
+        Return StereoSuffixes.Any(Function(suffix) path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+    End Function
+    Public Shared Function IsPhoto(path As String) As Boolean
+        Return path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) OrElse path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
     End Function
     ' Newest first; at most a few hundred, so the list stays quick.
     Public Shared Function Items(Optional limit As Integer = 400) As List(Of IO.FileInfo)
         If Not Directory.Exists(Folder) Then Return New List(Of IO.FileInfo)
-        Return New DirectoryInfo(Folder).EnumerateFiles("*.png", SearchOption.TopDirectoryOnly).
-            Where(Function(f) (f.Attributes And FileAttributes.ReparsePoint) = 0).
+        Return New DirectoryInfo(Folder).EnumerateFiles("*", SearchOption.TopDirectoryOnly).
+            Where(Function(f) IsPhoto(f.Name) AndAlso (f.Attributes And FileAttributes.ReparsePoint) = 0).
             OrderByDescending(Function(f) f.LastWriteTimeUtc).Take(limit).ToList()
     End Function
     ' Loads without keeping the file open, so photos can be deleted or renamed while shown.

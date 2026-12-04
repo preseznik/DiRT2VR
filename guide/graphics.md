@@ -41,6 +41,7 @@ The following settings apply to VR:
 | Follow view | Off | Keep the cockpit HUD fixed relative to the car at the selected distance. Enable to have it follow your head instead. |
 | Distance (VR HUD) | 1 m | Move the cockpit HUD between 1–20 metres in 0.5 m steps. Its apparent size stays constant. Applies to fixed and follow-view modes. |
 | Show HUD areas | Gauges off; others on | Show or hide gauges, lap/time, race position, route map and stage progress in the cockpit HUD. |
+| Save as JPEG (VR photos) | On | Save Photo Mode's side-by-side VR photos as JPEG at 100% quality, about half the size of PNG. Off saves PNG. Desktop photos stay PNG. See [Controls → Photo Mode](controls.md#photo-mode). |
 
 Numeric settings use sliders with the current value beside them, including AI opponents and circuit laps. Drag a slider or use the arrow keys for one-step adjustments. The mouse wheel scrolls the page, even over a slider, a drop-down list or a number box, so scrolling never changes a setting; an open drop-down list still scrolls with the wheel. These percentages scale width and height, not total pixels: 80% VR render scale uses approximately 64% of the pixels of 100%. **Restore defaults** restores the VR baseline, turns both Bloom toggles and desktop VSync on and borderless off; save afterward.
 

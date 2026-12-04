@@ -20,12 +20,14 @@ Public NotInheritable Class PhotoModeLaunch
         Return settings.VrExtendedViews OrElse settings.VrReplayCameras OrElse (Not savedReplay AndAlso Eligible(context, settings, vr))
     End Function
 
-    Public Shared Sub Configure(start As ProcessStartInfo, enabled As Boolean)
+    ' jpeg: VR photos are saved as JPEG at 100% quality instead of PNG.
+    Public Shared Sub Configure(start As ProcessStartInfo, enabled As Boolean, Optional jpeg As Boolean = False)
         For Each key In start.Environment.Keys.Where(Function(name) name.StartsWith("DIRT2VR_PHOTO_", StringComparison.OrdinalIgnoreCase)).ToArray()
             start.Environment.Remove(key)
         Next
         If Not enabled Then Return
         start.Environment("DIRT2VR_PHOTO_MODE") = "1"
+        If jpeg Then start.Environment("DIRT2VR_PHOTO_JPEG") = "1"
         start.Environment("DIRT2VR_ACTIVE") = "1"
         If Not start.Environment.ContainsKey("DIRT2VR_HEADSET") OrElse start.Environment("DIRT2VR_HEADSET") <> "1" Then start.Environment("DIRT2VR_DESKTOP_CONTROLS") = "1"
     End Sub

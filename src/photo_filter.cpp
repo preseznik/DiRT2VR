@@ -21,7 +21,7 @@ cbuffer Filter : register(b0) {
     float saturation,contrast,splitTone,sepia;
     float fade,vignette,grain,seed;
     float bar,aspect,grid,mode;                // bar = letterbox height fraction; mode 1 = grid overlay
-    float2 texel; float2 pad;
+    float2 texel; float2 window;               // window: this frame's x offset and width within the saved picture
     float4 userTint;                           // Player filter: tint colour, w = amount
     float offset,gammaPower,pad2,pad3;         // Player filter: brightness offset, display gamma
 }
@@ -51,7 +51,7 @@ float4 ps(V v):SV_Target {
     float3 toned=float3(dot(c,float3(0.393,0.769,0.189)),dot(c,float3(0.349,0.686,0.168)),dot(c,float3(0.272,0.534,0.131)));
     c=lerp(c,toned,sepia);
     c=lerp(c,0.1+0.82*c,fade);                 // Lifted blacks, softened whites.
-    float2 d=(v.uv-0.5)*float2(aspect,1);
+    float2 d=(float2(window.x+v.uv.x*window.y,v.uv.y)-0.5)*float2(aspect,1);
     float r=length(d)/length(float2(aspect,1)*0.5);
     c*=1-vignette*smoothstep(0.4,1.0,r);
     float n=frac(sin(dot(floor(v.uv/texel)+seed,float2(12.9898,78.233)))*43758.5453)-0.5;
@@ -65,7 +65,7 @@ struct Constants {
     float saturation,contrast,splitTone,sepia;
     float fade,vignette,grain,seed;
     float bar,aspect,grid,mode;
-    float texel[2],pad[2];
+    float texel[2],window[2];
     float userTint[4];
     float offset,gammaPower,pad2,pad3;
 };
@@ -133,7 +133,9 @@ bool Draw(IDXGISwapChain* swapchain,Constants c) {
     auto* context=pass.context.Get();
     if(desc.SampleDesc.Count>1)context->ResolveSubresource(pass.colour.Get(),0,back.Get(),0,desc.Format);
     else context->CopySubresourceRegion(pass.colour.Get(),0,0,0,0,back.Get(),0,nullptr);
-    c.texel[0]=1.f/float(desc.Width);c.texel[1]=1.f/float(desc.Height);c.aspect=float(desc.Width)/float(desc.Height);
+    // The vignette follows the saved picture's shape when the frame is only part of it.
+    if(c.window[1]<=0){c.window[0]=0;c.window[1]=1;}
+    c.texel[0]=1.f/float(desc.Width);c.texel[1]=1.f/float(desc.Height);c.aspect=float(desc.Width)/(float(desc.Height)*c.window[1]);
     ComPtr<ID3DDeviceContextState> previous;
     context->SwapDeviceContextState(pass.state.Get(),&previous);
     context->UpdateSubresource(pass.constants.Get(),0,nullptr,&c,0,0);
@@ -151,10 +153,10 @@ bool Draw(IDXGISwapChain* swapchain,Constants c) {
     context->SwapDeviceContextState(previous.Get(),nullptr);
     return true;
 }
-float Bar(IDXGISwapChain* swapchain,int letterbox) {
+float Bar(IDXGISwapChain* swapchain,int letterbox,float width=1) {
     DXGI_SWAP_CHAIN_DESC desc{};
-    if(!swapchain || FAILED(swapchain->GetDesc(&desc)) || !desc.BufferDesc.Height)return 0;
-    return PhotoLetterboxBar(float(desc.BufferDesc.Width)/float(desc.BufferDesc.Height),
+    if(!swapchain || FAILED(swapchain->GetDesc(&desc)) || !desc.BufferDesc.Height || width<=0)return 0;
+    return PhotoLetterboxBar(float(desc.BufferDesc.Width)/(float(desc.BufferDesc.Height)*width),
         PhotoLetterboxes[std::clamp(letterbox,0,int(PhotoLetterboxes.size())-1)]);
 }
 }
@@ -205,10 +207,10 @@ std::wstring PhotoLookName(int look) {
     return look<int(PhotoLooks.size())?std::wstring(PhotoLooks[look].name):PhotoUserLooks()[look-PhotoLooks.size()].name;
 }
 
-bool PhotoFilterApply(IDXGISwapChain* swapchain,const PhotoFilterSettings& settings,unsigned frame) {
+bool PhotoFilterApply(IDXGISwapChain* swapchain,const PhotoFilterSettings& settings,unsigned frame,const PhotoFrameWindow& window) {
     const int index=std::clamp(settings.look,0,PhotoLookCount()-1);
     const float exposure=std::clamp(settings.exposure,-2.f,2.f);
-    const float bar=Bar(swapchain,settings.letterbox);
+    const float bar=Bar(swapchain,settings.letterbox,window.width);
     if(index==0 && std::abs(exposure)<.01f && bar==0)return true; // Nothing to change.
     Constants c{};
     c.tintExposure[0]=c.tintExposure[1]=c.tintExposure[2]=1;c.tintExposure[3]=std::exp2(exposure);
@@ -225,7 +227,7 @@ bool PhotoFilterApply(IDXGISwapChain* swapchain,const PhotoFilterSettings& setti
         c.userTint[0]=look.tint[0];c.userTint[1]=look.tint[1];c.userTint[2]=look.tint[2];c.userTint[3]=look.tintAmount;
     }
     c.seed=float(frame%997);
-    c.bar=bar;
+    c.bar=bar;c.window[0]=window.offset;c.window[1]=window.width;
     std::lock_guard lock(mutex);
     return Draw(swapchain,c);
 }

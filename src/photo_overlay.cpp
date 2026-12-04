@@ -56,19 +56,28 @@ struct Picture {
     }
     unsigned char* Row(UINT y){return strips[y/Rows].data()+size_t(y%Rows)*width*3;}
 };
-// PNG written strip by strip, so the encoder never needs the whole picture in one block.
-bool SavePng(const std::wstring& path,Picture& picture) {
+// JPEG at quality 100 with the encoder's usual colour subsampling: about half the size of the
+// PNG. Full colour resolution (4:4:4) kept 86% of the PNG's size for a 5884x2206 photo.
+void BestJpeg(IPropertyBag2* options) {
+    PROPBAG2 quality{};quality.pstrName=const_cast<LPOLESTR>(L"ImageQuality");
+    VARIANT value;VariantInit(&value);value.vt=VT_R4;value.fltVal=1.f;
+    if(FAILED(options->Write(1,&quality,&value)))Log("photo capture: JPEG quality option refused");
+}
+// PNG or JPEG written strip by strip, so the encoder never needs the whole picture in one block.
+bool SavePicture(const std::wstring& path,Picture& picture,bool jpeg) {
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     bool saved{};
     {
         ComPtr<IWICImagingFactory> factory;ComPtr<IWICStream> stream;
-        ComPtr<IWICBitmapEncoder> encoder;ComPtr<IWICBitmapFrameEncode> frame;
+        ComPtr<IWICBitmapEncoder> encoder;ComPtr<IWICBitmapFrameEncode> frame;ComPtr<IPropertyBag2> options;
         WICPixelFormatGUID format=GUID_WICPixelFormat24bppBGR;
         saved=SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory))) &&
             SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(),GENERIC_WRITE)) &&
-            SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng,nullptr,&encoder)) &&
+            SUCCEEDED(factory->CreateEncoder(jpeg?GUID_ContainerFormatJpeg:GUID_ContainerFormatPng,nullptr,&encoder)) &&
             SUCCEEDED(encoder->Initialize(stream.Get(),WICBitmapEncoderNoCache)) &&
-            SUCCEEDED(encoder->CreateNewFrame(&frame,nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
+            SUCCEEDED(encoder->CreateNewFrame(&frame,&options));
+        if(saved && jpeg && options)BestJpeg(options.Get());
+        saved=saved && SUCCEEDED(frame->Initialize(options.Get())) &&
             SUCCEEDED(frame->SetSize(picture.width,picture.height)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
             IsEqualGUID(format,GUID_WICPixelFormat24bppBGR);
         const UINT stride=picture.width*3;
@@ -90,15 +99,22 @@ std::wstring PhotoFolder() {
     if(!CreateDirectoryW(folder.c_str(),nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS)return {};
     return folder;
 }
-// Runs on its own thread so PNG compression never stalls the game.
+// VR photos as JPEG (Launcher: Graphics > VR photos, on by default); otherwise PNG.
+bool StereoJpeg() {
+    static const bool jpeg=[] {wchar_t value[8]{};return GetEnvironmentVariableW(L"DIRT2VR_PHOTO_JPEG",value,8)==1 && value[0]==L'1';}();
+    return jpeg;
+}
+// Runs on its own thread so compression never stalls the game.
 void Encode(std::shared_ptr<Picture> picture,bool stereo,PhotoStereoView view) {
     SYSTEMTIME t{};GetLocalTime(&t);
     auto name=PhotoFileName(t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds);
     // Side-by-side stereo (left eye on the left), marked in the name for viewers and the launcher.
+    const bool jpeg=stereo && StereoJpeg();
     if(stereo)name.insert(name.size()-4,L"-SBS");
+    if(jpeg)name.replace(name.size()-4,4,L".jpg");
     const auto folder=PhotoFolder();
     const UINT width=picture->width,height=picture->height;
-    const bool saved=!folder.empty() && SavePng(folder+L"\\"+name,*picture);
+    const bool saved=!folder.empty() && SavePicture(folder+L"\\"+name,*picture,jpeg);
     picture.reset();
     if(saved && stereo && view.valid) {
         // The view beside the photo: the 3D viewer shows each eye with the field of view it was taken with.
@@ -111,7 +127,7 @@ void Encode(std::shared_ptr<Picture> picture,bool stereo,PhotoStereoView view) {
         const HANDLE file=CreateFileW(sidecar.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
         if(file!=INVALID_HANDLE_VALUE){DWORD written{};WriteFile(file,json,DWORD(std::strlen(json)),&written,nullptr);CloseHandle(file);}
     }
-    Log("photo capture: saved=%d size=%ux%u stereo=%d folder_ready=%d",saved,width,height,stereo,!folder.empty());
+    Log("photo capture: saved=%d size=%ux%u stereo=%d jpeg=%d folder_ready=%d",saved,width,height,stereo,jpeg,!folder.empty());
     if(stereo)MessageBeep(saved?MB_OK:MB_ICONHAND); // No panel in the headset: a sound confirms the save.
     SetMessage(saved?L"Photo saved: Pictures\\DiRT2VR\\"+name:L"The photo could not be saved.",!saved);
     saving=false;
@@ -183,9 +199,9 @@ std::wstring PhotoFileName(int year,int month,int day,int hour,int minute,int se
 }
 
 namespace {
-// Copies the texture into the picture from column left on, through a small staging band
-// (no full-size CPU copy); false with the reason in why.
-bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& why) {
+// Copies the texture's columns from first on (count of them, or all) into the picture from column
+// left on, through a small staging band (no full-size CPU copy); false with the reason in why.
+bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& why,UINT first=0,UINT count=~0u) {
     ComPtr<ID3D11Device> device;texture->GetDevice(&device);
     ComPtr<ID3D11DeviceContext> context;device->GetImmediateContext(&context);
     D3D11_TEXTURE2D_DESC desc{};texture->GetDesc(&desc);
@@ -195,7 +211,8 @@ bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& w
         format==DXGI_FORMAT_B8G8R8X8_UNORM || format==DXGI_FORMAT_B8G8R8X8_UNORM_SRGB;
     const bool tenBit=format==DXGI_FORMAT_R10G10B10A2_UNORM;
     if(!rgba && !bgra && !tenBit){Log("photo capture: unsupported format=%u",unsigned(format));why="format";return false;}
-    if(desc.Height!=picture.height || left+desc.Width>picture.width){why="eye sizes";return false;}
+    count=std::min(count,desc.Width-std::min(first,desc.Width));
+    if(desc.Height!=picture.height || left+count>picture.width){why="eye sizes";return false;}
     ComPtr<ID3D11Texture2D> source=texture,staging;
     auto copy=desc;copy.SampleDesc={1,0};copy.BindFlags=0;copy.MiscFlags=0;copy.MipLevels=1;copy.ArraySize=1;
     if(desc.SampleDesc.Count>1) {
@@ -209,14 +226,14 @@ bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& w
     if(FAILED(device->CreateTexture2D(&copy,nullptr,&staging))){why="staging texture";return false;}
     for(UINT top=0;top<desc.Height;top+=Band) {
         const UINT rows=std::min(Band,desc.Height-top);
-        const D3D11_BOX box{0,top,0,desc.Width,top+rows,1};
+        const D3D11_BOX box{first,top,0,first+count,top+rows,1}; // Only the columns wanted.
         context->CopySubresourceRegion(staging.Get(),0,0,0,0,source.Get(),0,&box);
         D3D11_MAPPED_SUBRESOURCE mapped{};
         if(FAILED(context->Map(staging.Get(),0,D3D11_MAP_READ,0,&mapped))){why="map";return false;}
         for(UINT y=0;y<rows;++y) {
             const auto* in=static_cast<const unsigned char*>(mapped.pData)+size_t(y)*mapped.RowPitch;
             auto* out=picture.Row(top+y)+size_t(left)*3;
-            for(UINT x=0;x<desc.Width;++x,in+=4,out+=3) {
+            for(UINT x=0;x<count;++x,in+=4,out+=3) {
                 if(tenBit) {
                     unsigned v{};std::memcpy(&v,in,4);
                     const auto byte=[](unsigned c){return static_cast<unsigned char>((c*255+511)/1023);};
@@ -259,7 +276,8 @@ void PhotoCapture(IDXGISwapChain* swapchain) {
     StartEncode(picture,false);
 }
 
-void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const PhotoStereoView& view) {
+void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const PhotoStereoView& view,
+                        ID3D11Texture2D* leftSide,ID3D11Texture2D* rightSide,unsigned columns) {
     if(!left || !right)return;
     if(saving.exchange(true)){Log("photo capture: still saving");MessageBeep(MB_ICONHAND);return;}
     // No panel in the headset, but messages are shown on its layer (never in the photo).
@@ -270,11 +288,20 @@ void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const Photo
     graphics::Memory("photo capture","before");
     D3D11_TEXTURE2D_DESC a{},b{};left->GetDesc(&a);right->GetDesc(&b);
     if(a.Height!=b.Height)return fail("eye sizes");
-    // Left eye on the left, right eye on the right (parallel viewing).
-    const auto picture=NewPicture(a.Width+b.Width,a.Height);
+    // Each eye widened towards the other eye's outer edge, from its side image (same size as the eye).
+    const UINT n=leftSide && rightSide?columns:0;
+    if(n) {
+        D3D11_TEXTURE2D_DESC c{},d{};leftSide->GetDesc(&c);rightSide->GetDesc(&d);
+        if(c.Width!=a.Width || c.Height!=a.Height || d.Width!=b.Width || d.Height!=b.Height || n>=std::min(a.Width,b.Width))return fail("side sizes");
+    }
+    // Left eye on the left, right eye on the right (parallel viewing): left eye, its added right
+    // side, the right eye's added left side, right eye.
+    const auto picture=NewPicture(a.Width+b.Width+2*n,a.Height);
     if(!picture)return fail("memory");
     const char* why="";
-    if(!ReadInto(left,*picture,0,why) || !ReadInto(right,*picture,a.Width,why))return fail(why);
+    if(!ReadInto(left,*picture,0,why) || (n && !ReadInto(leftSide,*picture,a.Width,why,a.Width-n,n)) ||
+       (n && !ReadInto(rightSide,*picture,a.Width+n,why,0,n)) || !ReadInto(right,*picture,a.Width+2*n,why))return fail(why);
+    Log("photo capture: stereo eyes=%ux%u,%ux%u added_columns=%u",a.Width,a.Height,b.Width,b.Height,n);
     graphics::Memory("photo capture","after");
     StartEncode(picture,true,view);
 }

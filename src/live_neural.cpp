@@ -138,6 +138,7 @@ bool Composite(ID3D11Texture2D* frame,ID3D11Texture2D* overlay) {
 }
 }
 
+bool EgoHudShader(uint64_t hash){return HudShader(hash);}
 bool LiveNeuralRequested() {
     static const bool requested=[] {
         wchar_t value[8]{};

@@ -10,6 +10,8 @@ bool PhotoModeBlocksInput();
 bool PhotoModeHidesHud();
 // VR: P or A was pressed in Photo Mode; the renderer saves the next stereo pair (true once).
 bool PhotoTakeStereoRequest();
+// VR: a stereo photo is waiting for the next rendered pair (does not take the request).
+bool PhotoStereoRequested();
 void PhotoSelectCamera(void* manager);
 // The shared native menu check calls this after its original update.
 bool PhotoModeMenu(void* state,void* result);
@@ -21,6 +23,7 @@ void PhotoModeFocusLost();
 // Return an isolated record before the engine builds visibility, LOD and lighting.
 float* PhotoModeExport(void* owner,float* native);
 // VR: depth of field, filter, brightness and letterbox on the eye just rendered into the frame.
-void PhotoEyeEffects(IDXGISwapChain* swapchain);
+// offset and width place the frame within a widened photo's eye (fractions of its width).
+void PhotoEyeEffects(IDXGISwapChain* swapchain,float offset=0,float width=1);
 bool MatchingPhotoCamera(const float* a,const float* b);
 }

@@ -334,6 +334,7 @@ bool PhotoModeBlocksInput(){return blocking.load();}
 bool PhotoModeHidesHud(){return active.load() && replayMode;}
 std::atomic<bool> stereoRequested{};
 bool PhotoTakeStereoRequest(){return stereoRequested.exchange(false);}
+bool PhotoStereoRequested(){return stereoRequested.load();}
 void PhotoModeFocusLost(){if(active.load())focusLost=true;}
 void PhotoSelectCamera(void* value){selected=value;}
 bool PhotoModeMenu(void* state,void* result) {
@@ -563,14 +564,14 @@ void PhotoModeFrame(IDXGISwapChain* swapchain) {
     PhotoGridDraw(swapchain,look);
     PhotoPanelDraw(swapchain,overlay);
 }
-void PhotoEyeEffects(IDXGISwapChain* swapchain) {
+void PhotoEyeEffects(IDXGISwapChain* swapchain,float offset,float width) {
     if(!Headset() || !active.load())return;
     PhotoDofSettings depth;PhotoFilterSettings look;bool blur{};
     {std::lock_guard lock(mutex);depth=dof;look=filter;blur=dofEnabled;}
     if(blur && PhotoDofApply(swapchain,depth)){std::lock_guard lock(mutex);dofDrawn=GetTickCount64();}
     look.grid=false;
     static bool reported{};
-    if(!PhotoFilterApply(swapchain,look,filterFrame++) && !reported){reported=true;Log("photo filter: eye draw failed");}
+    if(!PhotoFilterApply(swapchain,look,filterFrame++,{offset,width}) && !reported){reported=true;Log("photo filter: eye draw failed");}
 }
 float* PhotoModeExport(void* owner,float* native) {
     if(!active.load())return nullptr;

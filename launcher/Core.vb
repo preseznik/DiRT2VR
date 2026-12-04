@@ -157,6 +157,8 @@ Public Class VrSettings
     Public Property VrCrowds As Boolean = False
     ' Dust, kick-up, sparks and the water splash on the windscreen; the game's High particles.
     Public Property VrParticles As Boolean = False
+    ' VR Photo Mode saves side-by-side photos as JPEG at 100% quality (PNG when off).
+    Public Property VrPhotoJpeg As Boolean = True
     Public Property VrSteeringAnimation As Boolean = False
     Public Property SteeringObserveOnly As Boolean = False
     Public Property ChaseFreeLook As Boolean = False

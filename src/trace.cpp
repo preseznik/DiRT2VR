@@ -21,6 +21,7 @@
 #include "car_tracker.h"
 #include "car_follow.h"
 #include "photo_overlay.h"
+#include "photo_widen.h"
 #ifdef DIRT2VR_DESKTOP_BRIDGE
 #include "desktop_bridge.h"
 #endif
@@ -74,6 +75,7 @@
 #include <unordered_map>
 #include <array>
 #include <vector>
+#include <memory>
 #include <intrin.h>
 #include <cmath>
 #include <algorithm>
@@ -905,13 +907,16 @@ HudCapture hudCapture;
 uint64_t hudSceneFrame=~uint64_t{};
 thread_local bool hudProbeDrawing{};
 thread_local unsigned hudEye{};
-bool HudShader(ID3D11DeviceContext* context) {
+// The bound vertex shader's bytecode hash; 0 when unknown.
+uint64_t VertexShaderName(ID3D11DeviceContext* context) {
     ComPtr<ID3D11VertexShader> shader; context->VSGetShader(&shader,nullptr,nullptr);
     std::lock_guard lock(shaderMutex);
-    auto found=shaderNames.find(shader.Get());
-    if(found==shaderNames.end()) return false;
+    const auto found=shaderNames.find(shader.Get());
+    return found==shaderNames.end() ? 0 : found->second;
+}
+bool HudShader(ID3D11DeviceContext* context) {
     // EGO UI image, ramp, distance-field font and lit dial shader variants.
-    switch(found->second) {
+    switch(VertexShaderName(context)) {
     case 0xbef999561247f2d5ull: case 0x9d4dd795ddf7c656ull:
     case 0x47b5203eae84ab0full: case 0xedfda3c33aa2b9fcull:
     case 0xce4f6cb0ec7d5697ull: return true;
@@ -923,6 +928,9 @@ bool HudShader(ID3D11DeviceContext* context) {
     }
 }
 bool CaptureHudDraw(ID3D11DeviceContext* context,const std::function<void()>& draw) {
+    // Replay Photo Mode: the replay's HUD (REPLAY, logo, controls) is not drawn, as on the desktop.
+    // Without this, VR photos had it in both eyes at the same place.
+    if(PhotoModeHidesHud() && EgoHudShader(VertexShaderName(context))) return true;
     if((!hudProbeDrawing && !hudEye) || !HudShader(context)) return false;
     const bool captured=hudCapture.Draw(context,draw,hudEye!=2);
     return hudEye && captured; // route HUD to the quad instead of either world image
@@ -1260,30 +1268,47 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
             const float clear[4]{}; immediate->ClearRenderTargetView(target,clear);
         }
     };
+    // A VR photo widens both eyes to what either eye sees (photo_widen.h): that frame renders
+    // each eye once more, shifted, for the added strip.
+    const bool photoShot=photo && PhotoStereoRequested();
+    PhotoWidening widening;
+    static std::unique_ptr<EyePair> photoSides; // Only while a photo is taken.
+    const auto renderEye=[&](unsigned eye,const XrView& view,const XrFovf& fov) {
+        auto relative=RelativePose(photo?photoReference:headsetReference,view.pose);
+        if(cockpit) relative=SeatEyePose(relative);
+        relative.position.z-=paddockZoom; // Eye offsets use +z backwards.
+        ScopedEyePose pose(cameraA,cameraB,relative,scale*TrailerTrackingScale(camera));
+        ScopedSceneDepth depthRange(static_cast<unsigned char*>(self)+0x40);
+        shadowRays={}; meterWindow={};
+        eyeRenderer=self; eyeFov=&fov; lightingEye=eye+1; lightsRefreshed=false;
+        RenderEyeReflection(cameraA);
+        hudEye=captureHud ? eye+1 : 0;
+        realInner(self,lists,cameraA,cameraB,context,scene,flags);
+        hudEye=0;
+        rendered=true;
+    };
     const bool submitted=gameXr->Tick([&](unsigned eye,const XrView& view,ID3D11RenderTargetView* target,uint32_t w,uint32_t h) {
+        if(eye==0) gpu.Begin(f);
+        // Photo: the added strip first, so the frame ends with the eye's own view. Filters treat
+        // the widened eye as one picture (the vignette and letterbox span the strip too).
+        const unsigned added=widening.columns;
+        const float eyeShare=float(backDesc.Width)/float(backDesc.Width+added),addedShare=1-eyeShare;
+        if(added) {
+            scenePass=0;
+            renderEye(eye,view,widening.side[eye]);
+            PhotoEyeEffects(gameSwapchain,eye==0?addedShare:0.f,eyeShare);
+            if(!photoSides) photoSides=std::make_unique<EyePair>();
+            if(FAILED(photoSides->Capture(back.Get(),eye,f))) Log("photo capture: side render %u not kept; the photo is not widened",eye);
+        }
         const auto before=draws.load(); scenePass=(requestedCapture || (DetailedTrace() && f==3000)) ? eye+1 : 0;
         eyeProjectionUploads=0;
-        if(eye==0) gpu.Begin(f);
-        {
-            auto relative=RelativePose(photo?photoReference:headsetReference,view.pose);
-            if(cockpit) relative=SeatEyePose(relative);
-            relative.position.z-=paddockZoom; // Eye offsets use +z backwards.
-            ScopedEyePose pose(cameraA,cameraB,relative,scale*TrailerTrackingScale(camera));
-            ScopedSceneDepth depthRange(static_cast<unsigned char*>(self)+0x40);
-            shadowRays={}; meterWindow={};
-            eyeRenderer=self; eyeFov=&view.fov; lightingEye=eye+1; lightsRefreshed=false;
-            RenderEyeReflection(cameraA);
-            hudEye=captureHud ? eye+1 : 0;
-            realInner(self,lists,cameraA,cameraB,context,scene,flags);
-            hudEye=0;
-            rendered=true;
-        }
+        renderEye(eye,view,view.fov);
         counts[eye]=draws.load()-before; scenePass=0;
         projectionUploads[eye]=eyeProjectionUploads;
         restored &= memcmp(originalA.data(),cameraA,112)==0 && memcmp(originalB.data(),cameraB,112)==0;
         if(!restored) throw std::runtime_error("eye camera restoration");
         if(!projectionUploads[eye]) throw std::runtime_error("eye projection was not uploaded");
-        if(photo) PhotoEyeEffects(gameSwapchain); // Saved in the photos too.
+        if(photo) PhotoEyeEffects(gameSwapchain,eye==1?addedShare:0.f,eyeShare); // Saved in the photos too.
         if(FAILED(eyes.Capture(back.Get(),eye,f))) throw std::runtime_error("eye capture");
         static vr::EyeProbe eyeProbe;
         if(RequestedCapturesEnabled()) eyeProbe.Sample(eyes.Texture(eye),eye,f); // Lab diagnostic (--diagnostic-capture).
@@ -1299,7 +1324,14 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
             else {
                 const float dx=view.pose.position.x-firstEye.x,dy=view.pose.position.y-firstEye.y,dz=view.pose.position.z-firstEye.z;
                 stereo.eyeDistance=std::sqrt(dx*dx+dy*dy+dz*dz);stereo.valid=true;
-                if(PhotoTakeStereoRequest()) PhotoCaptureStereo(eyes.Texture(0),eyes.Texture(1),stereo);
+                if(PhotoTakeStereoRequest()) {
+                    const bool widened=added && photoSides && photoSides->Ready(f);
+                    auto shot=stereo;
+                    if(widened) std::memcpy(shot.tangents,widening.tangents,sizeof shot.tangents);
+                    PhotoCaptureStereo(eyes.Texture(0),eyes.Texture(1),shot,widened?photoSides->Texture(0):nullptr,
+                        widened?photoSides->Texture(1):nullptr,widened?added:0);
+                    photoSides.reset();
+                }
             }
         }
         if(eye==1) gpu.End();
@@ -1307,6 +1339,18 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
         for(const auto& view:views) {
             std::array<float,16> projection{}; projection[11]=-1;
             ApplyFov(projection.data(),view.fov);
+        }
+        if(photoShot) {
+            widening=WidenStereoPhoto(views,backDesc.Width);
+            try {
+                for(const auto& side:widening.side) {
+                    std::array<float,16> projection{}; projection[11]=-1;
+                    ApplyFov(projection.data(),side);
+                }
+            } catch(const std::exception&) { widening={}; } // A plain photo rather than a failed frame.
+            Log("photo capture: widening eyes=%ux%u added_columns=%u left_eye_right=%.4f->%.4f right_eye_left=%.4f->%.4f",
+                backDesc.Width,backDesc.Height,widening.columns,std::tan(views[0].fov.angleRight),widening.tangents[0][1],
+                std::tan(views[1].fov.angleLeft),widening.tangents[1][0]);
         }
         if(photo) {
             if(!photoReferenceReady || (recenterRequested && gameXr->CanRecenter())) {
