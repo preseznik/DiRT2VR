@@ -482,7 +482,12 @@ void PhotoModeFrame(IDXGISwapChain* swapchain) {
         if(!FrozenClock(menuState,time) || std::abs(time-frozenTime)>.000001) {End("race-time-changed");return;}
         const float dt=float(now-tick)*.001f;tick=now;
         auto movement=Poll(dt,true);
-        if(!armed) {if(!movement.exit)armed=true;movement={};}
+        if(!armed) {
+            // The A press that chose PHOTO MODE may still be held: it saves a photo only once
+            // released and pressed again.
+            if(!movement.exit)armed=true;
+            const bool photo=movement.photo;movement={};movement.photo=photoHeld=photo;
+        }
         if(movement.exit){End("back");return;}
         movement.speedScale=SpeedScales[speedLevel];
         camera.Move(movement,dt);

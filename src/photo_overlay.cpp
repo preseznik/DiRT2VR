@@ -201,7 +201,9 @@ std::wstring PhotoFileName(int year,int month,int day,int hour,int minute,int se
 namespace {
 // Copies the texture's columns from first on (count of them, or all) into the picture from column
 // left on, through a small staging band (no full-size CPU copy); false with the reason in why.
-bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& why,UINT first=0,UINT count=~0u) {
+// fade blends them over what is there instead: 1 from none of them to all across the columns,
+// -1 from all to none.
+bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& why,UINT first=0,UINT count=~0u,int fade=0) {
     ComPtr<ID3D11Device> device;texture->GetDevice(&device);
     ComPtr<ID3D11DeviceContext> context;device->GetImmediateContext(&context);
     D3D11_TEXTURE2D_DESC desc{};texture->GetDesc(&desc);
@@ -234,13 +236,17 @@ bool ReadInto(ID3D11Texture2D* texture,Picture& picture,UINT left,const char*& w
             const auto* in=static_cast<const unsigned char*>(mapped.pData)+size_t(y)*mapped.RowPitch;
             auto* out=picture.Row(top+y)+size_t(left)*3;
             for(UINT x=0;x<count;++x,in+=4,out+=3) {
+                unsigned char bgr[3];
                 if(tenBit) {
                     unsigned v{};std::memcpy(&v,in,4);
                     const auto byte=[](unsigned c){return static_cast<unsigned char>((c*255+511)/1023);};
-                    out[0]=byte((v>>20)&1023);out[1]=byte((v>>10)&1023);out[2]=byte(v&1023);
+                    bgr[0]=byte((v>>20)&1023);bgr[1]=byte((v>>10)&1023);bgr[2]=byte(v&1023);
                 } else {
-                    out[0]=in[bgra?0:2];out[1]=in[1];out[2]=in[bgra?2:0]; // Alpha is not picture transparency.
+                    bgr[0]=in[bgra?0:2];bgr[1]=in[1];bgr[2]=in[bgra?2:0]; // Alpha is not picture transparency.
                 }
+                if(!fade){std::memcpy(out,bgr,3);continue;}
+                const float share=fade>0?(x+.5f)/count:1-(x+.5f)/count;
+                for(int c=0;c<3;++c)out[c]=static_cast<unsigned char>(std::lround(out[c]+(bgr[c]-out[c])*share));
             }
         }
         context->Unmap(staging.Get(),0);
@@ -298,10 +304,18 @@ void PhotoCaptureStereo(ID3D11Texture2D* left,ID3D11Texture2D* right,const Photo
     // side, the right eye's added left side, right eye.
     const auto picture=NewPicture(a.Width+b.Width+2*n,a.Height);
     if(!picture)return fail("memory");
+    // A side render also shows the eye's own picture next to its strip, shifted by n columns. Screen
+    // effects such as sun glare differ between the two renders, so the eye fades into the side
+    // render over that many columns before the strip: a gradual change, not a visible join.
+    const UINT fade=std::min({n,a.Width-n,b.Width-n});
+    const UINT right0=a.Width+2*n; // the right eye's first column in the picture
     const char* why="";
-    if(!ReadInto(left,*picture,0,why) || (n && !ReadInto(leftSide,*picture,a.Width,why,a.Width-n,n)) ||
-       (n && !ReadInto(rightSide,*picture,a.Width+n,why,0,n)) || !ReadInto(right,*picture,a.Width+2*n,why))return fail(why);
-    Log("photo capture: stereo eyes=%ux%u,%ux%u added_columns=%u",a.Width,a.Height,b.Width,b.Height,n);
+    const bool read=ReadInto(left,*picture,0,why) &&
+        (!n || (ReadInto(leftSide,*picture,a.Width-fade,why,a.Width-n-fade,fade,1) && ReadInto(leftSide,*picture,a.Width,why,a.Width-n,n))) &&
+        ReadInto(right,*picture,right0,why) &&
+        (!n || (ReadInto(rightSide,*picture,right0,why,n,fade,-1) && ReadInto(rightSide,*picture,a.Width+n,why,0,n)));
+    if(!read)return fail(why);
+    Log("photo capture: stereo eyes=%ux%u,%ux%u added_columns=%u faded_columns=%u",a.Width,a.Height,b.Width,b.Height,n,n?fade:0);
     graphics::Memory("photo capture","after");
     StartEncode(picture,true,view);
 }

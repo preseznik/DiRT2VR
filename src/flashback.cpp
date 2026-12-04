@@ -7,6 +7,8 @@
 #include "replay_camera.h"
 #include "replay_storage.h"
 #include "force_feedback.h"
+#include "flashback.h"
+#include "rumble.h"
 #include <intrin.h>
 #include "gfwl_compat.h"
 #include <MinHook.h>
@@ -21,7 +23,7 @@ Tick update{}, serialize{};
 std::atomic<unsigned> recorded{}, skipped{}, fullSuppressed{};
 bool sample60{};
 bool disableFullRecording{};
-std::atomic<ULONGLONG> liveRecordingTick{};
+std::atomic<ULONGLONG> liveRecordingTick{},replayPlayingTick{};
 void* recordingCaller{};
 thread_local ReplaySampleClock sampleClock;
 thread_local void* samplingOwner{};
@@ -102,6 +104,9 @@ void __fastcall Update(void* root, void*, const double* dt) {
     if(live && liveRoot!=root && ForceFeedbackRequested()) ForceFeedbackLiveDriving();
     liveRoot=live ? root : nullptr;
     liveRecordingTick.store(live ? GetTickCount64() : 0);
+    // Replay playback, playing or paused: the states ReplayPlayback::Available accepts.
+    const bool playing=recording==1 || recording==2 || recording==11;
+    replayPlayingTick.store(playing ? GetTickCount64() : 0);
     activeRecorder=previousRecorder;
     if(!LoggingEnabled()) return;
     // Observe only after the original update has completed.
@@ -133,12 +138,16 @@ bool LiveDrivingCameraState() {
     const auto tick=liveRecordingTick.load();
     return tick && GetTickCount64()-tick<500;
 }
+bool ReplayPlaying() {
+    const auto tick=replayPlayingTick.load();
+    return tick && GetTickCount64()-tick<500;
+}
 bool EnableFlashback() {
     wchar_t enabled[8]{};
     sample60=GetEnvironmentVariableW(L"DIRT2VR_FLASHBACK60",enabled,8)==1 && enabled[0]==L'1';
     disableFullRecording=GetEnvironmentVariableW(L"DIRT2VR_RECORD_FULL_REPLAY",enabled,8)==1 && enabled[0]==L'0';
     const bool interceptSerialization=sample60 || disableFullRecording;
-    if(!interceptSerialization && !ExtendedViewsEnabled() && !SteeringAnimationRequested() && !ChaseCameraRequested() && !ReplayCamerasEnabled() && !ReplayStorageRequested() && !ForceFeedbackRequested() && !PhotoModeRequested()) return true;
+    if(!interceptSerialization && !ExtendedViewsEnabled() && !SteeringAnimationRequested() && !ChaseCameraRequested() && !ReplayCamerasEnabled() && !ReplayStorageRequested() && !ForceFeedbackRequested() && !PhotoModeRequested() && !RumbleRequested()) return true;
     if(update && (!interceptSerialization || serialize)) return true;
     if(!SupportedHost()) return false;
     auto base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));

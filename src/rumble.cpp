@@ -29,7 +29,7 @@
 // (seen in seat_input.cpp's XInputGetState detour, the one owner of that export). The game keeps
 // rumbling controller 0 while the player drives with a keyboard or wheel, so an idle controller
 // gets nothing, the game's own rumble included. If the input can't be watched, every controller
-// counts as in use.
+// counts as in use. While a replay plays (flashback.cpp sees its recorder), no controller rumbles.
 //
 // The hooks are import-table hooks on the game exe, so only the game's own calls are changed, not
 // the mod's or other DLLs'. Their four bytes are recorded for GFWL's image check like the mod's
@@ -44,6 +44,7 @@
 #include <winsock2.h>
 #include "rumble.h"
 #include "rumble_effects.h"
+#include "flashback.h"
 #include "import_slot.h"
 #include "common.h"
 #include "gfwl_compat.h"
@@ -138,9 +139,11 @@ DWORD WINAPI RumbleSetState(DWORD user,XINPUT_VIBRATION* vibration) {
     if(!vibration) return stockSetState(user,vibration);
     const ULONGLONG now=GetTickCount64();
     const bool inUse=InUse(user,now);
+    // Replays: no rumble at all, the game's own included (it rumbles as if you drove).
+    const bool replay=ReplayPlaying();
     rumble::Extra extra{};
     XINPUT_VIBRATION sent{};                                  // an idle controller: quiet
-    if(inUse) {
+    if(inUse && !replay) {
         extra=ExtraRumble(now);
         sent={rumble::Mixed(rumble::Boosted(vibration->wLeftMotorSpeed,strength),extra.heavy),
               rumble::Mixed(rumble::Boosted(vibration->wRightMotorSpeed,strength),extra.light)};
@@ -158,6 +161,11 @@ DWORD WINAPI RumbleSetState(DWORD user,XINPUT_VIBRATION* vibration) {
         wasInUse[user]=inUse;
         if(inUse) Log("Rumble controller %lu: in use (input), rumbling",user);
         else Log("Rumble controller %lu: no input for %.0f s, quiet (the game's own rumble too) until it is used again",user,rumble::InputHoldMs/1000.0);
+    }
+    static bool wasReplay{};
+    if(replay!=wasReplay) {
+        wasReplay=replay;
+        Log(replay ? "Rumble: replay playing, every controller quiet" : "Rumble: replay ended, rumble back");
     }
     Window& window=windows[user];
     ++window.sends;
