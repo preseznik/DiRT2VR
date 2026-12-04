@@ -6,7 +6,7 @@ Imports System.Windows.Forms
 ' LastPublished to it so earlier marks disappear. Stable builds never show marks.
 Public Module NewFeatures
     ' The last published release; tests may set it.
-    Public Property LastPublished As String = "0.18.40"
+    Public Property LastPublished As String = "0.18.42"
     ' Control name -> the published release it was added after.
     Private ReadOnly addedAfter As New Dictionary(Of String, String) From {
         {"ControllerRumble", "0.18.40"}, {"RumbleEngine", "0.18.40"}, {"RumbleBraking", "0.18.40"},
