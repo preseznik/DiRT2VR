@@ -84,6 +84,7 @@ public static class ExternalSession
             throw new IOException("This external layout does not support the selected race start.");
         var raceSession = raceStart == "grid" && layout.RaceStart == "staggered" ? layout.GridRaceSession : layout.RaceSession;
         RequireEmptyAssetFolder(game, "tracks/usa/" + layout.Folder);
+        var condition = pack.Condition(layoutId);
         foreach (var file in pack.Manifest!.Files.Where(f => f.Path.StartsWith("payload/tracks/usa/" + layout.Folder + "/", StringComparison.Ordinal)))
         {
             cancel.ThrowIfCancellationRequested();
@@ -91,6 +92,8 @@ public static class ExternalSession
             if (File.Exists(SafeFiles.Inside(game, target))) throw new IOException("External track destination already exists; it was preserved: " + target);
             var replacement = race ? raceSession?.SingleOrDefault(s => s.Target == target) : null;
             if (replacement is null && vr) replacement = layout.VrSession?.SingleOrDefault(s => s.Target == target);
+            // The selected lighting choice's own version of this file (never one of the files replaced above).
+            replacement ??= condition?.Files?.SingleOrDefault(s => s.Target == target);
             var applied = replacement is null ? file : pack.Manifest.Files.Single(f => f.Path == replacement.File);
             var splices = layout.Splice?.Where(s => s.Target == target).ToArray() ?? [];
             if (splices.Length > 0)
@@ -117,7 +120,6 @@ public static class ExternalSession
             yield return (new(target, null, applied.Sha256, null), SafeFiles.Inside(pack.Root, applied.Path));
         }
         // Stock files from the player's own game (pinned and checked above), staged and recovered like packed files.
-        var condition = pack.Condition(layoutId);
         var lighting = condition?.Lighting;
         // A night condition's values go to the night lighting file, which the game reads for a night track model.
         bool night = condition?.Night == true;

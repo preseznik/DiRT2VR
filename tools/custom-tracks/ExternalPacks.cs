@@ -22,7 +22,10 @@ public sealed record ExternalSplice(string Target, string Source, long Offset, i
 // Night: the session's registered track model is a night one (the game then reads the layout's night_lighting.xml
 // and night_effects.xml, lights the cars' lamps and the track's floodlights), and Lighting sets the borrowed
 // night_lighting.xml instead of lighting.xml.
-public sealed record ExternalCondition(string Id, string Name, Dictionary<string, string>? Lighting = null, ExternalBorrow[]? Borrow = null, bool Night = false);
+// Files: the choice's own versions of some of the layout's packed files, installed in their place for its sessions
+// (e.g. the picture a track's ground takes its far shade from, drawn for this choice's sun).
+public sealed record ExternalCondition(string Id, string Name, Dictionary<string, string>? Lighting = null, ExternalBorrow[]? Borrow = null, bool Night = false,
+    ExternalReplacement[]? Files = null);
 public sealed record ExternalLayout(string Id, string Name, string Folder, string Condition,
     string Discipline, bool Circuit, int MaximumOpponents, ExternalReplacement[] Session,
     string RaceStart = "grid", ExternalReplacement[]? RaceSession = null,
@@ -349,6 +352,25 @@ public static class ExternalPacks
                     used.Add(item.File);
                 }
             }
+            foreach (var condition in layout.Conditions ?? [])
+            {
+                // A lighting choice's own versions of the layout's packed files. Plain files only: none that a race or
+                // VR session replaces or that is completed from stock ranges, so every session has one answer.
+                if (condition?.Files is not { } own) continue;
+                if (!Slug(condition.Id) || own.Length is < 1 or > 8 || own.Any(s => s?.Target is null || s.File is null) ||
+                    own.Select(s => s.Target).Distinct().Count() != own.Length)
+                    throw new IOException("Invalid external condition files.");
+                foreach (var item in own)
+                {
+                    if (!item.Target.StartsWith($"tracks/usa/{layout.Folder}/", StringComparison.Ordinal) || !m.Files.Any(f => f.Path == "payload/" + item.Target) ||
+                        new[] { layout.RaceSession, layout.GridRaceSession, layout.VrSession }.Any(session => session?.Any(s => s?.Target == item.Target) == true) ||
+                        layout.Splice?.Any(s => s?.Target == item.Target) == true || Path.GetExtension(item.File) != Path.GetExtension(item.Target) ||
+                        !item.File.StartsWith($"payload/session/{layout.Id}/conditions/{condition.Id}/", StringComparison.Ordinal) ||
+                        !m.Files.Any(f => f.Path == item.File && f.Bytes <= 64 * 1024 * 1024))
+                        throw new IOException("External condition file is outside its own layout payload: " + item.Target);
+                    used.Add(item.File);
+                }
+            }
             if (layout.Registration is not null)
             {
                 // Registered in the player's own pinned files at launch, never also replaced by a shipped copy.
@@ -371,11 +393,12 @@ public static class ExternalPacks
                     if (Shared(borrow))
                     {
                         // From a file this pack ships in another layout's folder, as packed: not one that layout
-                        // completes from stock ranges or replaces in VR.
+                        // completes from stock ranges, replaces in VR or has a lighting choice's own version of.
                         if (!placed || !borrow.Source.StartsWith("payload/tracks/usa/", StringComparison.Ordinal) || borrow.Source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
                             !m.Files.Any(f => f.Path == borrow.Source) || Path.GetExtension(borrow.Source) != Path.GetExtension(borrow.Target) ||
                             m.Layouts.Any(l => l.Splice?.Any(s => s is not null && "payload/" + s.Target == borrow.Source) == true ||
-                                               l.VrSession?.Any(s => s is not null && "payload/" + s.Target == borrow.Source) == true))
+                                               l.VrSession?.Any(s => s is not null && "payload/" + s.Target == borrow.Source) == true ||
+                                               l.Conditions?.Any(c => c?.Files?.Any(s => s is not null && "payload/" + s.Target == borrow.Source) == true) == true))
                             throw new IOException("External shared file is outside its layout folder or not a plain packed file of another layout: " + borrow.Target);
                         continue;
                     }
