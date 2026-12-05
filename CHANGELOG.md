@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.18.50 — 2026-12-05 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.50)
+
 Changes since 0.18.43, the last published release.
 
 - **Track packs: a lighting choice can bring its own files:** a custom track pack can now ship its own version of some of a track's files for one lighting choice, for example the ground's far shadows drawn for an evening sun, and the launcher puts that version in the game for that choice's sessions. Such a pack asks for this launcher version or later; older launchers say to update. Pack makers: see [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md). Checked with automated tests and, without starting the game, with a two-layout pack: every lighting choice's desktop and VR session put the right version in the game. On the desktop the game then ran that pack in day, evening and night sessions, and each showed its own version. Not yet run in VR.
