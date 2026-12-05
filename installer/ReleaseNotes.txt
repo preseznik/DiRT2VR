@@ -1,11 +1,21 @@
-DiRT2VR 0.18.43 — Experimental
+DiRT2VR 0.18.50 — Experimental
 
-LATEST CHANGES (since 0.18.42)
+LATEST CHANGES (since 0.18.43)
 
-- Fixed: D-BOX motion seats stopped moving with controller rumble on. Since 0.18.42, Engine or Braking rumble sent the game's motion output to DiRT2VR instead of D-BOX's software, so a D-BOX seat got no motion in launcher sessions.
-  - If D-BOX's software is installed and the game's motion output is set to D-BOX (ip="dbox", the game's default), the launcher now leaves that setting alone. The seat keeps moving, and Engine and Braking rumble are off for that session; the session log says why.
-  - Strength still works. Without D-BOX's software, nothing changes.
-  - Checked with automated tests, not yet with a D-BOX seat. If you have one, please let us know how it goes.
+- New: 3D cinematic replays in VR (experimental), under Advanced → Graphics, below 3D chase replays.
+  - The game's cinematic replay angles used to stay on the flat screen in VR. With the option on, the trackside cameras become places to stand: you stand where the camera is and turn your head to follow the cars. The replay cameras on the car ride along with it, like the cockpit view.
+  - It needs 3D chase replays, works only in VR and not in LAN sessions, and starts off. These sessions use Large Address Aware.
+  - Checked in a headset, and with a fake headset at one stadium track.
+- VR replays start in 3D: with 3D chase replays on, a replay now starts in the near chase view instead of on the flat screen. RB and LB (F8/F7) go through the other views as before. Checked with a fake headset from a saved replay; Full Replay after a race is not yet checked.
+- VR photos:
+  - Saved as JPEG by default, about half the size of the PNGs. Turn off Launcher → Photos → Save as JPEG (100% quality) to save PNGs as before. Desktop photos stay PNG.
+  - Wider: each eye now covers everything both eyes see in the headset. Saving may cause a short hitch. The added strip fades in at its join; that fade is not yet checked in a headset.
+  - New Launcher → Photos → Save cross-eyed option, off by default, saves photos for cross-eyed viewing (named -CROSS instead of -SBS).
+  - The replay's on-screen marker and controls no longer appear in VR photos taken during a replay. Not yet checked in a headset.
+  - View in VR from the photo viewer now shows what you chose there: Left eye, Right eye or Cross-eyed (swapped). Not yet checked in a headset.
+- Fixed: opening Photo Mode with the controller's A button no longer saves a photo straight away. Not yet checked in the game.
+- Fixed: with Controller rumble on, replays no longer rumble the controller. Not yet checked with a controller.
+- Custom track packs can be smaller, and a lighting choice can bring its own files: layouts of one pack can share files, and a lighting choice can ship its own version of a file, such as the far shadows for an evening sun. Packs that use this ask for this version or later. Checked on the desktop, not yet run in VR. Pack makers: see EXTERNAL_PACKS.md.
 - Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
 - If you see it, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens, then attach that session's folder from Open logs.
 
@@ -13,6 +23,10 @@ LATEST CHANGES (since 0.18.42)
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.43 — Experimental (changes since 0.18.42)
+
+- Fixed: D-BOX motion seats keep moving with controller rumble on.
 
 0.18.42 — Experimental (changes since 0.18.40)
 
