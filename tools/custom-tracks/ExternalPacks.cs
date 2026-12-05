@@ -9,6 +9,8 @@ public sealed record ExternalDependency(string Path, string Sha256);
 public sealed record ExternalReplacement(string Target, string File);
 // A stock game file copied from the player's own installation into the layout's track folder for the
 // session, so a pack can use venue resources without redistributing them. Source must be a pinned dependency.
+// A Source under payload/ is instead one of the pack's own files in another of its layouts' folders, so layouts
+// of one pack ship a file they have in common once (ExternalPacks.Shared).
 public sealed record ExternalBorrow(string Target, string Source);
 // Bytes [Offset, Offset + Length) of a pinned stock Source copied over the same range of one of the layout's own
 // packed files for the session (e.g. a grass file's type library), so the pack ships that range blank.
@@ -143,6 +145,8 @@ public static class ExternalPacks
         return parts.Length == 2 && Slug(parts[0]) && Slug(parts[1]);
     }
     internal static bool AssetPath(string path) => Regex.IsMatch(path, "^tracks/usa/d2ve_[a-z0-9_]{1,48}/") && DataExtension(path);
+    // A borrowed file that comes from the pack itself (another layout's packed file), not from the player's game.
+    public static bool Shared(ExternalBorrow borrow) => borrow.Source.StartsWith("payload/", StringComparison.Ordinal);
     static bool DataExtension(string path) => new[] { ".xml", ".bin", ".pssg", ".ens", ".jpk", ".vis", ".clm", ".grs", ".cqtc", ".cns", ".txt", ".lng", ".htf", ".nfs", ".gssp", ".ctf", ".nd2", ".ini", ".dic", ".wip", ".ppts" }.Contains(Path.GetExtension(path));
     public static ExternalPack[] Discover(string game, string launcherVersion)
     {
@@ -361,10 +365,22 @@ public static class ExternalPacks
                 foreach (var borrow in layout.Borrow)
                 {
                     SafeFiles.Relative(borrow.Target); SafeFiles.Relative(borrow.Source);
-                    // Into the layout's own new folder, from a pinned stock file; never over a packed file or out of another pack.
-                    if (!borrow.Target.StartsWith(prefix["payload/".Length..], StringComparison.Ordinal) || !DataExtension(borrow.Target) ||
-                        m.Files.Any(f => string.Equals(f.Path, "payload/" + borrow.Target, StringComparison.OrdinalIgnoreCase)) ||
-                        !m.Dependencies.Any(d => d.Path == borrow.Source) || !DataExtension(borrow.Source) ||
+                    // Into the layout's own new folder, never over a packed file.
+                    bool placed = borrow.Target.StartsWith(prefix["payload/".Length..], StringComparison.Ordinal) && DataExtension(borrow.Target) &&
+                        !m.Files.Any(f => string.Equals(f.Path, "payload/" + borrow.Target, StringComparison.OrdinalIgnoreCase));
+                    if (Shared(borrow))
+                    {
+                        // From a file this pack ships in another layout's folder, as packed: not one that layout
+                        // completes from stock ranges or replaces in VR.
+                        if (!placed || !borrow.Source.StartsWith("payload/tracks/usa/", StringComparison.Ordinal) || borrow.Source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                            !m.Files.Any(f => f.Path == borrow.Source) || Path.GetExtension(borrow.Source) != Path.GetExtension(borrow.Target) ||
+                            m.Layouts.Any(l => l.Splice?.Any(s => s is not null && "payload/" + s.Target == borrow.Source) == true ||
+                                               l.VrSession?.Any(s => s is not null && "payload/" + s.Target == borrow.Source) == true))
+                            throw new IOException("External shared file is outside its layout folder or not a plain packed file of another layout: " + borrow.Target);
+                        continue;
+                    }
+                    // From a pinned stock file; never out of another pack.
+                    if (!placed || !m.Dependencies.Any(d => d.Path == borrow.Source) || !DataExtension(borrow.Source) ||
                         borrow.Source.StartsWith("tracks/usa/d2ve_", StringComparison.OrdinalIgnoreCase) || TrackPacks.SessionTargets.Contains(borrow.Source))
                         throw new IOException("External borrowed file is outside its layout folder or not a pinned stock file: " + borrow.Target);
                 }
@@ -407,7 +423,7 @@ public static class ExternalPacks
                         layout.Borrow?.Any(b => b.Target == $"tracks/usa/{layout.Folder}/{name}") != true && !m.Files.Any(f => f.Path == $"payload/tracks/usa/{layout.Folder}/{name}"))))
                     throw new IOException("An external night condition needs launch-time registration, night_lighting.xml and night_effects.xml: " + condition.Name);
                 // Another pinned stock source for one of the layout's own borrowed targets.
-                if (condition.Borrow is { } swaps && (swaps.Length > 16 || swaps.Any(b => b is null || layout.Borrow?.Any(l => l.Target == b.Target) != true ||
+                if (condition.Borrow is { } swaps && (swaps.Length > 16 || swaps.Any(b => b is null || layout.Borrow?.Any(l => l.Target == b.Target) != true || b.Source is null || Shared(b) ||
                         !m.Dependencies.Any(d => d.Path == b.Source) || !DataExtension(b.Source) || Path.GetExtension(b.Source) != Path.GetExtension(b.Target) ||
                         b.Source.StartsWith("tracks/usa/d2ve_", StringComparison.OrdinalIgnoreCase) || TrackPacks.SessionTargets.Contains(b.Source) ||
                         (b.Target == lighting && condition.Lighting is { Count: > 0 })) ||
@@ -415,7 +431,7 @@ public static class ExternalPacks
                     throw new IOException("Invalid external condition borrowed files: " + condition.Name);
                 if (condition.Lighting is not { Count: > 0 } values) continue;
                 // Values only for the borrowed stock lighting file, patched at launch; never a packed file.
-                if (layout.Borrow?.Any(b => b.Target == lighting && b.Source.EndsWith(condition.Night ? "/night_lighting.xml" : "/lighting.xml", StringComparison.Ordinal)) != true || values.Count > 64 ||
+                if (layout.Borrow?.Any(b => b.Target == lighting && !Shared(b) && b.Source.EndsWith(condition.Night ? "/night_lighting.xml" : "/lighting.xml", StringComparison.Ordinal)) != true || values.Count > 64 ||
                     values.Any(v => !Regex.IsMatch(v.Key, "^[A-Za-z_][A-Za-z0-9_]{0,63}$") || !ExternalLighting.Value(v.Value)))
                     throw new IOException("Invalid external condition lighting: " + condition.Name);
             }

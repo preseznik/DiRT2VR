@@ -128,6 +128,13 @@ public static class ExternalSession
             // The selected condition may take this file from another pinned stock source.
             var borrow = condition?.Borrow?.SingleOrDefault(b => b.Target == listed.Target) ?? listed;
             if (File.Exists(SafeFiles.Inside(game, borrow.Target))) throw new IOException("External track destination already exists; it was preserved: " + borrow.Target);
+            if (ExternalPacks.Shared(borrow))
+            {
+                // One of the pack's own files, shipped once in another layout's folder (verified with the pack above).
+                var shared = pack.Manifest.Files.Single(f => f.Path == borrow.Source);
+                yield return (new(borrow.Target, null, shared.Sha256, null), SafeFiles.Inside(pack.Root, shared.Path));
+                continue;
+            }
             var dependency = pack.Manifest.Dependencies.Single(d => d.Path == borrow.Source);
             if (lighting is { Count: > 0 } && borrow.Target == lightingTarget)
             {

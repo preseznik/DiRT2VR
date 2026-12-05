@@ -172,7 +172,9 @@ Public Module ReplayContent
                 Dim swapped = external.Condition(requirement.TrackId)?.Borrow?.FirstOrDefault(Function(b) b.Target = relative)
                 If borrowed IsNot Nothing AndAlso swapped IsNot Nothing Then borrowed = swapped
                 If packed Is Nothing AndAlso borrowed Is Nothing Then Throw New IOException("External replay refers to a file outside the prepared pack: " & relative)
-                path = If(packed IsNot Nothing, SafeFiles.Inside(external.Root, packed.Path), SafeFiles.Inside(context.GameRoot, borrowed.Source))
+                ' A file shared between the pack's layouts comes from the pack, as its own files do.
+                path = If(packed IsNot Nothing, SafeFiles.Inside(external.Root, packed.Path),
+                          SafeFiles.Inside(If(ExternalPacks.Shared(borrowed), external.Root, context.GameRoot), borrowed.Source))
             End If
             For Each item In requirement.ExternalCars
                 If relative.StartsWith("cars/" & item.Code & "/", StringComparison.Ordinal) Then
