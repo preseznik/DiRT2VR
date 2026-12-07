@@ -270,7 +270,9 @@ Public Class DirectMenus
             If nextEvent Then items.Add(("Next event", "next_event"))
             items.Add(("Return to menus", "return_menus"))
         End If
-        items.Add(("Quit", "quit_game"))
+        ' "Quit game", not "Quit": in the replay menu it sits under Exit replay, and a player
+        ' leaving the replay must not close the game by mistake.
+        items.Add(("Quit game", "quit_game"))
         generic.RemoveChild(template)
         For i = 0 To items.Count - 1
             Dim item = DirectCast(template.CloneNode(True), XmlElement)

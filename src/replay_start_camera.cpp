@@ -8,7 +8,7 @@
 // (0x918bc0: chase near), then on through them; Replay Previous Camera goes back.
 //
 // The replay states set the cinematic cameras when they start (the calls at 0x234bba, 0x234c04 and
-// 0x23eb19). Only the chase views are 3D in VR, so with 3D chase replays those calls choose the
+// 0x23eb19). Without 3D cinematic replays only the car's views are 3D in VR, so those calls choose the
 // car's first camera instead, as one press of Replay Next Camera would, and the input's group
 // follows before it next handles a press: RB and LB then step on from chase near and back to the
 // cinematic cameras as usual.

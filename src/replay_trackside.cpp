@@ -5,7 +5,8 @@
 // exports for rendering (owner +0x24 is its manager) is replaced while a trackside camera is shown
 // (by name, TracksideCameraName): the same position, level, facing where the shot began, with a
 // normal field of view (trackside_view.h). A camera on the car (CarCameraName) keeps its place and
-// turning, riding with the car like the cockpit view when driving, with a normal field of view. The
+// turning, riding with the car like the cockpit view when driving, with a normal field of view; so
+// do the hood, bumper and driver views you pick (OnboardViewName), with 3D chase replays alone. The
 // renderer then recognises the exported view, as it does the F5/F6 follow view, and draws it in 3D
 // with head tracking and the scene widened to every direction.
 #include "replay_trackside.h"
@@ -53,15 +54,19 @@ bool TracksideRequested() {
 }
 
 float* TracksideExport(void* owner,const float* native) {
-    if(!TracksideRequested() || !native || PhotoModeActive())return nullptr;
+    if(!ReplayStereoEnabled() || !native || PhotoModeActive())return nullptr;
     const auto now=GetTickCount64();
     void* manager{};
     if(!ObservedReplayPlayback().Available(now) || !Read(owner,0x24,manager) || !manager || manager!=ObservedDisplayManager())return nullptr;
     void* camera=ObservedDisplayCamera();char name[48]{};
     if(!camera || !Read(camera,0x80,name) || !memchr(name,0,sizeof(name)))return nullptr;
-    const bool trackside=TracksideCameraName(name),car=CarCameraName(name);
+    // The hood, bumper and driver views you pick come with 3D chase replays; the cinematic cameras
+    // need 3D cinematic replays too.
+    const bool onboard=OnboardViewName(name);
+    if(!onboard && !TracksideRequested())return nullptr;
+    const bool trackside=TracksideCameraName(name),car=onboard || CarCameraName(name);
     std::lock_guard lock(mutex);
-    NoteCamera(camera,name,trackside?"trackside":car?"car":"other",native);
+    NoteCamera(camera,name,trackside?"trackside":onboard?"onboard":car?"car":"other",native);
     // The game reuses one camera object for every shot and renames it, so a new name is a new shot.
     static char shown[48]{};
     if(strcmp(name,shown)){strcpy_s(shown,name);view.Cut();}
