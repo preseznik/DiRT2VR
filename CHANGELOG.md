@@ -6,6 +6,7 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Direct lobby: any two cars on any track:** the Direct (Super Experimental) lobby only started a race when both cars shared a class the track's race type takes, so for example a Rally car couldn't race a Rallycross car, and Rallycross cars, stock or custom such as the Sensy 16i RX, couldn't race on external Landrush circuits such as Cava Bianca, Bahía Roja and Salto Colorado. Now any two cars can race on any stock or custom track in the lobby. When their classes differ, the race puts them in one class the track takes: the host car's, else the guest car's, else Rallycross on a circuit. Each car keeps its own handling; only the event's grouping changes, in the private game copy, and it is undone after the race. Checked with automated tests on stock tracks and all 13 installed external layouts and lighting choices, the Sensy 16i RX included; not yet raced on two PCs.
 - **Wheel forces stop when you quit:** after quitting DiRT 2, a force feedback wheel could keep its last forces, still turning or staying heavy, because the game left its effects playing. DiRT2VR now stops all of the wheel's effects and releases it as the game exits. A crash still leaves them on. Not yet checked with a wheel or in the game.
 
 ## 0.18.50 — 2026-12-05 — Experimental

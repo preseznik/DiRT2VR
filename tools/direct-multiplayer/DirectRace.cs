@@ -160,6 +160,7 @@ public class DirectRace
                 try { if (ConfigureVr!=null) PrivateVrRenderer.Recover(cache); }
                 finally
                 {
+                    PrivateClasses.Recover(cache);
                     if (grid.HasCustomCars) PrivateCars.Recover(cache);
                     if (grid.Layout!=null) PrivateCircuit.Recover(cache);
                 }
@@ -191,8 +192,25 @@ public class DirectRace
                 throw;
             }
         }
+        try
+        {
+            if (PrivateClasses.Activate(cache,grid,model,cancel).Count>0)
+                status("The two cars race in one class; each keeps its own handling.");
+        }
+        catch
+        {
+            if (grid.HasCustomCars) PrivateCars.Recover(cache);
+            if (grid.Layout!=null) PrivateCircuit.Recover(cache);
+            throw;
+        }
         return (root,model);
     }
+
+    // The layout's race discipline, and whether its Landrush circuit also holds a Rallycross event.
+    internal static (string? Discipline, bool Alternate) EventOf(Grid grid) =>
+        grid.Layout is { } pack
+            ? (CircuitCatalog.Discipline(DirectLayout.Pack(pack.Id).GetLayout(pack.Id), pack.ExternalCircuit.HasValue), grid.IsCircuit)
+            : (null, false);
 
     internal static string ConfigureGrid(ProcessStartInfo start, Grid grid, bool host, int model, string gameRoot, string run)
     {
@@ -206,18 +224,12 @@ public class DirectRace
         {
             using var database = new DatabaseFile(Path.Combine(gameRoot, "database", "database.bin"), schema);
             var route = CircuitCatalog.ReadTrack(database, model);
-            string? discipline = null;
-            if (grid.Layout is { } pack)
-            {
-                var layout = DirectLayout.Pack(pack.Id).GetLayout(pack.Id);
-                if (CircuitCatalog.ReadLayout(database, layout) != route)
-                    throw new IOException("The prepared route differs from the selected layout.");
-                discipline = CircuitCatalog.Discipline(layout, pack.ExternalCircuit.HasValue);
-            }
+            if (grid.Layout is { } pack && CircuitCatalog.ReadLayout(database, DirectLayout.Pack(pack.Id).GetLayout(pack.Id)) != route)
+                throw new IOException("The prepared route differs from the selected layout.");
+            var (discipline, alternate) = EventOf(grid);
             int hostCar = CircuitCatalog.VehicleId(database, grid.Host);
             int guestCar = CircuitCatalog.VehicleId(database, guest);
-            var (race, vehicleClass) = CircuitCatalog.RaceEvent(database, model, hostCar, guestCar, discipline,
-                alternateRallycross: grid.Layout is { ExternalCircuit: null } && grid.IsCircuit);
+            var (race, vehicleClass) = CircuitCatalog.RaceEvent(database, model, hostCar, guestCar, discipline, alternate);
             WriteRaceRequest(start, grid.RequiredLaps, race, vehicleClass, route, host ? hostCar : guestCar, host ? guestCar : hostCar);
             return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/{hostCar}/{guestCar}");
         }

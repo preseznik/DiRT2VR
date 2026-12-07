@@ -212,7 +212,7 @@ Public Class DirectLobbyForm
                         status.Text = RallycrossCatalog.Circuit(grid.Layout).Name & " files differ or are missing. Check the track pack and Stock game folder on both PCs, then select the layout again."
                     ElseIf editable AndAlso Not grid.SupportsRace Then
                         status.Text = If(grid.Track = DirectStockCatalog.PrototypeId, "The prototype supports desktop solo driving only.",
-                            "Choose two cars that can race together in the selected layout’s discipline.")
+                            "The selected layout has no multiplayer race type.")
                     End If
                 End If
             End If

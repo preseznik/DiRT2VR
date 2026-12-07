@@ -35,15 +35,73 @@ internal sealed record CircuitCatalog(int Model, int Track, int Location)
         return id;
     }
 
+    static DataRow Vehicle(DatabaseFile database, int car)
+    {
+        var vehicle = One(database, "vehicle", r => (int)r["id"] == car && !(bool)r["swap_with_dummy"]);
+        _ = One(database, "vehicle_livery", r => (int)r["vehicle_id"] == car && (bool)r["is_default_livery"]);
+        return vehicle;
+    }
+
+    // Stock multiplayer vehicle classes: one physical class each, and the two mixed events.
+    static int[] Members(int netClass) => netClass switch { 23 => [19, 20], 24 => [21, 22], _ => [netClass] };
+
+    // The race types a layout can hold: its own, and Rallycross too on a custom Landrush circuit.
+    static DataRow[] Races(DatabaseFile database, int model, string? customDiscipline, bool alternateRallycross)
+    {
+        if (customDiscipline == null)
+        {
+            var track = One(database, "track_model", r => (int)r["id"] == model);
+            return [One(database, "net_race_type", r => (int)r["discipline"] == (int)track["discipline_id"] && (int)r["race_type"] == 1)];
+        }
+        var names = alternateRallycross && customDiscipline == "landrush" ? new[] { "landrush", "rallycross" } : [customDiscipline];
+        return names.Select(name => One(database, "net_race_type", r => (string)r["name_string_id"] == name && (int)r["race_type"] == 1)).ToArray();
+    }
+
+    // The net classes one race admits on this track model, lowest first.
+    static int[] Admitted(DatabaseFile database, int model, DataRow race)
+    {
+        int id = (int)race["id"];
+        if (!database.Tables["net_race_tracks"]!.Rows.Cast<DataRow>().Any(r => (int)r["track_model_id"] == model && (int)r["net_race_type"] == id))
+            return [];
+        var session = database.Tables["net_session_restrictions"]!.Rows.Cast<DataRow>()
+            .Where(r => (int)r["net_race_type_id"] == id).Select(r => (int)r["net_vehicle_class_id"]);
+        var round = database.Tables["net_round_restrictions"]!.Rows.Cast<DataRow>()
+            .Where(r => (int)r["track_model_id"] == model).Select(r => (int)r["net_vehicle_class_id"]);
+        return session.Intersect(round).Order().ToArray();
+    }
+
+    // Any two cars can race in Direct. DiRT 2's multiplayer events admit one vehicle class (or a stock mixed
+    // pair), so when the two cars share none on this track, choose one class the track admits: the host car's,
+    // else the guest car's, else Rallycross or the first one the layout's own race admits. Returns the cars that need that
+    // class in the private database (none when they already share one).
+    internal static IReadOnlyList<(int Vehicle, int Class)> SharedClass(DatabaseFile database, int model, int hostCar, int guestCar,
+        string? customDiscipline = null, bool alternateRallycross = false)
+    {
+        int host = (int)Vehicle(database, hostCar)["vehicle_class_id"];
+        int guest = hostCar == guestCar ? host : (int)Vehicle(database, guestCar)["vehicle_class_id"];
+        var admitted = Races(database, model, customDiscipline, alternateRallycross).Select(race => Admitted(database, model, race)).ToArray();
+        if (admitted.Any(classes => classes.Any(c => Members(c).Contains(host) && Members(c).Contains(guest)))) return [];
+        var single = admitted.Select(classes => classes.Where(c => Members(c).Length == 1).ToArray()).ToArray();
+        var all = single.SelectMany(c => c).ToArray();
+        // Neither class: Rallycross where the layout holds it (a circuit), else the layout's own first class.
+        int target = all.Contains(host) ? host : all.Contains(guest) ? guest : all.Contains(17) ? 17
+            : single.FirstOrDefault(c => c.Length > 0)?[0] ?? throw new IOException("This track has no multiplayer event for these cars.");
+        var changes = new List<(int Vehicle, int Class)>();
+        if (host != target) changes.Add((hostCar, target));
+        if (guest != target && guestCar != hostCar) changes.Add((guestCar, target));
+        return changes;
+    }
+
+    internal static void SetClass(DatabaseFile database, int car, int vehicleClass)
+    {
+        _ = One(database, "vehicle_class", r => (int)r["id"] == vehicleClass);
+        Vehicle(database, car)["vehicle_class_id"] = vehicleClass;
+    }
+
     internal static (int Race, int VehicleClass) RaceEvent(DatabaseFile database, int model, int hostCar, int guestCar,
         string? customDiscipline = null, bool alternateRallycross = false)
     {
-        int ClassOf(int car)
-        {
-            var vehicle = One(database, "vehicle", r => (int)r["id"] == car && !(bool)r["swap_with_dummy"]);
-            _ = One(database, "vehicle_livery", r => (int)r["vehicle_id"] == car && (bool)r["is_default_livery"]);
-            return (int)vehicle["vehicle_class_id"];
-        }
+        int ClassOf(int car) => (int)Vehicle(database, car)["vehicle_class_id"];
         int host = ClassOf(hostCar);
         int guest = hostCar == guestCar ? host : ClassOf(guestCar);
         // Prefer the exact class for like cars. The stock mixed events group
@@ -114,15 +172,22 @@ internal sealed record CircuitCatalog(int Model, int Track, int Location)
         bool changed;
         if (external)
         {
-            string name = Discipline(layout, true);
-            int raceId = (int)One(database, "net_race_type", r => (string)r["name_string_id"] == name && (int)r["race_type"] == 1)["id"];
             // Respect a pack that already authors its own multiplayer class restrictions.
-            var existing = database.Tables["net_race_tracks"]!.Select($"track_model_id = {modelId} AND net_race_type = {raceId}");
-            if (existing.Length > 1) throw new IOException("Ambiguous multiplayer event in the external track.");
-            if (existing.Length == 1 && database.Tables["net_round_restrictions"]!.Select($"track_model_id = {modelId}").Length > 0)
-                return selected;
-            var round = One(database, "net_event_default", r => (int)r["race_type"] == raceId && (int)r["round_index"] == 1);
-            changed = RegisterReferenceClasses(raceId, (int)round["track_model_id"]);
+            bool authored = database.Tables["net_round_restrictions"]!.Select($"track_model_id = {modelId}").Length > 0;
+            string name = Discipline(layout, true);
+            changed = RegisterExternal(name);
+            // Landrush circuits also take Rallycross cars, as the built-in ones do (RaceEvent's alternateRallycross).
+            if (layout.Circuit && name == "landrush") changed |= RegisterExternal("rallycross");
+
+            bool RegisterExternal(string discipline)
+            {
+                int raceId = (int)One(database, "net_race_type", r => (string)r["name_string_id"] == discipline && (int)r["race_type"] == 1)["id"];
+                var existing = database.Tables["net_race_tracks"]!.Select($"track_model_id = {modelId} AND net_race_type = {raceId}");
+                if (existing.Length > 1) throw new IOException("Ambiguous multiplayer event in the external track.");
+                if (existing.Length == 1 && authored) return false;
+                var round = One(database, "net_event_default", r => (int)r["race_type"] == raceId && (int)r["round_index"] == 1);
+                return RegisterReferenceClasses(raceId, (int)round["track_model_id"]);
+            }
         }
         else changed = RegisterEvent(race, referenceModel, classes);
         if (!external && layout.Circuit && layout.Discipline == "Landrush")

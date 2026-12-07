@@ -14,22 +14,10 @@ public static class RallycrossCatalog
         if (!Grid.ValidSelection(grid.Track, grid.Layout) || grid.Track == DirectStockCatalog.PrototypeId ||
             !Grid.ValidCar(grid.Host.Car, grid.Host.CustomCar) ||
             grid.Guest is { } guest && !Grid.ValidCar(guest.Car, guest.CustomCar)) return false;
-        static string? Group(Player? player) => player is null ? null : player.CustomCar is { } car
-            ? car.Discipline() : DirectStockCatalog.Cars[player.Car].Discipline;
-        string? left = Group(grid.Host), right = Group(grid.Guest);
-        if (left != null && right != null && left != right) return false;
-        string? cars = left ?? right;
-        if (cars == null) return true; // Imported car classes come from the prepared database.
-        string? race;
-        if (grid.Layout is { } pack)
-        {
-            if (!TrackPacks.IsLayout(pack.Id)) return pack.ExternalCircuit.HasValue;
-            var layout = DirectLayout.Pack(pack.Id).GetLayout(pack.Id);
-            race = CircuitCatalog.Discipline(layout, pack.ExternalCircuit.HasValue);
-            if (!pack.ExternalCircuit.HasValue && layout.Circuit && cars == "Rallycross") return true;
-        }
-        else race = DirectStockCatalog.Tracks[grid.Track].Discipline!.ToLowerInvariant();
-        return race is "landrush" or "raid" ? cars is "Landrush" or "Raid" : string.Equals(race, cars, StringComparison.OrdinalIgnoreCase);
+        // Any two cars: preparation gives them one class the track admits (PrivateClasses).
+        if (grid.Layout is not { } pack) return DirectStockCatalog.Tracks[grid.Track].Discipline != null;
+        if (!TrackPacks.IsLayout(pack.Id)) return pack.ExternalCircuit.HasValue;
+        return CircuitCatalog.Discipline(DirectLayout.Pack(pack.Id).GetLayout(pack.Id), pack.ExternalCircuit.HasValue) != "unsupported";
     }
 
     // Stock model IDs accepted by the Direct Rallycross event. Custom layouts use their pack digest.

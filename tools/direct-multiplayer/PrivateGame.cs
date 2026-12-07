@@ -35,6 +35,7 @@ internal static class PrivateGame
         PlainPath(root);
         Directory.CreateDirectory(root);
         PrivateVrRenderer.Recover(cache);
+        PrivateClasses.Recover(cache);
         PrivateCars.Recover(cache);
         PrivateCircuit.Recover(cache);
         var assets = StockAssets();
