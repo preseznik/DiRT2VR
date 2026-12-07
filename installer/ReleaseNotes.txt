@@ -1,21 +1,9 @@
-DiRT2VR 0.18.50 — Experimental
+DiRT2VR 0.18.52 — Experimental
 
-LATEST CHANGES (since 0.18.43)
+LATEST CHANGES (since 0.18.50)
 
-- New: 3D cinematic replays in VR (experimental), under Advanced → Graphics, below 3D chase replays.
-  - The game's cinematic replay angles used to stay on the flat screen in VR. With the option on, the trackside cameras become places to stand: you stand where the camera is and turn your head to follow the cars. The replay cameras on the car ride along with it, like the cockpit view.
-  - It needs 3D chase replays, works only in VR and not in LAN sessions, and starts off. These sessions use Large Address Aware.
-  - Checked in a headset, and with a fake headset at one stadium track.
-- VR replays start in 3D: with 3D chase replays on, a replay now starts in the near chase view instead of on the flat screen. RB and LB (F8/F7) go through the other views as before. Checked with a fake headset from a saved replay; Full Replay after a race is not yet checked.
-- VR photos:
-  - Saved as JPEG by default, about half the size of the PNGs. Turn off Launcher → Photos → Save as JPEG (100% quality) to save PNGs as before. Desktop photos stay PNG.
-  - Wider: each eye now covers everything both eyes see in the headset. Saving may cause a short hitch. The added strip fades in at its join; that fade is not yet checked in a headset.
-  - New Launcher → Photos → Save cross-eyed option, off by default, saves photos for cross-eyed viewing (named -CROSS instead of -SBS).
-  - The replay's on-screen marker and controls no longer appear in VR photos taken during a replay. Not yet checked in a headset.
-  - View in VR from the photo viewer now shows what you chose there: Left eye, Right eye or Cross-eyed (swapped). Not yet checked in a headset.
-- Fixed: opening Photo Mode with the controller's A button no longer saves a photo straight away. Not yet checked in the game.
-- Fixed: with Controller rumble on, replays no longer rumble the controller. Not yet checked with a controller.
-- Custom track packs can be smaller, and a lighting choice can bring its own files: layouts of one pack can share files, and a lighting choice can ship its own version of a file, such as the far shadows for an evening sun. Packs that use this ask for this version or later. Checked on the desktop, not yet run in VR. Pack makers: see EXTERNAL_PACKS.md.
+- Wheel forces stop when you quit: after quitting DiRT 2, a force feedback wheel could keep its last forces, still turning or staying heavy. DiRT2VR now stops the wheel's forces and releases it as the game exits. A crash can still leave them on: then power-cycle the wheel or restart its software (for example G HUB). Not yet checked with a wheel.
+- Direct lobby (Super Experimental): any two cars on any track. A Rally car can now race a Rallycross car, and Rallycross cars, stock or custom such as the Sensy 16i RX, can race on custom circuits such as Cava Bianca, Bahía Roja and Salto Colorado. When the two cars are of different classes, the race puts them in one class the track takes; each car keeps its own handling. Checked with automated tests; not yet raced on two PCs.
 - Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
 - If you see it, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens, then attach that session's folder from Open logs.
 
@@ -23,6 +11,10 @@ LATEST CHANGES (since 0.18.43)
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.50 — Experimental (changes since 0.18.43)
+
+- 3D cinematic replays in VR, VR replays that start in 3D, wider VR photos saved as JPEG, and smaller custom track packs whose lighting choices can bring their own files.
 
 0.18.43 — Experimental (changes since 0.18.42)
 
