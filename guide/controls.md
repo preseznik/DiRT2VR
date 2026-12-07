@@ -40,6 +40,8 @@ Driving capture uses XInput for Xbox controllers and non-exclusive DirectInput f
 
 **Controls → Driving → Force feedback → Keep on** is on by default. For wheels DiRT 2 doesn't recognise, such as the Logitech G920, its force feedback option is off again at every launch, so turning it on in the game's Options didn't last. Keep on switches it back on at the start of each race in Normal Launch, Practice, Race and HOST/JOIN, desktop and VR, using the DX11 renderer. To keep force feedback off, turn Keep on off; the game's own choice then applies. Save and relaunch to apply. Not yet checked on every wheel.
 
+When you quit the game, DiRT2VR stops the wheel's forces and releases it, so the wheel no longer keeps turning or stays heavy after the game has closed. This works in Practice, Race and HOST/JOIN, desktop and VR, and in Normal Launch with Keep on, using the DX11 renderer. If the game crashes, the wheel can still keep its last forces: turn it off and on, or restart the wheel's software (for example Logitech G HUB).
+
 ### Controller rumble (Experimental)
 
 **Controls → Driving → Controller rumble** is for Xbox controllers. Wheel force feedback is not affected.

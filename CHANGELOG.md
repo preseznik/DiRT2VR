@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Wheel forces stop when you quit:** after quitting DiRT 2, a force feedback wheel could keep its last forces, still turning or staying heavy, because the game left its effects playing. DiRT2VR now stops all of the wheel's effects and releases it as the game exits. A crash still leaves them on. Not yet checked with a wheel or in the game.
+
 ## 0.18.50 — 2026-12-05 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.50)

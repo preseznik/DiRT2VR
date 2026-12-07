@@ -5,6 +5,7 @@
 #include "driving_controls.h"
 #include "transmission.h"
 #include "force_feedback.h"
+#include "ffb_stop.h"
 #include "rumble.h"
 #include "f04_audio.h"
 #include "cockpit_start.h"
@@ -39,6 +40,8 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     if(!EnableTransmission()) { Log("transmission: incompatible process"); return false; }
     // Unlike the overrides above, the game's own FFB default is a safe fallback.
     if(!EnableForceFeedback()) Log("force feedback: keep-on unavailable; game default kept");
+    // The game leaves the wheel's forces on when it quits; without this it still does.
+    if(!EnableForceFeedbackStop()) Log("force feedback stop: unavailable; the wheel may keep its forces after the game exits");
     // The game's own controller rumble is a safe fallback too.
     if(!EnableRumble()) Log("Rumble: unavailable; the game's own rumble is kept");
     // The game's first ripple update skips two of three texture uploads, so puddles
