@@ -5,8 +5,7 @@ LATEST CHANGES (since 0.18.53)
 - LAN host list keeps your pick: on the Multiplayer tab, a LAN host you clicked while the list was refreshing got deselected, so Join was hard to reach. It now stays selected. Not yet checked with a second PC.
 - Clearer message when a mod replaced a game file: building a custom track needs DiRT 2's original files, such as database/database.bin. When a mod such as DiRT 2 Director's Cut has replaced one, the launcher now says so. Restore the original with Steam's "Verify integrity of game files" (this also undoes that mod's changes), then build the track again.
 - "new" marks now stay on every launcher setting added since the last Stable release (0.18.0), in Experimental and Stable builds, until the first Experimental after the next Stable. Before, a mark lasted only one release.
-- Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
-- If you see it, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens, then attach that session's folder from Open logs.
+- If you run into a problem, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens again, then attach that session's folder from Open logs.
 
 ============================================================
 EARLIER RELEASES
