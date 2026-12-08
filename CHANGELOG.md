@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.18.54 — 2026-12-08 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.54)
+
 Changes since 0.18.53, the last published release.
 
 - **LAN host list keeps your pick:** on the **Multiplayer** tab, the LAN host list refreshes itself every few seconds. A host you clicked while a search was running was deselected when it finished, so **Join** was hard to reach. The host you picked now stays selected. Checked with automated launcher tests; not yet checked with a second PC.
