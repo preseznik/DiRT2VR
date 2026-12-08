@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.18.53 — 2026-12-08 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.53)
+
 Changes since 0.18.52, which was not published; together with 0.18.52's below, the changes since 0.18.50, the last published release.
 
 - **VR replays: hood, bumper and driver views in 3D:** with **3D chase replays** on, the hood, bumper and driver views you pick in a replay with **RB**/**LB** (F8/F7) stayed on the flat screen. They now ride with the car in 3D, with head tracking, like the cockpit view when driving and the cinematic cameras on the car. Checked with automated tests and with a fake headset, in a saved replay and in a race's Full Replay; not yet checked in a real headset.
