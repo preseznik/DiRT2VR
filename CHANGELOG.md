@@ -6,7 +6,11 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
-- **VR replays: hood, bumper and driver views in 3D:** with **3D chase replays** on, the hood, bumper and driver views you pick in a replay with **RB**/**LB** (F8/F7) stayed on the flat screen. They now ride with the car in 3D, with head tracking, like the cockpit view when driving and the cinematic cameras on the car. Checked with automated tests and with a fake headset in a saved replay; not yet checked in a real headset.
+## 0.18.53 — 2026-12-08 — Experimental
+
+Changes since 0.18.52, which was not published; together with 0.18.52's below, the changes since 0.18.50, the last published release.
+
+- **VR replays: hood, bumper and driver views in 3D:** with **3D chase replays** on, the hood, bumper and driver views you pick in a replay with **RB**/**LB** (F8/F7) stayed on the flat screen. They now ride with the car in 3D, with head tracking, like the cockpit view when driving and the cinematic cameras on the car. Checked with automated tests and with a fake headset, in a saved replay and in a race's Full Replay; not yet checked in a real headset.
 - **"Quit game" instead of "Quit":** the pause, finish and replay pause menus DiRT2VR adds now say **Quit game**. In the replay pause menu, **Quit** sat right below **Exit replay**, and choosing it closed the game when a player meant to leave the replay.
 
 ## 0.18.52 — 2026-12-07 — Experimental
