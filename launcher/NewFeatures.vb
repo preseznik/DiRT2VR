@@ -1,12 +1,15 @@
 Imports System.Drawing
 Imports System.Windows.Forms
 
-' Launcher settings added since the last published release show a green "new"
-' beside them in Experimental builds. When publishing a release, set
-' LastPublished to it so earlier marks disappear. Stable builds never show marks.
+' Launcher settings show a green "new" beside them when they were added since the most
+' recent Stable release before this build (ProJict 74f88c09): a Stable release shows
+' everything new since the previous Stable, and each Experimental after it shows what's
+' new since that Stable, so a mark stays until the first Experimental after the next
+' Stable. Register a new setting with the last published release, and after publishing
+' a Stable release set LastStable to it.
 Public Module NewFeatures
-    ' The last published release; tests may set it.
-    Public Property LastPublished As String = "0.18.53"
+    ' The most recent published Stable release; tests may set it.
+    Public Property LastStable As String = "0.18.0"
     ' Control name -> the published release it was added after.
     Private ReadOnly addedAfter As New Dictionary(Of String, String) From {
         {"VrPhotoJpeg", "0.18.43"}, {"VrPhotoCrossEyed", "0.18.43"}, {"VrReplayTrackside", "0.18.43"},
@@ -20,11 +23,11 @@ Public Module NewFeatures
         {"MultiplayerMode", "0.18.10"}, {"DirectRecordLaps", "0.18.10"}, {"DirectVr", "0.18.10"}, {"DirectLaps", "0.18.10"},
         {"VrRenderScale", "0.18.8"}, {"ForceFeedbackOn", "0.18.6"}, {"SeatMode", "0.18.4"}, {"ExtendedGrass", "0.18.0"}, {"DesktopCockpitFov", "0.18.0"}, {"VrPerformanceDisplay", "0.18.0"}, {"VrPaddockZoom", "0.18.0"}, {"DrivingTransmission", "0.18.0"},
         {"DrivingSavePreset", "0.18.0"}, {"DrivingLoadPreset", "0.18.0"}, {"DrivingWheelRotation", "0.18.0"}}
-    ' The running build's channel; tests may set it.
-    Public Property Channel As String = BuildInfo.Channel
+    ' Added after LastStable or a later release, so first shipped after LastStable.
     Public Function IsNew(name As String) As Boolean
-        Dim after As String = Nothing
-        Return Channel = "Experimental" AndAlso name IsNot Nothing AndAlso addedAfter.TryGetValue(name, after) AndAlso after = LastPublished
+        Dim after As String = Nothing, added As System.Version = Nothing, stable As System.Version = Nothing
+        Return name IsNot Nothing AndAlso addedAfter.TryGetValue(name, after) AndAlso System.Version.TryParse(after, added) AndAlso
+            System.Version.TryParse(LastStable, stable) AndAlso added >= stable
     End Function
     ' Adds a mark after a control in a flowing row when that control is new.
     Public Sub MarkIfNew(panel As FlowLayoutPanel, control As Control)
@@ -37,7 +40,7 @@ Public Class NewMark
     Public Sub New()
         Name = "NewMark" : Text = "new" : AutoSize = True : UseMnemonic = False : Margin = New Padding(0)
         Font = New Font("Segoe UI", 8.25F, FontStyle.Bold)
-        AccessibleName = "New since the last release"
+        AccessibleName = "New since the last Stable release"
     End Sub
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         ' Theme changes reset ForeColor on every label; always draw in the accent.

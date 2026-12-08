@@ -310,7 +310,10 @@ public sealed class TrackPack
             string path = SafeFiles.Inside(source.Game == "dirt2" ? dirt2 : dirt3, source.Path);
             string hash = File.Exists(path) ? SafeFiles.Hash(path, cancel) : "";
             if (hash != source.Sha256 && !KnownSourceVariant(pack.Id, source, hash))
-                throw new IOException($"Missing or unsupported {source.Game} source file: {source.Path}. Choose the correct game folder or verify the original files in Steam.");
+                throw new IOException(hash == ""
+                    ? $"Missing {source.Game} source file: {source.Path}. Choose the correct game folder or verify the original files in Steam."
+                    // Mods such as "DiRT 2 Director's Cut" replace database.bin; tracks are built from the original.
+                    : $"{source.Path} in your {(source.Game == "dirt2" ? "DiRT 2" : pack.SourceName)} folder is not the original file: a mod{(source.Game == "dirt2" ? " (such as DiRT 2 Director's Cut)" : "")} may have replaced it. Custom tracks are built from the original files. Restore it with Steam's \"Verify integrity of game files\" (this also undoes that mod's changes to it), then build and install the track again.");
             verified[i] = source with { Sha256 = hash };
             progress?.Report(new((i + 1) * 100 / offer.Sources.Length, "Checking original game files"));
         }

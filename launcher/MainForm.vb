@@ -449,10 +449,11 @@ Public Class MainForm
     Private Async Sub RefreshServerList()
         If scanning OrElse busy OrElse IsDisposed OrElse multiplayerMode.SelectedIndex = 1 Then Return
         scanning = True : refreshServers.Enabled = False : browserStatus.Text = "Searching LAN…"
-        Dim previous = SelectedHost()?.Endpoint.ToString()
         Try
             Dim hosts = Await LanBrowser.ScanAsync(updateCancellation.Token)
             If IsDisposed Then Return
+            ' Read the selection after the search: a host picked while it ran must stay selected.
+            Dim previous = SelectedHost()?.Endpoint.ToString()
             serverList.BeginUpdate() : serverList.Items.Clear()
             For Each host In hosts
                 Dim players = If(host.HostGame, "—", host.Players & "/" & host.Capacity)

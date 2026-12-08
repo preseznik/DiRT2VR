@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **LAN host list keeps your pick:** on the **Multiplayer** tab, the LAN host list refreshes itself every few seconds. A host you clicked while a search was running was deselected when it finished, so **Join** was hard to reach. The host you picked now stays selected. Checked with automated launcher tests; not yet checked with a second PC.
+- **Clearer message when a mod replaced a game file:** building a custom track needs DiRT 2's original files, such as `database/database.bin`. When a mod such as **DiRT 2 Director's Cut** has replaced one, the launcher now says so and how to restore the original (Steam's **Verify integrity of game files**), instead of calling the file missing or unsupported. See [Custom tracks](guide/custom-tracks.md).
+- **"new" marks last until the next Stable:** a launcher setting added since the last Stable release, 0.18.0, keeps its green **new** mark in every build until the first Experimental after the next Stable, and Stable builds show them too. Before, a mark lasted only one release and only in Experimental builds.
+
 ## 0.18.53 — 2026-12-08 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.53)

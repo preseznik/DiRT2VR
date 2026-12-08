@@ -6,6 +6,8 @@ See the [custom track catalogue](../CUSTOM_TRACKS.md) for source games, course d
 
 Build tracks from your own installed source games. Conversion tools are included; game assets are not distributed. No SDK or separate .NET installation is required. Once installed, custom tracks work offline without their source game; keep it available for future rebuilds.
 
+Building a track also reads some of DiRT 2's own files, such as `database/database.bin`, and needs the original versions. Mods that replace them, such as **DiRT 2 Director's Cut**, stop the build with a message naming the file. Restore the originals with Steam's **Verify integrity of game files**, which also undoes that mod's changes, then build again.
+
 | Track pack | Required source game | Courses |
 | --- | --- | --- |
 | Mizu Mountain | GRID 2 | One 10.4 km daylight route |
