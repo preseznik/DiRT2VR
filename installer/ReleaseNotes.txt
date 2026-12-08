@@ -1,11 +1,10 @@
-DiRT2VR 0.18.53 — Experimental
+DiRT2VR 0.18.54 — Experimental
 
-LATEST CHANGES (since 0.18.50)
+LATEST CHANGES (since 0.18.53)
 
-- VR replays: the hood, bumper and driver views you pick with RB/LB (F8/F7) are now 3D too, riding with the car like the cockpit view, when 3D chase replays is on. Checked with a fake headset; not yet in a real headset.
-- The pause, finish and replay pause menus now say "Quit game" instead of "Quit", so it isn't mistaken for leaving a replay. To leave a replay, choose Exit replay.
-- Wheel forces stop when you quit: after quitting DiRT 2, a force feedback wheel could keep its last forces, still turning or staying heavy. DiRT2VR now stops the wheel's forces and releases it as the game exits. A crash can still leave them on: then power-cycle the wheel or restart its software (for example G HUB). Not yet checked with a wheel.
-- Direct lobby (Super Experimental): any two cars on any track. A Rally car can now race a Rallycross car, and Rallycross cars, stock or custom such as the Sensy 16i RX, can race on custom circuits such as Cava Bianca, Bahía Roja and Salto Colorado. When the two cars are of different classes, the race puts them in one class the track takes; each car keeps its own handling. Checked with automated tests; not yet raced on two PCs.
+- LAN host list keeps your pick: on the Multiplayer tab, a LAN host you clicked while the list was refreshing got deselected, so Join was hard to reach. It now stays selected. Not yet checked with a second PC.
+- Clearer message when a mod replaced a game file: building a custom track needs DiRT 2's original files, such as database/database.bin. When a mod such as DiRT 2 Director's Cut has replaced one, the launcher now says so. Restore the original with Steam's "Verify integrity of game files" (this also undoes that mod's changes), then build the track again.
+- "new" marks now stay on every launcher setting added since the last Stable release (0.18.0), in Experimental and Stable builds, until the first Experimental after the next Stable. Before, a mark lasted only one release.
 - Known issue (from 0.18.37, still open): at Baja – Ensenada with particles and crowds on, the headset picture can go dark for a few seconds when the fireworks go off. If this happens, turn Particles off.
 - If you see it, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens, then attach that session's folder from Open logs.
 
@@ -13,6 +12,10 @@ LATEST CHANGES (since 0.18.50)
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.53 — Experimental (changes since 0.18.50)
+
+- Hood, bumper and driver replay views in 3D, "Quit game" in the menus, wheel forces stop when you quit, and any two cars on any track in the Direct lobby.
 
 0.18.50 — Experimental (changes since 0.18.43)
 
