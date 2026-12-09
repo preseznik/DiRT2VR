@@ -6,7 +6,11 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
-- **VR replays: the last cinematic shot in 3D:** with **3D cinematic replays** on, one cinematic shot still showed on the flat screen: a follow camera behind and to the side of the car that the game uses about once a lap. It now rides with the car in 3D like the other cinematic cameras on the car. Checked with automated tests; not yet checked with a fake or real headset.
+## 0.18.55 — 2026-12-09 — Experimental
+
+Changes since 0.18.54, the last published release.
+
+- **VR replays: the last cinematic shot in 3D:** with **3D cinematic replays** on, one cinematic shot still showed on the flat screen: a follow camera behind and to the side of the car that the game uses about once a lap. It now rides with the car in 3D like the other cinematic cameras on the car. Checked with automated tests; in a fake-headset replay every other cinematic shot showed in 3D, but the game did not pick this camera there. Not yet checked in a real headset.
 
 ## 0.18.54 — 2026-12-08 — Experimental
 
