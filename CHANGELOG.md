@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **VR replays: the last cinematic shot in 3D:** with **3D cinematic replays** on, one cinematic shot still showed on the flat screen: a follow camera behind and to the side of the car that the game uses about once a lap. It now rides with the car in 3D like the other cinematic cameras on the car. Checked with automated tests; not yet checked with a fake or real headset.
+
 ## 0.18.54 — 2026-12-08 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.54)

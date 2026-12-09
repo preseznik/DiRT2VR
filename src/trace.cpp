@@ -1183,6 +1183,20 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
     const auto camera=RenderSceneCamera(self,static_cast<const float*>(cameraA),static_cast<const float*>(cameraB),f);
     const bool cockpit=camera==SceneCamera::Cockpit;
     static int previousCandidate=-1;
+    {
+        // Which of the game's cameras is shown, by name, on each change (bounded): the views still
+        // on the flat screen, such as the shots before and after a race, show up here.
+        static char shownName[48]{};static unsigned shownLogged{};
+        char name[48]{};SIZE_T read{};
+        const auto shown=ObservedDisplayCamera();
+        if(!shown || !ReadProcessMemory(GetCurrentProcess(),static_cast<const char*>(shown)+0x80,name,sizeof(name),&read) || read!=sizeof(name) || !memchr(name,0,sizeof(name)))
+            strcpy_s(name,"(none)");
+        if(strcmp(name,shownName) && shownLogged<400) {
+            ++shownLogged;strcpy_s(shownName,name);
+            const auto c=static_cast<const float*>(cameraA);
+            Log("game camera shown name=%s candidate=%d frame=%llu p=%.2f,%.2f,%.2f fov=%.3f near=%.3f",name,static_cast<int>(camera),f,c[16],c[17],c[18],c[20],c[21]);
+        }
+    }
     if(previousCandidate!=static_cast<int>(camera)) {
         Log("OpenXR camera candidate=%s frame=%llu near=%f/%f trailer_tracking_scale=%.3f",cockpit?"cockpit":camera==SceneCamera::External?"external":camera==SceneCamera::ReplayChase?"replay-chase":camera==SceneCamera::Frontend?"trailer":camera==SceneCamera::Photo?"photo":"screen",f,
             static_cast<const float*>(cameraA)[21],static_cast<const float*>(cameraB)[21],TrailerTrackingScale(camera));

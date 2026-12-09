@@ -11,8 +11,10 @@ inline bool TracksideCameraName(std::string_view name) {
 }
 // The game's replay cameras mounted on the car: shown as they are, riding with the car like the
 // cockpit view when driving, with head tracking. (The replay chase views are chase_close/chase_far.)
+// drift_cam_rear, a follow camera behind and to the side, is in every car's cameras.xml and joins
+// the cinematic shots about once a lap.
 inline bool CarCameraName(std::string_view name) {
-    return name.starts_with("replay_");
+    return name.starts_with("replay_") || name=="drift_cam_rear";
 }
 // The car's own views a replay can show when you pick them (Replay Next Camera): hood, bumper and
 // driver. They ride with the car too, like the cockpit view when driving.
