@@ -1,4 +1,5 @@
 #include "photo_overlay.h"
+#include "direct_chat.h"
 #include "overlay_blit.h"
 #include "common.h"
 #include "graphics_diagnostics.h"
@@ -445,6 +446,40 @@ void ReportFailure(bool drawn) {
     static bool reported{};
     if(!drawn && !reported){reported=true;Log("photo panel: draw failed");}
 }
+}
+
+void DrawDirectChat(ID3D11RenderTargetView* target,unsigned width,unsigned height,const ChatFrame& chat,bool headset) {
+    if(!target || !chat.Visible())return;
+    static PanelImage desktop,headsetChat{true};
+    constexpr unsigned panelWidth=1060,panelHeight=300;
+    const float w=std::min(width*.78f,height*(headset?1.12f:.84f)),h=w*panelHeight/panelWidth;
+    const float x=headset?(width-w)/2.f:width*.035f, y=height*(headset?.78f:.87f)-h;
+    (headset?headsetChat:desktop).Draw(target,panelWidth,panelHeight,chat.history+L"\r"+chat.draft,[&](Gdiplus::Graphics& g) {
+        Gdiplus::SolidBrush back(Gdiplus::Color(205,12,16,19)),white(Gdiplus::Color(255,244,246,248)),accent(Gdiplus::Color(255,183,235,25));
+        Gdiplus::Font font(L"Segoe UI",25,Gdiplus::FontStyleRegular,Gdiplus::UnitPixel);
+        // Keep the newest lines and the cursor visible even for a long draft.
+        float bottom=panelHeight;
+        for(auto text:{&chat.draft,&chat.history}) {
+            if(text->empty())continue;
+            Gdiplus::RectF bounds;
+            g.MeasureString(text->c_str(),-1,&font,Gdiplus::RectF(0,0,panelWidth-40,2000),nullptr,&bounds);
+            float top=bottom-std::ceil(bounds.Height)-16;
+            g.FillRectangle(&back,0.f,top,float(panelWidth),bottom-top);
+            g.DrawString(text->c_str(),-1,&font,Gdiplus::RectF(20,top+8,panelWidth-40,2000),nullptr,text==&chat.draft?&accent:&white);
+            bottom=top;
+        }
+    },x,y,w,h);
+}
+
+void DrawDirectChat(IDXGISwapChain* swapchain,const ChatFrame& chat) {
+    if(!chat.Visible())return;
+    ComPtr<ID3D11Texture2D> back;
+    if(!swapchain || FAILED(swapchain->GetBuffer(0,IID_PPV_ARGS(&back))))return;
+    ComPtr<ID3D11Device> device;back->GetDevice(&device);
+    D3D11_TEXTURE2D_DESC desc{};back->GetDesc(&desc);
+    ComPtr<ID3D11RenderTargetView> target;
+    if(SUCCEEDED(device->CreateRenderTargetView(back.Get(),nullptr,&target)))
+        DrawDirectChat(target.Get(),desc.Width,desc.Height,chat,false);
 }
 
 void PhotoPanelDraw(IDXGISwapChain* swapchain,const PhotoPanelState& state) {

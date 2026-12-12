@@ -21,6 +21,7 @@
 #include "car_tracker.h"
 #include "car_follow.h"
 #include "photo_overlay.h"
+#include "direct_chat.h"
 #include "photo_widen.h"
 #ifdef DIRT2VR_DESKTOP_BRIDGE
 #include "desktop_bridge.h"
@@ -1023,6 +1024,7 @@ void HeadsetScreen() {
     if(FAILED(gameSwapchain->GetBuffer(0,IID_PPV_ARGS(&back)))) { SeatInactive(); return; }
     // A paused game shows its menus here; Next event draws into this frame.
     if(!SeatScreenFrame(back.Get())) SeatInactive();
+    if(DirectChatEnabled())DrawDirectChat(gameSwapchain,DirectChatFrame());
     D3D11_TEXTURE2D_DESC desc{}; back->GetDesc(&desc);
     XrFrames::Screen screen; screen.size.height=screen.size.width*desc.Height/desc.Width;
     static VirtualScreen image;
@@ -1253,7 +1255,8 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
     const bool photo=camera==SceneCamera::Photo;
     const bool captureHud=!photo && hudCapture.Begin(back.Get(),f,trailer?0:HiddenHudElements(),trailer);
     // Photo Mode's panel, or a message (such as the car being followed) when the game shows no HUD.
-    const bool photoLayer=photo || (!captureHud && PhotoMessageShown());
+    const auto chat=DirectChatFrame();
+    const bool photoLayer=photo || (!captureHud && (PhotoMessageShown() || chat.Visible()));
     static const float hudDistance=GraphicsScale(L"DIRT2VR_HUD_DISTANCE",1.f,1.f,20.f);
     const float panelDistance=trailer?2.f:hudDistance;
     // Preserve the angular size of the existing 4 m wide, 4 m distant panel.
@@ -1270,6 +1273,7 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
                 ComPtr<ID3D11DeviceContext> immediate; device->GetImmediateContext(&immediate);
                 const float clear[4]{}; immediate->ClearRenderTargetView(target,clear);
             }
+            DrawDirectChat(target,w,h,chat,true);
             return;
         }
         hudCapture.End(true);
@@ -1281,6 +1285,7 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
             ComPtr<ID3D11DeviceContext> immediate; device->GetImmediateContext(&immediate);
             const float clear[4]{}; immediate->ClearRenderTargetView(target,clear);
         }
+        DrawDirectChat(target,w,h,chat,true);
     };
     // A VR photo widens both eyes to what either eye sees (photo_widen.h): that frame renders
     // each eye once more, shifted, for the added strip.
@@ -2025,6 +2030,10 @@ void TrackCarsAtPresent(bool whileDriving) {
     // A paused race keeps the cars seen while driving, for Photo Mode's Jump to car.
     CarTrackerFrame(replay || PhotoModeActive() || driving || (whileDriving && GamePaused()),!PhotoModeActive() && ((replay && playback.Forward()) || driving));
 }
+HRESULT STDMETHODCALLTYPE ChatPresent(IDXGISwapChain* swapchain,UINT interval,UINT flags) {
+    if(!(flags&DXGI_PRESENT_TEST) && swapchain==gameSwapchain)DrawDirectChat(swapchain,DirectChatFrame());
+    return realPresent(swapchain,interval,flags);
+}
 HRESULT STDMETHODCALLTYPE DesktopCapturePresent(IDXGISwapChain* swapchain,UINT interval,UINT flags) {
     if(flags & DXGI_PRESENT_TEST)return realPresent(swapchain,interval,flags);
     graphics::SampleVideoMemory(swapchain);
@@ -2288,6 +2297,19 @@ template<class F> void Hook(void* object,unsigned index,void* replacement,F& ori
 }
 void AttachTrace(ID3D11Device* device,ID3D11DeviceContext* context,IDXGISwapChain* swapchain) {
     std::lock_guard lock(attachMutex);
+    // Desktop Direct only needs the chat overlay. Leave the VR, camera and
+    // practice startup paths alone in this private multiplayer process.
+    if(DirectChatEnabled() && !HeadsetEnabled()) {
+        if(!swapchain)return;
+        auto status=MH_Initialize();
+        if(status!=MH_OK && status!=MH_ERROR_ALREADY_INITIALIZED)return;
+        gameSwapchain=swapchain;
+        Hook(swapchain,8,reinterpret_cast<void*>(ChatPresent),realPresent);
+        DXGI_SWAP_CHAIN_DESC desc{};
+        if(realPresent && SUCCEEDED(swapchain->GetDesc(&desc)) && AttachPanelFilter(desc.OutputWindow) &&
+           EnableSeatInput() && EnableMessageQueueInput())DirectChatInputReady();
+        return;
+    }
     if(!EnablePikesTerrain()) { Log("Pikes terrain initialization failed; stopping launch"); ExitProcess(ERROR_BAD_EXE_FORMAT); }
     if(LoggingEnabled()) graphics::logger.store(+[](const char* message) { Log("%s",message); });
     wchar_t direct[8]{};
@@ -2331,6 +2353,7 @@ void AttachTrace(ID3D11Device* device,ID3D11DeviceContext* context,IDXGISwapChai
         if(HeadsetEnabled()) {
             DXGI_SWAP_CHAIN_DESC desc{};
             const bool attached=SUCCEEDED(swapchain->GetDesc(&desc)) && AttachHotkeys(desc.OutputWindow);
+            if(attached && DirectChatEnabled() && EnableSeatInput() && EnableMessageQueueInput())DirectChatInputReady();
             Log("OpenXR window hotkeys attached=%d",attached);
         }
         Hook(swapchain,8,reinterpret_cast<void*>(Present),realPresent);

@@ -1,4 +1,4 @@
-// Private two-player Rallycross: a stationary disqualification can leave the
+// Stationary disqualifications can leave the
 // other driver racing alone. Award that driver's win at the set distance.
 #include "direct-laps.h"
 namespace direct_distance_rule {
@@ -20,20 +20,26 @@ bool __fastcall LastDriverWinAtDistance(void* playerState,void*) {
     const auto& l=initial_load_v2::ledger;
     if(l.session!=session || !BoundRoster(l) || ConfigLaps(l)!=RxLaps())return award;
     const U32 root=Read(state+0x68),fsm=native_components::Find(Read,root,At(0x1490690));
-    if(Read(fsm)!=At(0x1335C88) || Read(fsm+0x64)!=state ||
-       (root!=l.players[0].root && root!=l.players[1].root))return award;
+    if(Read(fsm)!=At(0x1335C88) || Read(fsm+0x64)!=state)return award;
+    unsigned index{};
+    while(index<direct_grid::Count() && l.players[index].root!=root)++index;
+    if(index==direct_grid::Count())return award;
 
     const U32 clock=RaceClock(l);
     U32 key{};
     if(!clock || !(Read(At(0x147DE98))&1) || !LoadedAdapterRead(At(0x147DE90),key))return award;
     const int target=Protected(clock+0x14,key,0,254);
     if(target!=RxLaps())return award;
-    const int local=root==committedPlayer ? 1 : 0;
+    const int local=static_cast<int>(ReportIndex(l,index));
+    if(local>=static_cast<int>(direct_grid::Count()))return award;
     const Crossing crossing=ClockCrossing(l,clock,key);
     int driverFlag=-1,driverReason=-1,peerFlag=-1,peerReason=-1;
     Policy(root,driverFlag,driverReason);
-    Policy(root==l.players[0].root ? l.players[1].root : l.players[0].root,peerFlag,peerReason);
-    if(!BeforeFinishLine(target,crossing,local,driverFlag,peerFlag,peerReason))return award;
+    for(unsigned i=0;i<direct_grid::Count();++i)if(i!=index) {
+        peerFlag=peerReason=-1;
+        Policy(l.players[i].root,peerFlag,peerReason);
+        if(!BeforeFinishLine(target,crossing,local,driverFlag,peerFlag,peerReason))return award;
+    }
 
     char line[128]{};
     sprintf_s(line,"DIRECT_RACE distance local=%d active_laps=%d clock_laps=%d\r\n",local,target,crossing.laps[local]);

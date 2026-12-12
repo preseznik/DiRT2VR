@@ -118,13 +118,14 @@ void ObserveProgress() {
  if(loaded_roster_v3::Inspect(LoadedAdapterRead,livery,LoadedRosterBinding(),true,progress)!=loaded_roster_v3::Gate::Ready) {
   Reject("post-ack roster/state changed");return;
  }
- if(progress.playerState[0]!=state.progress.playerState[0] || progress.playerState[1]!=state.progress.playerState[1] || progress.sessionState!=state.progress.sessionState) {
+ if(memcmp(progress.playerState,state.progress.playerState,sizeof(progress.playerState))!=0 || progress.sessionState!=state.progress.sessionState) {
   char line[240]{};sprintf_s(line,"LOADED_ACK natural player0=%08x player1=%08x session=%08x acknowledged=1 activation=blocked driving=unproven\r\n",
        progress.playerState[0],progress.playerState[1],progress.sessionState);Log(line);state.progress=progress;
  }
- if(progress.sessionState==0x1490BD0 &&
-    (progress.playerState[0]==0x1490BE4 || progress.playerState[0]==0x1490BA0) &&
-    (progress.playerState[1]==0x1490BE4 || progress.playerState[1]==0x1490BA0))state.phase=Phase::ProgressObserved;
+ if(progress.sessionState!=0x1490BD0)return;
+ for(unsigned i=0;i<direct_grid::Count();++i)
+  if(progress.playerState[i]!=0x1490BE4 && progress.playerState[i]!=0x1490BA0)return;
+ state.phase=Phase::ProgressObserved;
 }
 void TickBody() {
  if(state.phase==Phase::Rejected || state.phase==Phase::ProgressObserved)return;

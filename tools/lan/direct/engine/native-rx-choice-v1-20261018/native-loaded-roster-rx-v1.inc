@@ -10,12 +10,12 @@ bool LoadedAdapterEqual(U32 p,const unsigned char* bytes,size_t count) {
 loaded_roster_v3::Binding LoadedRosterBinding() {
  const auto& l=initial_load_v2::ledger;
  loaded_roster_v3::Binding b{base,l.session,l.data,l.tree,l.roster,committedPlayer,{}};
- for(unsigned i=0;i<2;++i) {
+ for(unsigned i=0;i<direct_grid::Count();++i) {
   const auto& p=l.players[i];b.players[i]={p.root,p.identity,p.vehicle,p.nativeId,p.record,p.livery};
  }
  return b;
 }
-bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[2],bool afterAck=false) {
+bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[direct_grid::Limit],bool afterAck=false) {
  loaded_roster_v3::Progress progress{};
  const auto livery=[](U32 owner,int& value){return ReadStoredLivery(owner,value);};
  if(!CarCommitSignatures() || !PeerIdentitySignatures() || !loaded_adapter_guards_v1::Signatures(LoadedAdapterEqual,base) || !loaded_lan_mode_v1::Signatures(LoadedAdapterEqual,base)) {Log("LOADED_ROSTER reject signatures\r\n");return false;}
@@ -25,7 +25,7 @@ bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[2],bool afterAck=false) {
   char text[700]{};sprintf_s(text,"LOADED_ROSTER reject gate=%u reason=%s address=%08x actual=%08x expected=%08x after_ack=%u\r\n",
    unsigned(gate),diagnostic.reason,diagnostic.address,diagnostic.actual,diagnostic.expected,unsigned(afterAck));Log(text);return false;
  }
- for(unsigned i=0;i<2;++i)out[i]=initial_load_v2::ledger.players[i];
+ for(unsigned i=0;i<direct_grid::Count();++i)out[i]=initial_load_v2::ledger.players[i];
  return true;
 }
 bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck=false) {
@@ -44,7 +44,7 @@ bool NativeLoadedConfiguration(bool afterAck=false) {
  if(reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(l.manager),&service.ref,1)!=&service.ref || !service.Valid() || service.ref.pointer!=l.service ||
     reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(l.service),&config.ref)!=&config.ref || !config.Valid() || config.ref.pointer!=l.config)return false;
  const U32 begin=Read(l.config+0x20);int trackId{};
- if(!Ptr(begin,8) || Read(l.config+0x24)!=begin+8 || Read(l.config+0x3C)!=l.database || Read(l.service+0x38)!=l.database ||
+ if(!Ptr(begin,direct_grid::Bytes()) || Read(l.config+0x24)!=begin+direct_grid::Bytes() || Read(l.config+0x3C)!=l.database || Read(l.service+0x38)!=l.database ||
     Read(l.service+0x3C)!=static_cast<U32>(RxRequest().selected.model) || Read(l.config+0x40)!=l.configKind || Read(l.config+0x78)!=l.trackRow ||
     !ConfigRowId(l.database,"track_model",l.trackRow,trackId) || trackId!=RxRequest().selected.model)return false;
  // Preserve the fixed manifest's actual protected values/current round, not
@@ -57,8 +57,8 @@ bool NativeLoadedConfiguration(bool afterAck=false) {
     Read(round)!=At(0x1333840) || Read(round+4)!=l.event || (Read(round+8)^key)!=static_cast<U32>(RxRequest().race) ||
     config_abi::DecodeTrack(static_cast<unsigned short>(Read(round+0xC)),static_cast<unsigned short>(shortKey))!=RxRequest().selected.model ||
     (Read(round+0x10)^key)!=static_cast<U32>(RxRequest().selected.location) || (Read(round+0x18)^key)!=static_cast<U32>(RxLaps()) || (Read(round+0x1C)^key)!=0)return false;
- ConfigPlayer players[2]{};if(!NativeLoadedRosterPlayers(players,afterAck))return false;
- for(unsigned i=0;i<2;++i) {
+ ConfigPlayer players[direct_grid::Limit]{};if(!NativeLoadedRosterPlayers(players,afterAck))return false;
+ for(unsigned i=0;i<direct_grid::Count();++i) {
   const auto& p=players[i];const U32 entry=l.entries[i],records=Read(entry+0x40);int liveryId{};
   if(Read(begin+4*i)!=entry || Read(entry)!=At(0x132A398) || Read(entry+0xC)!=l.database ||
      (Read(entry+0xC0)&255)!=l.nativeIds[i] || l.nativeIds[i]!=p.nativeId || l.identities[i]!=p.identity ||

@@ -111,7 +111,7 @@ void TickBody(){
  auto& l=initial_load_v2::ledger;
  if(!initialized){
   if(!loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::state.context,true)){Reject("actual completion");return;}
-  U32 local{};for(unsigned i=0;i<2;++i)if(Read(l.entries[i]+0x1C)==4)local=i+1;
+  U32 local{};for(unsigned i=0;i<direct_grid::Count();++i)if(Read(l.entries[i]+0x1C)==4)local=i+1;
   if(!local){Reject("actual local entry");return;}
   context={base,l.game,l.render,l.thread,l.entries[local-1],l.liveries[local-1],loaded_ack_adapter_v2::state.context.transaction};
   if(!native_timeline_plugins_v1::CodeSignatures(Equal,base) || !native_frame_provenance_v1::CodeSignatures(Equal,base) || !native_activation::CodeSignatures(Equal,base)){Reject("activation code identity");return;}

@@ -1,5 +1,6 @@
 #include "vr_hotkeys.h"
 #include "test_message.h"
+#include "direct_chat.h"
 #include "gfwl_compat.h"
 #include <intrin.h>
 #include <atomic>
@@ -22,7 +23,8 @@ BOOL FilterQueuedMessage(BOOL result,LPMSG message,UINT remove,void* caller) {
     const auto nt=reinterpret_cast<const IMAGE_NT_HEADERS*>(base+dos->e_lfanew);
     const auto address=reinterpret_cast<uintptr_t>(caller);
     if(result && message && (remove&PM_REMOVE) && address>=base && address<base+nt->OptionalHeader.SizeOfImage &&
-       TestMessageWindowKey(message->message,message->wParam,message->lParam)) {
+       ((message->hwnd==gameWindow && DirectChatWindowKey(message->message,message->wParam,message->lParam)) ||
+        TestMessageWindowKey(message->message,message->wParam,message->lParam))) {
         // The game can act on Enter before DispatchMessage. Translate here so
         // printable keys still generate WM_CHAR, then hide the consumed event.
         if(message->message==WM_KEYDOWN)TranslateMessage(message);
@@ -61,7 +63,7 @@ unsigned ControllerActions() {
     return foreground==GetCurrentProcessId() ? result:0;
 }
 LRESULT CALLBACK WindowProc(HWND window,UINT message,WPARAM key,LPARAM flags) {
-    if(TestMessageWindowKey(message,key,flags))return 0;
+    if(DirectChatWindowKey(message,key,flags) || TestMessageWindowKey(message,key,flags))return 0;
     if(panelFilter && panelFilter(message,key)) return 0;
     const bool down=message==WM_KEYDOWN || message==WM_SYSKEYDOWN;
     const bool up=message==WM_KEYUP || message==WM_SYSKEYUP;
@@ -128,7 +130,7 @@ bool AttachHotkeys(HWND window) {
 }
 unsigned ConsumeHotkeys() {
     const auto keyboard=pending.exchange(0),controller=ControllerActions();
-    if(TestMessageTyping())return 0;
+    if(DirectChatTyping() || TestMessageTyping())return 0;
     return ((keyboard^controller)&ToggleScreen) | ((keyboard|controller)&Recenter);
 }
 }

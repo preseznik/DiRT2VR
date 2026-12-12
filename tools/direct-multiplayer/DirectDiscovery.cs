@@ -4,30 +4,33 @@ using System.Text;
 
 namespace DiRT2VR.Multiplayer;
 
-public sealed record DiscoveredLobby(string Name, IPAddress Address)
+public sealed record DiscoveredLobby(string Name, IPAddress Address, int Players, int Capacity)
 {
-    public override string ToString() => $"{Name} ({Address})";
+    public override string ToString() => $"{Players}/{Capacity} · {Name} ({Address})";
 }
 
 public static class DirectDiscovery
 {
     const int QuerySize = 24;
-    static readonly byte[] Query = "D2VRDRQ1"u8.ToArray(), Reply = "D2VRDRH1"u8.ToArray();
+    static readonly byte[] Query = "D2VRDRQ2"u8.ToArray(), Reply = "D2VRDRH2"u8.ToArray();
 
-    internal static async Task AdvertiseAsync(string name, CancellationToken token)
+    internal static async Task AdvertiseAsync(string name, Func<Grid?> advertised, CancellationToken token)
     {
         try
         {
             using var socket = new UdpClient(new IPEndPoint(IPAddress.Any, LobbyConnection.Port));
-            var response = new byte[QuerySize + Encoding.UTF8.GetByteCount(name)];
+            var response = new byte[QuerySize + 2 + Encoding.UTF8.GetByteCount(name)];
             Reply.CopyTo(response, 0);
-            Encoding.UTF8.GetBytes(name, response.AsSpan(QuerySize));
+            Encoding.UTF8.GetBytes(name, response.AsSpan(QuerySize+2));
             while (!token.IsCancellationRequested)
             {
                 var request = await socket.ReceiveAsync(token).ConfigureAwait(false);
                 if (request.Buffer.Length != QuerySize || !request.Buffer.AsSpan().StartsWith(Query) ||
                     !LobbyConnection.IsPrivate(request.RemoteEndPoint.Address)) continue;
+                if (advertised() is not { } grid) continue;
                 request.Buffer.AsSpan(8).CopyTo(response.AsSpan(8));
+                response[QuerySize]=(byte)grid.Drivers.Length;
+                response[QuerySize+1]=(byte)grid.Capacity;
                 await socket.SendAsync(response.AsMemory(), request.RemoteEndPoint, token).ConfigureAwait(false);
             }
         }
@@ -69,10 +72,12 @@ public static class DirectDiscovery
                 var data = answer.Buffer;
                 var peer = answer.RemoteEndPoint;
                 if (peer.Port != LobbyConnection.Port || !LobbyConnection.IsPrivate(peer.Address) ||
-                    data.Length <= QuerySize || data.Length > QuerySize + 128 || !data.AsSpan().StartsWith(Reply) ||
+                    data.Length <= QuerySize+2 || data.Length > QuerySize + 128 || !data.AsSpan().StartsWith(Reply) ||
                     !data.AsSpan(8, 16).SequenceEqual(query.AsSpan(8))) continue;
-                var name = Encoding.UTF8.GetString(data, QuerySize, data.Length - QuerySize);
-                if (LobbyConnection.ValidText(name, 32)) found[peer.Address] = new(name, peer.Address);
+                int players=data[QuerySize], capacity=data[QuerySize+1];
+                if (players<1 || players>=capacity || capacity>Grid.Limit) continue;
+                var name = Encoding.UTF8.GetString(data, QuerySize+2, data.Length-QuerySize-2);
+                if (LobbyConnection.ValidText(name, 32)) found[peer.Address] = new(name,peer.Address,players,capacity);
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }

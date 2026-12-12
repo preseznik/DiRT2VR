@@ -1,4 +1,5 @@
 #pragma once
+#include "../direct-bootstrap/direct-grid.h"
 #include <cstdint>
 #include <cstring>
 #include <cmath>
@@ -85,10 +86,10 @@ template<class Read> Status Inspect(Read source,const Context& c,Plan& out){
  p.vehicleSystem=r(c.game+0x222C);p.cameraService=r(c.game+0x22F4);
  if(!Pointer(p.vehicleSystem,0x164)||!Pointer(p.cameraService,0x28))return Status::Rejected;
  const U32 begin=r(p.vehicleSystem+0x54),end=r(p.vehicleSystem+0x58),cap=r(p.vehicleSystem+0x5C);
- // This candidate is deliberately restricted to the proved genuine pair.
- if(!Pointer(begin,8)||end!=begin+8||cap<end||cap-begin>32*4)return Status::Rejected;
+ // Every vehicle must belong to the agreed grid, with exactly one local camera.
+ if(!Pointer(begin,direct_grid::Bytes())||end!=begin+direct_grid::Bytes()||cap<end||cap-begin>32*4)return Status::Rejected;
  U32 localCount{},remoteCount{};
- for(U32 i=0;i<2;++i){
+ for(U32 i=0;i<direct_grid::Count();++i){
   const U32 car=r(begin+4*i);
   if(!Pointer(car,0x8450)||r(car)!=at(0x1328788)||r(car+0x5564)!=i||r(car+0x55A0)!=p.vehicleSystem||!Pointer(r(car+0x30)))return Status::Rejected;
   const U32 role=r(car+0x5588);
@@ -98,7 +99,7 @@ template<class Read> Status Inspect(Read source,const Context& c,Plan& out){
    p.camera=r(car+0x8384);if(!Pointer(p.camera,0x124))return Status::Rejected;r(p.camera+0x120);
   }else if(role==1)++remoteCount;else return Status::Rejected;
  }
- if(localCount!=1||remoteCount!=1)return Status::Rejected;
+ if(localCount!=1||remoteCount!=direct_grid::Count()-1)return Status::Rejected;
  p.currentCamera=r(p.cameraService+0x24);
  if(p.currentCamera){if(!Pointer(p.currentCamera,0x124))return Status::Rejected;r(p.currentCamera+0x120);}
  p.renderer=r(c.renderOwner+0x187C);if(!Pointer(p.renderer,0x1184))return Status::Rejected;

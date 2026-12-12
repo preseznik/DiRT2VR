@@ -179,12 +179,12 @@ JOIN
 Select an available host and choose Desktop or VR. Finish joining in the game's Multiplayer / LAN menu.
 
 Direct (Experimental builds only)
-Two players on the same LAN can race from the launcher. Select an existing career on Profile and allow about 12 GB per PC for a private game copy. Open Direct lobby, then host on one PC and join by its displayed IPv4 address on the other. Each player can select Launch in VR on this PC or leave it unchecked for desktop. Connect your headset and start its runtime before choosing VR. Two-PC headset driving is still unverified. Each player can choose a stock Race/Practice car, an imported Ferrari F2004 or an installed external car. The host can select a stock or installed custom layout, including Mizu Mountain, Pikes Peak and external tracks. Both PCs need matching custom layout files. Any two cars can race together on supported layouts, even across classes. External tracks need a two-car standing grid and support for each player’s chosen mode.
+Select an existing career on Profile and allow about 12 GB per PC for a private game copy. Open Direct lobby, then host on one PC and join from LAN hosts or by private IPv4 address. The selected grid allows up to eight drivers, including the host. Everyone starts together. Drivers can choose the same model or mix car classes. Use matching custom packs and the same build on every PC. Each driver can select Launch in VR on this PC.
 
-Mark both players ready and choose Start race. Two PCs have raced together on Battersea Air. Spa driving and automatic return after finishing still need a live two-PC check. If the games stay open after the finish, quit each one to return to the same lobby.
+Mark everyone ready and choose Start race. Enable In-game chat before starting to use Enter to type and Enter to send. Esc cancels. Quit the game to return to the same lobby. Earlier builds were driven on two PCs. Larger races, in-game chat, VR and automatic return still need live checks.
 
 Network and career
-Both PCs need the same local network. Allow DiRT 2 on the Windows Private network if prompted. LAN uses the career selected on Profile. Current game career uses your normal save; no import is needed. Graphics settings stay shared.
+All PCs need the same local network. Allow DiRT 2 on the Windows Private network if prompted. LAN uses the career selected on Profile. Current game career uses your normal save; no import is needed. Graphics settings stay shared.
 
 Startup movies
 LAN ignores Skip startup logo movies to preserve the original multiplayer content checks. The separate Skip introduction option can bypass the opening tutorial while preserving profile setup.

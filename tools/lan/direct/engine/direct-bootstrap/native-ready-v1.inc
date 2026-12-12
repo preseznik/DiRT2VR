@@ -7,6 +7,9 @@ void NativeReadyTick(void* self) {
  const U32 owner=reinterpret_cast<U32>(self),network=Read(owner+0x2CF0),container=Read(network+0x2174),holder=Read(container+0x2450),session=Read(holder+0x18),data=Read(session+0x1EC);
  if(owner!=loadOwner || network!=configuredNetwork || container!=hostContainer || holder!=hostHolder || session!=hostSession || !SelectedCareerLoaded() || Read(data+0x1028)!=committedPlayer) {readyAttempted=1;Log("READY REJECT owner changed\r\n");return;}
  if(Read(holder+8)!=1)return;
+ // Remain in the native lobby until all invited guests have actually joined.
+ // Host ticket publication runs before this tick and does not require Ready.
+ if(direct_grid::Count()>2 && Read(data+0x1068)!=direct_grid::Count())return;
  const U32 ready=native_components::Find(Read,committedPlayer,At(0x14905E4));
  int livery{};
  if(Read(ready)!=At(0x1336370) || native_components::Find(Read,committedPlayer,At(0x1490784))!=committedVehicleOwner || !ReadStoredLivery(committedVehicleOwner,livery) || livery!=resolvedLivery) {readyAttempted=1;Log("READY REJECT local component or car\r\n");return;}

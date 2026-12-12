@@ -5,73 +5,105 @@ using System.Text.Json;
 
 namespace DiRT2VR.Multiplayer;
 
-public sealed record Player(string Name, int Car, bool Ready = false, DirectCustomCar? CustomCar = null);
+using System.Text.Json.Serialization;
+
+public sealed record Player(string Name, int Car, bool Ready = false, DirectCustomCar? CustomCar = null,
+    int Seat = 0, bool? Setup = true, bool? CarsMatch = null, bool? LayoutMatch = null);
+
 public enum LayoutAgreement { Pending, Matching, Different }
-public sealed record Grid(int Track, Player Host, Player? Guest, int Revision = 0,
-                          DirectLayout? Layout = null, LayoutAgreement Agreement = LayoutAgreement.Pending, int Laps = 3,
-                          int CarRevision = 0, bool? HostCarsMatch = null, bool? GuestCarsMatch = null)
+
+[method: JsonConstructor]
+public sealed record Grid(int Track, Player[] Drivers, int Revision, DirectLayout? Layout, int Laps, int CarRevision)
 {
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool SupportsRace => RallycrossCatalog.Supports(this);
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool HasCustomCars => Host.CustomCar != null || Guest?.CustomCar != null;
-    public bool CanStart => Guest != null && SupportsRace && (Layout == null || Agreement == LayoutAgreement.Matching) &&
-        (!HasCustomCars || HostCarsMatch == true && GuestCarsMatch == true);
-    public bool BothReady => CanStart && Host.Ready && Guest!.Ready;
-    public bool IsCircuit => Layout is null ? ValidTrack(Track) && DirectStockCatalog.Track(Track).Circuit
+    public const int Limit = 8;
+    public Grid(int Track, Player Host, Player? Guest, int Revision = 0, DirectLayout? Layout = null,
+        LayoutAgreement Agreement = LayoutAgreement.Pending, int Laps = 3, int CarRevision = 0,
+        bool? HostCarsMatch = null, bool? GuestCarsMatch = null)
+        : this(Track, Guest == null ? [Host] : [Host with { CarsMatch=HostCarsMatch },
+            Guest with { Seat=1, CarsMatch=GuestCarsMatch, LayoutMatch=Agreement switch {
+                LayoutAgreement.Matching=>true, LayoutAgreement.Different=>false, _=>null } }],Revision,Layout,Laps,CarRevision) {}
+
+    public bool Equals(Grid? other) => other!=null && Track==other.Track && Revision==other.Revision &&
+        Layout==other.Layout && Laps==other.Laps && CarRevision==other.CarRevision && Drivers.SequenceEqual(other.Drivers);
+    public override int GetHashCode() => HashCode.Combine(Track,Revision,Layout,Laps,CarRevision);
+    [JsonIgnore] public Player Host => Drivers[0];
+    [JsonIgnore] internal Player? Guest => Drivers.ElementAtOrDefault(1);
+    [JsonIgnore] internal bool? HostCarsMatch => Host.CarsMatch;
+    [JsonIgnore] internal bool? GuestCarsMatch => Guest?.CarsMatch;
+    [JsonIgnore] public int Capacity => Layout?.Positions ?? Limit;
+    [JsonIgnore] public LayoutAgreement Agreement => Layout==null || Drivers.Length<2 ? LayoutAgreement.Pending :
+        Drivers.Skip(1).Any(d=>d.LayoutMatch==false) ? LayoutAgreement.Different :
+        Drivers.Skip(1).All(d=>d.LayoutMatch==true) ? LayoutAgreement.Matching : LayoutAgreement.Pending;
+    [JsonIgnore] public bool SupportsRace => RallycrossCatalog.Supports(this);
+    [JsonIgnore] public bool HasCustomCars => Drivers.Any(d=>d.CustomCar!=null);
+    [JsonIgnore] public bool CanStart => Drivers.Length>=2 && Drivers.Length<=Capacity && SupportsRace &&
+        Drivers.All(d=>d.Setup==true) && (Layout==null || Agreement==LayoutAgreement.Matching) &&
+        (!HasCustomCars || Drivers.All(d=>d.CarsMatch==true));
+    [JsonIgnore] public bool AllReady => CanStart && Drivers.All(d=>d.Ready);
+    [JsonIgnore] internal bool BothReady => AllReady;
+    [JsonIgnore] public bool IsCircuit => Layout is null ? ValidTrack(Track) && DirectStockCatalog.Track(Track).Circuit
         : Layout.ExternalCircuit ?? DiRT2VR.CustomTracks.TrackPacks.ForLayout(Layout.Id).GetLayout(Layout.Id).Circuit;
-    public int RequiredLaps => IsCircuit ? Laps : 1;
+    [JsonIgnore] public int RequiredLaps => IsCircuit ? Laps : 1;
     public static bool ValidLaps(int laps) => laps is >= 1 and <= 20;
     public static bool ValidCar(int id, DirectCustomCar? custom = null) =>
         custom == null ? DirectStockCatalog.Cars.ContainsKey(id) : id == 0 && custom.Valid;
     public static bool ValidTrack(int id) => id == DirectStockCatalog.PrototypeId || DirectStockCatalog.Tracks.ContainsKey(id);
 
-    public Grid Select(bool host, int car, int track, DirectLayout? layout = null, DirectCustomCar? customCar = null)
+    internal Grid Update(int seat, Func<Player,Player> change) =>
+        this with { Drivers=Drivers.Select(d=>d.Seat==seat ? change(d) : d).ToArray() };
+
+    internal Grid ReplaceDrivers(IEnumerable<Player> drivers)
     {
-        if (!ValidCar(car, customCar) || !ValidSelection(track, layout) || (!host && (Guest == null || track != Track || layout != Layout)))
-            throw new InvalidDataException("Invalid race selection.");
-        var player = host ? Host : Guest!;
-        if (player.Car == car && player.CustomCar == customCar && Track == track && layout == Layout) return this;
-        var selected = player with { Car = car, CustomCar = customCar, Ready = false };
-        int revision = checked(Revision + 1);
-        return this with { Track = track, Revision = revision,
-            Layout = layout, Agreement = layout == Layout && Agreement == LayoutAgreement.Matching ? Agreement : LayoutAgreement.Pending,
-            CarRevision = player.CustomCar == customCar ? CarRevision : revision,
-            HostCarsMatch = player.CustomCar == customCar ? HostCarsMatch : null,
-            GuestCarsMatch = player.CustomCar == customCar ? GuestCarsMatch : null,
-            Host = host ? selected : Host with { Ready = false },
-            Guest = !host ? selected : Guest is null ? null : Guest with { Ready = false } };
+        int next=checked(Revision+1);
+        var members=drivers.Select(d=>d with { Ready=false, CarsMatch=null, LayoutMatch=null }).ToArray();
+        if (members.Length>Capacity) throw new IOException("The starting grid is full.");
+        return this with { Drivers=members, Revision=next, CarRevision=next };
     }
 
-    public Grid SetReady(bool host, bool ready, int revision)
+    internal Grid ClearReady() => this with { Drivers=Drivers.Select(d=>d with { Ready=false }).ToArray() };
+
+    internal Grid Select(int seat, int car, int track, DirectLayout? layout = null, DirectCustomCar? customCar = null)
     {
-        if (revision != Revision || Guest == null || (ready && !CanStart)) return this;
-        return host ? this with { Host = Host with { Ready = ready } }
-                    : this with { Guest = Guest with { Ready = ready } };
+        if (!ValidCar(car,customCar) || !ValidSelection(track,layout) || seat!=0 && (track!=Track || layout!=Layout))
+            throw new InvalidDataException("Invalid race selection.");
+        var player=Drivers.Single(d=>d.Seat==seat);
+        if (Drivers.Length>(layout?.Positions ?? Limit))
+            throw new IOException($"This layout has {layout!.Positions} start positions for {Drivers.Length} drivers. Choose a larger grid.");
+        if (player.Car==car && player.CustomCar==customCar && Track==track && Layout==layout) return this;
+        int next=checked(Revision+1);
+        bool recheck=player.CustomCar!=customCar;
+        return this with {
+            Track=track, Layout=layout, Revision=next, CarRevision=recheck ? next : CarRevision,
+            Drivers=Drivers.Select(d=>d with {
+                Ready=false, Car=d.Seat==seat ? car : d.Car, CustomCar=d.Seat==seat ? customCar : d.CustomCar,
+                CarsMatch=recheck ? null : d.CarsMatch, LayoutMatch=layout==Layout ? d.LayoutMatch : null
+            }).ToArray()
+        };
     }
+
+    internal Grid SetReady(int seat, bool ready, int revision) =>
+        revision!=Revision || (ready && !CanStart) ? this : Update(seat,d=>d with { Ready=ready });
 
     public Grid SetLaps(int laps)
     {
         if (!ValidLaps(laps)) throw new InvalidDataException("Choose 1 to 20 laps.");
-        if (Laps == laps) return this;
-        return this with { Laps = laps, Revision = checked(Revision + 1), Host = Host with { Ready = false },
-            Guest = Guest is null ? null : Guest with { Ready = false } };
+        return Laps==laps ? this : ClearReady() with { Laps=laps, Revision=checked(Revision+1) };
     }
 
     internal static bool ValidSelection(int track, DirectLayout? layout) => layout == null ? ValidTrack(track)
-        : track == 0 && DiRT2VR.CustomTracks.SafeFiles.Digest(layout.Digest) &&
+        : track == 0 && layout.Positions is >= 2 and <= Limit && DiRT2VR.CustomTracks.SafeFiles.Digest(layout.Digest) &&
           (layout.ExternalCircuit.HasValue ? DiRT2VR.CustomTracks.ExternalPacks.IsTrackLayoutId(layout.Id) : DirectLayout.Known(layout.Id));
 }
 
 public sealed record LobbyMessage(string Kind, string Text = "", int Car = 0, int Track = 0,
                                  bool Ready = false, int Revision = 0, Grid? Grid = null, int? ExitCode = null,
-                                 DirectCustomCar? CustomCar = null);
+                                 DirectCustomCar? CustomCar = null, int Seat = 0, string[]? Addresses = null, string Order = "");
 
 // Only the host publishes the grid and starts the race. Race traffic stays in DiRT 2.
 public sealed class LobbyConnection : IDisposable
 {
     public const int Port = 39822;
-    private const int MaxFrame = 2048;
+    private const int MaxFrame = 16 * 1024;
     readonly TcpClient client;
     readonly NetworkStream stream;
     readonly SemaphoreSlim writing = new(1);

@@ -10,7 +10,7 @@ internal sealed record PreparedCircuit(CircuitCatalog Catalog, PackFile[] Files)
 
 // The selected database is part of the digest. Model numbers alone can identify
 // different circuits on the two PCs.
-public sealed record DirectLayout(string Id, string Digest, bool? ExternalCircuit = null)
+public sealed record DirectLayout(string Id, string Digest, bool? ExternalCircuit = null, int Positions = Grid.Limit)
 {
     public static string SpaId => TrackPacks.Spa.Layouts[0].Id;
     internal static bool Known(string id) => TrackPacks.DirectRacePacks.Any(pack => pack.IsLayout(id));
@@ -24,7 +24,7 @@ public sealed record DirectLayout(string Id, string Digest, bool? ExternalCircui
             throw new IOException("This track pack belongs to a different DiRT 2 installation. Refresh the content list.");
         external.Verify(cancel);
         external.RequireDependencies(stockRoot ?? install, cancel);
-        return new(id, external.ManifestHash, external.Layout(id).Circuit);
+        return new(id, external.ManifestHash, external.Layout(id).Circuit, 1 + pack.MaximumOpponents(id, "grid"));
     }
 
     // The source pack is read-only. Publish the private layout directory only
@@ -161,6 +161,6 @@ public sealed record DirectLayout(string Id, string Digest, bool? ExternalCircui
         }
         var content = new { pack.Id, Layout = id, Version = session.Version ?? receipt.Version,
             Assets = assets.Select(f => new { f.Target, f.Hash }) };
-        return new(id, Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content))));
+        return new(id, Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(content))), Positions: 1 + pack.MaximumOpponents(id, "grid"));
     }
 }

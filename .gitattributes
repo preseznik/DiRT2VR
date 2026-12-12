@@ -1,1 +1,3 @@
 *.patch text eol=lf
+# Unified diff context prefixes upstream tab-indented lines with one space.
+tools/lan/xlln-integration.patch whitespace=-space-before-tab

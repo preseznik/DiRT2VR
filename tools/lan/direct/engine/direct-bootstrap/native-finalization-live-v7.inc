@@ -20,7 +20,7 @@ struct State : RunObservation {
     U32 game{},render{},entity{},setup{},session{},data{},tree{},event{},roster{},config{},service{};
     U32 taskManager{},task{},routeOwner{},pluginOwner{},eventHandle{},mailbox[3]{},mailboxTable[3]{};
     U32 eventSnapshot[13]{},protectedKey{},protectedShortKey{};
-    U32 entry[2]{},id[2]{},livery[2]{};
+    U32 entry[direct_grid::Limit]{},id[direct_grid::Limit]{},livery[direct_grid::Limit]{};
     bool pulseConsumed{},queueAccepted{},signalSeen{},registrationSubmitted{},hookInstalled{};
     HMODULE pinnedModule{};
     plugin_worker_v1::Snapshot workerBinding;
@@ -121,8 +121,8 @@ bool BoundOwners(bool registered,bool afterAck=false) {
        Read(s.game+0x224C)!=s.entity || s.entity!=s.render+0x1090 || Read(s.entity)!=At(0x1321674) ||
        Read(s.game+0x1054)!=s.taskManager || Read(s.game+0x22FC)!=s.routeOwner || Read(s.game+0x2278)!=s.pluginOwner ||
        Read(s.session+0x1EC)!=s.data || Read(s.data+0x1024)!=s.tree || Read(s.data+0x1028)!=committedPlayer ||
-       native_components::Find(Read,s.tree,At(0x14906B0))!=s.event || native_components::Find(Read,s.tree,At(0x1490868))!=s.roster || Read(s.roster)!=At(0x13360B4) || Read(s.roster+0x64)!=2 ||
-       Read(s.roster+0x60)!=8 || !Ptr(Read(s.roster+0x5C),8) || !EventIdentity() || !SelectedCareerLoaded())return false;
+       native_components::Find(Read,s.tree,At(0x14906B0))!=s.event || native_components::Find(Read,s.tree,At(0x1490868))!=s.roster || Read(s.roster)!=At(0x13360B4) || Read(s.roster+0x64)!=direct_grid::Count() ||
+       Read(s.roster+0x60)!=8 || !Ptr(Read(s.roster+0x5C),direct_grid::Bytes()) || !EventIdentity() || !SelectedCareerLoaded())return false;
     const U32 local=Read(native_components::Find(Read,committedPlayer,At(0x1490690))+0x64);
     const U32 sessionState=Read(native_components::Find(Read,s.tree,At(0x1490690))+0x64);
     if((!afterAck && !initial_load_v2::LocalLoadingState(Read(local)-base+0x400000,Read(Read(local))-base+0x400000,
@@ -132,15 +132,15 @@ bool BoundOwners(bool registered,bool afterAck=false) {
     if(reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(l.manager),&service.ref,1)!=&service.ref || !service.Valid() || service.ref.pointer!=s.service ||
        reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(s.service),&config.ref)!=&config.ref || !config.Valid() || config.ref.pointer!=s.config)return false;
     const U32 begin=Read(s.config+0x20);
-    if(!Ptr(begin,8) || Read(s.config+0x24)!=begin+8)return false;
-    for(unsigned i=0;i<2;++i)if(Read(begin+4*i)!=s.entry[i] || Read(Read(s.roster+0x5C)+4*i)!=s.id[i] ||
+    if(!Ptr(begin,direct_grid::Bytes()) || Read(s.config+0x24)!=begin+direct_grid::Bytes())return false;
+    for(unsigned i=0;i<direct_grid::Count();++i)if(Read(begin+4*i)!=s.entry[i] || Read(Read(s.roster+0x5C)+4*i)!=s.id[i] ||
         (Read(s.entry[i]+0xC0)&255)!=s.id[i] || Read(Read(s.entry[i]+0x40)+4)!=s.livery[i])return false;
     if(Read(At(0x147DE90))!=s.protectedKey || Read(At(0x147FC68))!=s.protectedShortKey)return false;
     for(unsigned i=0;i<13;++i)if(Read(s.event+EventFields[i])!=s.eventSnapshot[i])return false;
-    ConfigPlayer players[2]{};if(!NativeLoadedRosterPlayers(players,afterAck))return false;
-    for(unsigned i=0;i<2;++i) {
-        unsigned found=2;for(unsigned j=0;j<2;++j)if(players[j].nativeId==l.players[i].nativeId)found=j;
-        if(found==2 || players[found].identity!=l.players[i].identity || players[found].root!=l.players[i].root ||
+    ConfigPlayer players[direct_grid::Limit]{};if(!NativeLoadedRosterPlayers(players,afterAck))return false;
+    for(unsigned i=0;i<direct_grid::Count();++i) {
+        unsigned found=direct_grid::Count();for(unsigned j=0;j<direct_grid::Count();++j)if(players[j].nativeId==l.players[i].nativeId)found=j;
+        if(found==direct_grid::Count() || players[found].identity!=l.players[i].identity || players[found].root!=l.players[i].root ||
            players[found].livery!=l.players[i].livery || players[found].vehicle!=l.players[i].vehicle || players[found].record!=l.players[i].record)return false;
     }
     if(!HeldEngine(s.game) || !l.metadataApplied || !initial_load_v2::MetadataMatches() || !TaskOwnershipSignatures())return false;
@@ -224,7 +224,7 @@ void TickBody(const Permit& permit) {
         for(unsigned i=0;i<13;++i)s.eventSnapshot[i]=Read(s.event+EventFields[i]);
         s.protectedKey=Read(At(0x147DE90));s.protectedShortKey=Read(At(0x147FC68));
         s.taskManager=Read(s.game+0x1054);s.routeOwner=Read(s.game+0x22FC);s.pluginOwner=Read(s.game+0x2278);s.eventHandle=Read(s.game+0x2E7C);
-        for(unsigned i=0;i<2;++i){s.entry[i]=l.entries[i];s.id[i]=l.nativeIds[i];s.livery[i]=l.liveries[i];}
+        for(unsigned i=0;i<direct_grid::Count();++i){s.entry[i]=l.entries[i];s.id[i]=l.nativeIds[i];s.livery[i]=l.liveries[i];}
         s.thread=permit.load.thread;s.began=now;
         if(!Ptr(s.taskManager,0x64) || !Ptr(s.pluginOwner,0x14C08) || !EventIdentity() || !BoundOwners(false) || !Flag(s.game+0x2DB5,0)) {Fail("finalization baseline/owner");return;}
         s.phase=Phase::AwaitTrackPulse;Note("await owned track pulse");

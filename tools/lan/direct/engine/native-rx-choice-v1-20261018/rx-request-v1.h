@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include "../direct-bootstrap/direct-grid.h"
 
 // Pure parser/policy. Catalog compatibility is not native readiness or admission.
 namespace rx_choice_v1 {

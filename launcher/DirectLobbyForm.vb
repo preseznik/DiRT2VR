@@ -15,6 +15,7 @@ Public Class DirectLobbyForm
     Private joinedHostSaved As Boolean
     Private ReadOnly host As New Button With {.Name = "DirectHost", .Text = "Host lobby", .AutoSize = True}
     Private ReadOnly join As New Button With {.Name = "DirectJoin", .Text = "Join lobby", .AutoSize = True}
+    Private ReadOnly leaveRoom As New Button With {.Name = "DirectLeave", .AutoSize = True}
     Private ReadOnly status As New Label With {.Name = "DirectStatus", .AutoSize = True, .MaximumSize = New Size(610, 0)}
     Private ReadOnly retrySetup As New Button With {.Name = "DirectRetrySetup", .Text = "Check again", .AutoSize = True, .Visible = False}
     Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DropDownStyle = ComboBoxStyle.DropDownList}
@@ -22,11 +23,15 @@ Public Class DirectLobbyForm
     Private remoteCircuit As RallycrossChoice
     Private ReadOnly car As New ComboBox With {.Name = "DirectCar", .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly roster As New Label With {.Name = "DirectPlayers", .AutoSize = True}
+    Private ReadOnly capacity As New Label With {.Name = "DirectCapacity", .AutoSize = True}
+    Private ReadOnly guests As New ComboBox With {.Name = "DirectGuests", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 160}
+    Private ReadOnly removeGuest As New Button With {.Name = "DirectRemoveGuest", .Text = "Remove driver", .AutoSize = True}
     Private ReadOnly ready As New Button With {.Name = "DirectReady", .Text = "Ready", .AutoSize = True}
     Private ReadOnly start As New Button With {.Name = "DirectStart", .Text = "Start race", .AutoSize = True}
     Private ReadOnly force As New Button With {.Name = "DirectForce", .Text = "Force start", .AutoSize = True}
     Private ReadOnly returnButton As New Button With {.Name = "DirectReturn", .Text = "Return to lobby", .AutoSize = True}
     Private ReadOnly saveLogs As New Button With {.Name = "DirectSaveLogs", .Text = "Save race logs…", .AutoSize = True}
+    Private ReadOnly chatOverlay As New CheckBox With {.Name = "DirectChatOverlay", .Text = "In-game chat (Enter)", .AutoSize = True}
     Private ReadOnly lapLog As New CheckBox With {.Name = "DirectRecordLaps", .Text = "Record lap telemetry", .AutoSize = True}
     Private ReadOnly vr As New CheckBox With {.Name = "DirectVr", .Text = "Launch in VR on this PC", .AutoSize = True}
     Private ReadOnly log As New ListBox With {.Name = "DirectChatLog", .Dock = DockStyle.Fill, .HorizontalScrollbar = True, .IntegralHeight = False}
@@ -58,7 +63,7 @@ Public Class DirectLobbyForm
         car.Items.AddRange(DirectCustomCar.Installed(context.GameRoot).Cast(Of Object)().ToArray())
         FitChoiceToItems(track) : FitChoiceToItems(car)
         track.SelectedItem = DirectStockCatalog.Tracks(143) : car.SelectedItem = DirectStockCatalog.Cars(88)
-        layout.Controls.Add(Row(Caption("Player"), playerName, host, address, join), 0, 0)
+        layout.Controls.Add(Row(Caption("Player"), playerName, host, address, join, capacity, leaveRoom), 0, 0)
         servers = New DirectServers(context, address)
         layout.Controls.Add(servers, 0, 1)
         layout.Controls.Add(status, 0, 2)
@@ -71,13 +76,24 @@ Public Class DirectLobbyForm
         NewFeatures.MarkIfNew(playerRow, vr)
         layout.Controls.Add(playerRow, 0, 4)
         layout.Controls.Add(roster, 0, 5)
-        layout.Controls.Add(Row(ready, start, force, retrySetup, returnButton, saveLogs), 0, 6)
+        layout.Controls.Add(Row(ready, start, force, retrySetup, returnButton, saveLogs, guests, removeGuest), 0, 6)
         layout.Controls.Add(log, 0, 7)
-        layout.Controls.Add(Row(message, send), 0, 8)
+        Dim chatRow = Row(message, send, chatOverlay)
+        NewFeatures.MarkIfNew(chatRow, chatOverlay)
+        layout.Controls.Add(chatRow, 0, 8)
+        AddHandler chatOverlay.CheckedChanged, Sub()
+                                                   If room IsNot Nothing Then room.ChatOverlay = chatOverlay.Checked
+                                               End Sub
         Controls.Add(layout)
         AddHandler Shown, Async Sub() Await servers.SearchAsync()
         AddHandler host.Click, Async Sub() Await OpenRoom(True)
         AddHandler join.Click, Async Sub() Await OpenRoom(False)
+        AddHandler leaveRoom.Click, Sub()
+                                        If room Is Nothing OrElse room.Starting Then Return
+                                        status.Text = If(room.IsHost, "Lobby closed.", "Left the lobby.")
+                                        leaveRoom.Enabled = False
+                                        room.Dispose()
+                                    End Sub
         AddHandler stockFolder.Click, Sub()
             Using picker As New FolderBrowserDialog With {.Description = "Choose this PC's original DiRT 2 game folder", .UseDescriptionForTitle = True, .SelectedPath = stockRoot}
                 If picker.ShowDialog(Me) = DialogResult.OK Then
@@ -89,6 +105,10 @@ Public Class DirectLobbyForm
         AddHandler track.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler car.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler laps.ValueChanged, AddressOf SelectionChanged
+        AddHandler removeGuest.Click, Sub()
+                                          If room Is Nothing OrElse Not room.CanConfigure OrElse guests.SelectedIndex < 0 Then Return
+                                          room.RemoveGuest(DirectCast(guests.SelectedValue, Integer))
+                                      End Sub
         AddHandler ready.Click, Async Sub() Await Command(Function() room.ReadyAsync(Not LocalPlayer().Ready))
         AddHandler retrySetup.Click, Async Sub() Await Command(Function() room.RetrySetupAsync())
         AddHandler start.Click, Async Sub() Await Command(Function() room.StartAsync(False))
@@ -122,7 +142,7 @@ Public Class DirectLobbyForm
         Return New Label With {.AutoSize = True, .Text = value, .Margin = New Padding(3, 8, 6, 3)}
     End Function
     Private Function LocalPlayer() As Player
-        Return If(room.IsHost, room.Grid.Host, room.Grid.Guest)
+        Return room.LocalPlayer
     End Function
     Private Function CarChoice(p As Player) As RallycrossChoice
         If p.CustomCar Is Nothing Then Return DirectStockCatalog.Cars(p.Car)
@@ -131,15 +151,16 @@ Public Class DirectLobbyForm
     Private Function PlayerLine(p As Player) As String
         Dim choice = CarChoice(p)
         Dim model = If(choice Is Nothing, p.CustomCar.Code & " (matching custom car missing on this PC)", choice.Name)
-        Return $"{p.Name}   ·   {model}   ·   {If(p.Ready, "Ready", "Choosing")}"
+        Dim state = If(Not p.Setup.HasValue, "Checking setup", If(Not p.Setup.Value, "Setup required", If(p.Ready, "Ready", "Choosing")))
+        state = If(room.RaceStatus(p.Seat), state)
+        Dim label = If(room.Grid.Drivers.Length > 2, If(p.Seat = 0, $"Host · {p.Name}", $"{p.Seat} · {p.Name}"), p.Name)
+        Return $"{label}   ·   {model}   ·   {state}"
     End Function
     Private Shared Function CarFileStatus(grid As Grid) As String
-        Dim missing As New List(Of String)
-        If grid.HostCarsMatch.HasValue AndAlso Not grid.HostCarsMatch.Value Then missing.Add(grid.Host.Name)
-        If grid.GuestCarsMatch.HasValue AndAlso Not grid.GuestCarsMatch.Value Then missing.Add(grid.Guest.Name)
-        If missing.Count > 0 Then Return "Check the car pack and Stock game folder for " & String.Join(" and ", missing) & ", then reopen the lobby."
-        If grid.HostCarsMatch.HasValue AndAlso grid.GuestCarsMatch.HasValue Then Return "Both PCs have matching custom car files."
-        Return "Checking the selected custom car files on both PCs…"
+        Dim missing = grid.Drivers.Where(Function(p) p.CarsMatch.HasValue AndAlso Not p.CarsMatch.Value).Select(Function(p) p.Name).ToArray()
+        If missing.Length > 0 Then Return "Check the car pack and Stock game folder for " & String.Join(" and ", missing) & ", then reopen the lobby."
+        If grid.Drivers.All(Function(p) p.CarsMatch.HasValue) Then Return "All PCs have matching custom car files."
+        Return "Checking the selected custom car files…"
     End Function
     Private Sub AddChat(line As String)
         If log.Items.Count >= 150 Then log.Items.RemoveAt(0)
@@ -169,6 +190,9 @@ Public Class DirectLobbyForm
             retrySetup.Visible = connected AndAlso room.CanRetrySetup
             host.Enabled = room Is Nothing : join.Enabled = host.Enabled
             servers.Enabled = host.Enabled
+            leaveRoom.Visible = room IsNot Nothing
+            leaveRoom.Enabled = room IsNot Nothing AndAlso Not room.Starting
+            leaveRoom.Text = If(room IsNot Nothing AndAlso room.IsHost, "Close lobby", "Leave lobby")
             If connected AndAlso Not room.IsHost AndAlso Not joinedHostSaved Then
                 joinedHostSaved = True
                 servers.RememberJoined(address.Text.Trim())
@@ -179,14 +203,18 @@ Public Class DirectLobbyForm
             returnButton.Visible = connected AndAlso room.Starting
             returnButton.Enabled = connected AndAlso room.CanRequestReturn
             lapLog.Enabled = room Is Nothing OrElse editable
+            chatOverlay.Enabled = room Is Nothing OrElse Not room.Starting
             vr.Enabled = room Is Nothing OrElse Not room.Starting
             track.Enabled = editable AndAlso room.IsHost
             laps.Enabled = editable AndAlso room.IsHost AndAlso room.Grid.IsCircuit AndAlso Not checking
             message.Enabled = connected : send.Enabled = connected
-            start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.BothReady
-            force.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.CanStart AndAlso Not room.Grid.BothReady
+            start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.AllReady
+            force.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.CanStart AndAlso Not room.Grid.AllReady
+            capacity.Text = If(room IsNot Nothing AndAlso (room.IsHost OrElse connected), $"{room.Grid.Drivers.Length} / {room.Grid.Capacity} drivers", "")
+            guests.Visible = connected AndAlso room.CanConfigure
+            removeGuest.Visible = guests.Visible
             If room Is Nothing Then
-                If status.Text = "" Then status.Text = "Two players on a private LAN. Allow 12 GB for the first game copy."
+                If status.Text = "" Then status.Text = "Up to eight drivers on a private LAN. Allow 12 GB for the first game copy."
             Else
                 status.Text = room.Status
                 If connected OrElse room.IsHost Then
@@ -204,7 +232,15 @@ Public Class DirectLobbyForm
                     End If
                     car.SelectedItem = CarChoice(LocalPlayer())
                     laps.Value = grid.RequiredLaps
-                    roster.Text = PlayerLine(grid.Host) & vbCrLf & If(grid.Guest Is Nothing, "Waiting for a player…", PlayerLine(grid.Guest))
+                    roster.Text = String.Join(vbCrLf, grid.Drivers.Select(Function(p) PlayerLine(p)))
+                    If grid.Drivers.Length = 1 Then roster.Text &= vbCrLf & "Waiting for a player…"
+                    If room.IsHost AndAlso connected AndAlso Not room.Starting Then
+                        Dim prior = guests.SelectedValue
+                        guests.DisplayMember = "Name" : guests.ValueMember = "Seat"
+                        guests.DataSource = grid.Drivers.Skip(1).Select(Function(p) New With {.Seat = p.Seat, .Name = $"{p.Seat} · {p.Name}"}).ToList()
+                        If prior IsNot Nothing Then guests.SelectedValue = prior
+                        If guests.SelectedIndex < 0 Then guests.SelectedIndex = 0
+                    End If
                     If connected AndAlso grid.HasCustomCars Then roster.Text &= vbCrLf & CarFileStatus(grid)
                     ready.Text = If(LocalPlayer().Ready, "Unready", "Ready")
                     If room.SetupStatus IsNot Nothing Then
@@ -212,9 +248,9 @@ Public Class DirectLobbyForm
                     ElseIf checking Then
                         status.Text = "Checking this PC’s track files…"
                     ElseIf connected AndAlso editable AndAlso grid.Layout IsNot Nothing AndAlso grid.Agreement = LayoutAgreement.Pending Then
-                        status.Text = "Checking that both PCs have the same track files…"
+                        status.Text = "Checking that all PCs have the same track files…"
                     ElseIf editable AndAlso grid.Layout IsNot Nothing AndAlso grid.Agreement = LayoutAgreement.Different Then
-                        status.Text = RallycrossCatalog.Circuit(grid.Layout).Name & " files differ or are missing. Check the track pack and Stock game folder on both PCs, then select the layout again."
+                        status.Text = RallycrossCatalog.Circuit(grid.Layout).Name & " files differ or are missing. Check the track pack and Stock game folder on all PCs, then select the layout again."
                     ElseIf editable AndAlso Not grid.SupportsRace Then
                         status.Text = If(grid.Track = DirectStockCatalog.PrototypeId, "The prototype supports desktop solo driving only.",
                             "The selected layout has no multiplayer race type.")
@@ -250,11 +286,12 @@ Public Class DirectLobbyForm
         Dim current = room
         If current Is Nothing OrElse Not CheckLaunchElevation(Environment.UserInteractive, False, Me) Then Return False
         If room IsNot current OrElse Not current.Connected Then Return False
+        Dim revision = current.Grid.Revision
         current.ConfigureLocalVr = Nothing
         If Not vr.Checked Then Return True
         status.Text = "Checking this PC’s VR runtime and headset…"
         Dim configure = Await DirectVrLaunch.ChooseAsync(Me, context, packageRoot)
-        If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected Then Return False
+        If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not current.Starting OrElse current.Grid.Revision <> revision Then Return False
         current.ConfigureLocalVr = configure
         Return True
     End Function
@@ -265,7 +302,10 @@ Public Class DirectLobbyForm
         Try
             room = New DirectRoom(asHost, stockRoot, context.UserRoot, playerName.Text.Trim(), packageRoot,
                                   AddressOf ConfirmRoundAsync, context.GameRoot)
+            log.Items.Clear()
+            message.Clear()
             room.RecordLapTelemetry = lapLog.Checked
+            room.ChatOverlay = chatOverlay.Checked
             AddHandler room.Changed, AddressOf RefreshRoom
             AddHandler room.Chat, AddressOf AddChat
             AddHandler room.LocalGameClosed, AddressOf ShowLobbyAfterGame

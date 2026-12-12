@@ -8,6 +8,10 @@ bool InitializeRxRequest(){
  const DWORD length=GetEnvironmentVariableW(L"DIRT2VR_ENGINE_RX_REQUEST",text,513),error=GetLastError();
  if(length>=513)return false;
  if(!rxRequest.Capture(text,length,length!=0 || error!=ERROR_ENVVAR_NOT_FOUND))return false;
+ wchar_t cars[direct_grid::Limit*6]{};SetLastError(ERROR_SUCCESS);
+ const DWORD size=GetEnvironmentVariableW(L"DIRT2VR_ENGINE_GRID",cars,_countof(cars)),gridError=GetLastError();
+ if((size || gridError!=ERROR_ENVVAR_NOT_FOUND) &&
+    !direct_grid::Parse(cars,size,RxRequest().localCar,RxRequest().peerCar,direct_grid::active))return false;
  wchar_t laps[3]{};SetLastError(ERROR_SUCCESS);
  const DWORD lapLength=GetEnvironmentVariableW(L"DIRT2VR_ENGINE_LAPS",laps,3),lapError=GetLastError();
  if(lapLength==0 && lapError==ERROR_ENVVAR_NOT_FOUND)return true;

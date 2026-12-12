@@ -16,7 +16,7 @@ struct Snapshot {
 // Retain the caller's configuration/settings/audio/finalizer/task guards.
 // No camera constructor callback words are invariants: B3B529 clears them.
 template<class Read> Gate Inspect(Read source,U32 imageBase,U32 game,U32 expectedSystem,
- const U32(&entries)[2],const U32(&liveries)[2],Snapshot& out) {
+ const U32(&entries)[direct_grid::Limit],const U32(&liveries)[direct_grid::Limit],Snapshot& out) {
  out={};struct Word{U32 address,value;};Word words[320]{};unsigned count{};bool unreadable{},changed{};
  const auto ptr=[](U32 p,U32 n=4){return native_vehicle_physics_v1::Pointer(p,n);};
  const auto fail=[&](Reason why,Field field,Rule rule,U32 address,U32 actual,U32 expected){
@@ -33,7 +33,7 @@ template<class Read> Gate Inspect(Read source,U32 imageBase,U32 game,U32 expecte
  const auto eq=[&](U32 address,U32 expected,Reason why,Field field){const U32 actual=r(address);if(actual!=expected||unreadable){fail(why,field,Rule::Equal,address,actual,expected);return false;}return true;};
  const Gate physical=native_vehicle_physics_v1::Inspect(read,imageBase,game,expectedSystem,entries,liveries,out.physics);
  if(physical!=Gate::Ready){out.reason=unreadable?Reason::Unreadable:Reason::Physics;if(out.failure.field==Field::None)out.failure={Field::PhysicalGraph,Rule::None,0,static_cast<U32>(physical),static_cast<U32>(Gate::Ready)};return physical;}
- for(unsigned i=0;i<2;++i)if(r(out.physics.car[i]+0x5588)==0){out.localCar=out.physics.car[i];out.localModel=out.physics.model[i];out.localEntry=r(out.localCar+0x5584);}
+ for(unsigned i=0;i<direct_grid::Count();++i)if(r(out.physics.car[i]+0x5588)==0){out.localCar=out.physics.car[i];out.localModel=out.physics.model[i];out.localEntry=r(out.localCar+0x5584);}
  if(!out.localCar)return fail(Reason::Physics,Field::LocalCar,Rule::Nonzero,0,0,1);
  out.cameraService=r(game+0x22F4);out.camera=r(out.localCar+0x8384);
  if(!out.camera&&!unreadable){out.reason=Reason::CameraMissing;out.failure={Field::Camera,Rule::Nonzero,out.localCar+0x8384,0,1};return Gate::Pending;}

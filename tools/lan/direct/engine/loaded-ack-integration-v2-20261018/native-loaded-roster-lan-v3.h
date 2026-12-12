@@ -1,4 +1,5 @@
 #pragma once
+#include "../direct-bootstrap/direct-grid.h"
 #include <cstdint>
 #include "native-loaded-ack-lan-v2.h"
 
@@ -15,8 +16,8 @@ constexpr StateType SessionStates[]{
  {0x1336D0C,0x8C1970,0x1490BBC},{0x1336E9C,0x8C1B00,0x1490BE0},
  {0x1336DAC,0x8C19F0,0x1490BD0}};
 struct Player {U32 root{},identity{},vehicle{},nativeId{},record{};int livery{};};
-struct Binding {U32 imageBase{},session{},data{},tree{},roster{},local{};Player players[2]{};};
-struct Progress {U32 playerState[2]{},sessionState{};};
+struct Binding {U32 imageBase{},session{},data{},tree{},roster{},local{};Player players[direct_grid::Limit]{};};
+struct Progress {U32 playerState[direct_grid::Limit]{},sessionState{};};
 enum class Gate {Ready,Invalid,Changed};
 struct Diagnostic {const char* reason{"none"};U32 address{},actual{},expected{};};
 inline bool Check(bool valid,Diagnostic* detail,const char* reason,U32 address=0,U32 actual=0,U32 expected=0) {
@@ -56,10 +57,10 @@ template<class Source,class Livery> Gate Inspect(Source source,Livery livery,con
  if(!Check(!(native_components::Find(read,b.tree,at(0x1490868))!=b.roster),detail,"owner check 06: native_components::Find(read,b.tree,at(0x1490868))!=b.roster"))return Gate::Invalid;
  if(!Check(!(read(b.roster)!=at(0x13360B4)),detail,"owner check 07: read(b.roster)!=at(0x13360B4)"))return Gate::Invalid;
  if(!Check(!(read(b.roster+0x58)!=b.session),detail,"owner check 08: roster session binding",b.roster+0x58,read(b.roster+0x58),b.session))return Gate::Invalid;
- if(!Check(!(read(b.roster+0x64)!=2),detail,"owner check 09: read(b.roster+0x64)!=2"))return Gate::Invalid;
+ if(!Check(!(read(b.roster+0x64)!=direct_grid::Count()),detail,"owner check 09: read(b.roster+0x64) differs from grid"))return Gate::Invalid;
  if(!Check(!(read(b.roster+0x60)!=8),detail,"owner check 10: read(b.roster+0x60)!=8"))return Gate::Invalid;
- if(!Check(!(read(b.data+0x1068)!=2),detail,"owner check 11: read(b.data+0x1068)!=2"))return Gate::Invalid;
- if(!Check(!(read(mapping+0x68)!=2),detail,"owner check 12: read(mapping+0x68)!=2"))return Gate::Invalid;
+ if(!Check(!(read(b.data+0x1068)!=direct_grid::Count()),detail,"owner check 11: read(b.data+0x1068) differs from grid"))return Gate::Invalid;
+ if(!Check(!(read(mapping+0x68)!=direct_grid::Count()),detail,"owner check 12: read(mapping+0x68) differs from grid"))return Gate::Invalid;
  if(!Check(!(read(facade)!=at(0x1335A38)),detail,"owner check 13: read(facade)!=at(0x1335A38)"))return Gate::Invalid;
  if(!Check(!(read(mapping)!=at(0x1335DA4)),detail,"owner check 14: read(mapping)!=at(0x1335DA4)"))return Gate::Invalid;
  if(!Check(!(read(at(0x1335DA4))!=at(0x8B0BF0)),detail,"owner check 15: read(at(0x1335DA4))!=at(0x8B0BF0)"))return Gate::Invalid;
@@ -68,19 +69,19 @@ template<class Source,class Livery> Gate Inspect(Source source,Livery livery,con
  if(!Check(!(read(mapping+0x58)!=b.data),detail,"owner check 18: read(mapping+0x58)!=b.data"))return Gate::Invalid;
  if(!Check(!(records!=mapping+0x70),detail,"owner check 19: records!=mapping+0x70"))return Gate::Invalid;
  if(!Check(!(read(mapping+0x64)!=8),detail,"owner check 20: read(mapping+0x64)!=8"))return Gate::Invalid;
- if(!Check(!(!native_loaded_ack::Pointer(array,8)),detail,"owner check 21: !native_loaded_ack::Pointer(array,8)"))return Gate::Invalid;
- if(!Check(!(!native_loaded_ack::Pointer(ids,8)),detail,"owner check 22: !native_loaded_ack::Pointer(ids,8)"))return Gate::Invalid;
+ if(!Check(!(!native_loaded_ack::Pointer(array,direct_grid::Bytes())),detail,"owner check 21: !native_loaded_ack::Pointer(array,direct_grid::Bytes())"))return Gate::Invalid;
+ if(!Check(!(!native_loaded_ack::Pointer(ids,direct_grid::Bytes())),detail,"owner check 22: !native_loaded_ack::Pointer(ids,direct_grid::Bytes())"))return Gate::Invalid;
  unsigned localCount{};
- for(unsigned i=0;i<2;++i) {
+ for(unsigned i=0;i<direct_grid::Count();++i) {
   const auto& p=b.players[i];
   if(!Check(native_loaded_ack::Pointer(p.root,0x30),detail,"player root pointer",0,p.root,0) ||
      !Check(p.nativeId<=255,detail,"player native ID range",0,p.nativeId,255) ||
      !Check(p.livery>0,detail,"player livery range",0,static_cast<U32>(p.livery),1))return Gate::Invalid;
-  if(i && (!Check(p.root!=b.players[0].root,detail,"duplicate player root",0,p.root,0) ||
-     !Check(p.nativeId!=b.players[0].nativeId,detail,"duplicate player native ID",0,p.nativeId,0) ||
-     !Check(p.record!=b.players[0].record,detail,"duplicate player record",0,p.record,0)))return Gate::Invalid;
+  for(unsigned k=0;k<i;++k)if((!Check(p.root!=b.players[k].root,detail,"duplicate player root",0,p.root,0) ||
+     !Check(p.nativeId!=b.players[k].nativeId,detail,"duplicate player native ID",0,p.nativeId,0) ||
+     !Check(p.record!=b.players[k].record,detail,"duplicate player record",0,p.record,0)))return Gate::Invalid;
   unsigned rootMatches{},idMatches{},recordMatches{};
-  for(unsigned j=0;j<2;++j) {
+  for(unsigned j=0;j<direct_grid::Count();++j) {
    rootMatches+=read(array+4*j)==p.root;
    const U32 id=read(ids+4*j);if(!Check(id<=255,detail,"live roster ID range",ids+4*j,id,255))return Gate::Invalid;idMatches+=id==p.nativeId;
    recordMatches+=read(records+4*j)==p.record;

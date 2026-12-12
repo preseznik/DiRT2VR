@@ -6,8 +6,12 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
-- **Direct multiplayer (Experimental)** keeps the room, chat and race choices open after a failed start. Both drivers can ready up again once their games finish closing. If a guest leaves, the host can welcome another driver with the same event settings.
-- Direct checks the game configuration and career before a race. It accepts a known system-link configuration in the private copy, skips unrelated files beside your save and identifies missing or unreadable save records. Use **Check again** after correcting a problem. Both PCs need the same Experimental build.
+- **Direct multiplayer (Experimental)** now accepts up to eight drivers, including the host, within the selected layout’s starting grid. LAN search shows open seats. The host can remove a guest, and the room tracks each driver’s setup, car, readiness and race status.
+- Direct compares the starting grids and shows finish order in chat when all games agree. Optional **In-game chat** uses Enter to type and send, and Esc to cancel.
+- Direct cancels a stalled start or a start where a driver disconnects. After everyone starts, a guest can leave while the others keep racing. If the host disconnects, each guest’s launcher asks its local game to close.
+- In-game LAN (XLLN) can reuse the host port after a guest times out. Rehosting, larger Direct races, chat, finish order and automatic return still need live checks.
+- **Direct multiplayer (Experimental)** keeps the room, chat and race choices open after a failed start. Drivers can ready up again once their games finish closing. If a guest leaves, the host can welcome another driver with the same event settings.
+- Direct checks the game configuration and career before a race. It accepts a known system-link configuration in the private copy, skips unrelated files beside your save and identifies missing or unreadable save records. Use **Check again** after correcting a problem. Every PC needs the same Experimental build.
 
 ## 0.19.0 — 2026-12-12 — Stable
 

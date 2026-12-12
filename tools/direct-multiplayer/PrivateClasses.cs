@@ -3,10 +3,8 @@ using EgoEngineLibrary.Data;
 
 namespace DiRT2VR.Multiplayer;
 
-// Any two cars can race on any Direct track. When they share no class the track's multiplayer events admit,
-// the private game's database gives the car outside the chosen class that class (CircuitCatalog.SharedClass).
-// A vehicle class only groups cars into events: each car keeps its own files and handling. Both PCs make the
-// same change from the same grid, so their prepared grids and the race start's file check still match.
+// Every PC derives the same event class from the grid. Only the private database
+// changes. Individual car assets and handling stay intact.
 internal static class PrivateClasses
 {
     const string JournalFolder = "class-session", DatabasePath = "database/database.bin";
@@ -21,7 +19,7 @@ internal static class PrivateClasses
     internal static IReadOnlyList<(int Vehicle, int Class)> Activate(string cache, Grid grid, int model, CancellationToken cancel)
     {
         SafeFiles.RequireClosed();
-        var guest = grid.Guest ?? throw new IOException("The Direct starting grid needs two players.");
+        if (grid.Drivers.Length < 2) throw new IOException("At least two drivers are required.");
         string game = SafeFiles.Inside(cache, "game");
         string folder = SafeFiles.Inside(cache, JournalFolder);
         if (File.Exists(SafeFiles.Inside(folder, "pending.json"))) throw new IOException("Private class recovery is pending.");
@@ -38,8 +36,7 @@ internal static class PrivateClasses
             using (var database = new DatabaseFile(target, schema))
             {
                 var (discipline, alternate) = DirectRace.EventOf(grid);
-                changes = CircuitCatalog.SharedClass(database, model, CircuitCatalog.VehicleId(database, grid.Host),
-                    CircuitCatalog.VehicleId(database, guest), discipline, alternate);
+                changes = CircuitCatalog.SharedClass(database, model, grid.Drivers.Select(p=>CircuitCatalog.VehicleId(database, p)).ToArray(), discipline, alternate);
                 if (changes.Count == 0) return changes;
                 foreach (var (vehicle, vehicleClass) in changes) CircuitCatalog.SetClass(database, vehicle, vehicleClass);
                 using var output = File.Open(staged, FileMode.CreateNew, FileAccess.Write);

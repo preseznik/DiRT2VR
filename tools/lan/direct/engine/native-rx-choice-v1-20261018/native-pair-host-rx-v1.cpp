@@ -222,7 +222,7 @@ void RoundCarTick(void* self) {NativeRoundCarTick(self,hostContainer,hostHolder,
 #include "native-initial-config-rx-v1.inc"
 void InitialConfigTick(void* self){NativeInitialConfigTick(self,hostContainer,hostHolder,hostSession,hostTransport,true);}
 #include "../direct-bootstrap/native-resource-observer-adapter-v1.inc"
-bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[2],bool afterAck);
+bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[direct_grid::Limit],bool afterAck);
 bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck);
 #include "native-initial-load-rx-v1.inc"
 #include "native-loaded-roster-rx-v1.inc"

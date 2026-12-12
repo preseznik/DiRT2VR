@@ -23,8 +23,8 @@ struct Ledger {
     U32 game{},network{},container{},holder{},session{},transport{},data{},tree{},event{},roster{};
     U32 setup{},vehicles{},entity{},render{},resources{},manager{},service{},config{},database{},allocator{};
     U32 selectedMode{},priorMode{},configKind{},trackRow{},vehicleSerial{},vehiclePhase{},tlsSlot{},tickFrame{};
-    U32 copies[20]{}, entries[2]{}, identities[2]{}, nativeIds[2]{}, liveries[2]{};
-    ConfigPlayer players[2]{};
+    U32 copies[20]{}, entries[direct_grid::Limit]{}, identities[direct_grid::Limit]{}, nativeIds[direct_grid::Limit]{}, liveries[direct_grid::Limit]{};
+    ConfigPlayer players[direct_grid::Limit]{};
     Token audio{},track{},audioPatch{},trackPatch{};
     bool host{}, trackPatchIssued{}, trackPatchAbsent{}, audioPatchIssued{}, vehiclesComplete{};
     bool mutated{}, metadataApplied{}, audioIssued{}, physicsWaitLogged{}, resourceObservationOnly{};
@@ -91,19 +91,19 @@ bool Configuration(bool capture) {
     if(reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(s.manager),&service.ref,1)!=&service.ref || !service.Valid() || service.ref.pointer!=s.service)return false;
     if(reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(s.service),&config.ref)!=&config.ref || !config.Valid() || config.ref.pointer!=s.config)return false;
     const U32 begin=Read(s.config+0x20),end=Read(s.config+0x24);
-    if(!Ptr(begin,8) || end!=begin+8 || Read(s.config+0x3C)!=s.database || Read(s.service+0x3C)!=static_cast<U32>(RxRequest().selected.model))return false;
+    if(!Ptr(begin,direct_grid::Bytes()) || end!=begin+direct_grid::Bytes() || Read(s.config+0x3C)!=s.database || Read(s.service+0x3C)!=static_cast<U32>(RxRequest().selected.model))return false;
     const U32 kind=Read(s.config+0x40),track=Read(s.config+0x78);int trackId{};
     if(!ConfigRowId(s.database,"track_model",track,trackId) || trackId!=RxRequest().selected.model)return false;
     if(capture){s.configKind=kind;s.trackRow=track;}else if(s.configKind!=kind || s.trackRow!=track)return false;
-    ConfigPlayer players[2]{};
+    ConfigPlayer players[direct_grid::Limit]{};
     if(!(capture ? ConfigPlayers(s.data,s.roster,players) : NativeLoadedRosterPlayers(players,false)))return false;
-    for(unsigned i=0;i<2;++i) {
+    for(unsigned i=0;i<direct_grid::Count();++i) {
         ConfigRef entry(0x132A398);
         if(reinterpret_cast<config_abi::AcquireEntry>(At(0xB28310))(reinterpret_cast<void*>(s.config),&entry.ref,i)!=&entry.ref || !entry.Valid() || entry.ref.pointer!=Read(begin+4*i))return false;
         const U32 id=Read(entry.ref.pointer+0xC0)&255,records=Read(entry.ref.pointer+0x40),livery=Read(records+4);
-        unsigned p=2;for(unsigned j=0;j<2;++j)if(players[j].nativeId==id)p=j;
+        unsigned p=direct_grid::Count();for(unsigned j=0;j<direct_grid::Count();++j)if(players[j].nativeId==id)p=j;
         int liveryId{};
-        if(p==2 || Read(Read(s.roster+0x5C)+4*i)!=id || Read(entry.ref.pointer+0xC)!=s.database ||
+        if(p==direct_grid::Count() || Read(Read(s.roster+0x5C)+4*i)!=id || Read(entry.ref.pointer+0xC)!=s.database ||
            Read(entry.ref.pointer+0x1C)!=(players[p].root==committedPlayer?4u:2u) || !Ptr(records,12) || Read(entry.ref.pointer+0x48)!=1 ||
            Read(entry.ref.pointer+0x44)<1 || Read(entry.ref.pointer+0x44)>64 || Read(records)!=Read(At(0x134FB70)) ||
            !ConfigRowId(s.database,"vehicle_livery",livery,liveryId) || liveryId!=players[p].livery)return false;

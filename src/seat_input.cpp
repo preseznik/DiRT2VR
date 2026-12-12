@@ -1,6 +1,7 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include "seat_adjustment.h"
 #include "test_message.h"
+#include "direct_chat.h"
 #include "gfwl_compat.h"
 #include "common.h"
 #include "photo_mode.h"
@@ -52,14 +53,14 @@ bool GameCaller(void* caller) {
 }
 SHORT WINAPI AsyncKey(int key) {
     auto value=asyncKey(key);
-    return GameCaller(_ReturnAddress()) && (PhotoModeBlocksInput() || TestMessageBlocksKey(unsigned(key)) || SeatBlocksKey(unsigned(key)) || LiveNeuralBlocksKey(unsigned(key))) ? 0 : value;
+    return GameCaller(_ReturnAddress()) && (PhotoModeBlocksInput() || DirectChatBlocksKey(unsigned(key)) || TestMessageBlocksKey(unsigned(key)) || SeatBlocksKey(unsigned(key)) || LiveNeuralBlocksKey(unsigned(key))) ? 0 : value;
 }
 void FilterInput(Device& device,DWORD offset,DWORD type,void* value,DWORD size) {
     if(device.keyboard && size==1) {
         const auto scan=DIDFT_GETINSTANCE(type);
         const auto code=(scan&0x80)?0xe000u|(scan&0x7f):scan;
         const auto key=MapVirtualKeyW(code,MAPVK_VSC_TO_VK_EX);
-        if(TestMessageBlocksKey(key) || LiveNeuralBlocksKey(key)){*static_cast<BYTE*>(value)=0;return;}
+        if(DirectChatBlocksKey(key) || TestMessageBlocksKey(key) || LiveNeuralBlocksKey(key)){*static_cast<BYTE*>(value)=0;return;}
     }
     SeatFilterController(device.id,device.keyboard,offset,type,value,size);
 }

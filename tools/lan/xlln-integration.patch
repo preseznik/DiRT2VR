@@ -39,7 +39,7 @@ index 5c806a3..71167d4 100644
  }
  
 diff --git a/xlivelessness/xlive/xsocket.cpp b/xlivelessness/xlive/xsocket.cpp
-index dda6a11..ff660eb 100644
+index dda6a11..5bf991a 100644
 --- a/xlivelessness/xlive/xsocket.cpp
 +++ b/xlivelessness/xlive/xsocket.cpp
 @@ -15,6 +15,7 @@
@@ -50,6 +50,11 @@ index dda6a11..ff660eb 100644
  
  uint16_t xlive_port_online = 3074;
  uint16_t xlive_port_system_link = 0;
+@@ -211,3 +212,3 @@ bool ShutdownTitleSocket_(XLIVE_TITLE_SOCKET* titleSocket, XTS_SHUTDOWN_STATE ho
+ 			for (auto itrTitleSocket : xlive_title_sockets) {
+-				if (!itrTitleSocket.second->hasBinded) {
++				if (!itrTitleSocket.second->hasBinded || itrTitleSocket.second->inheritedListenerPort) {
+ 					continue;
 @@ -277,6 +278,8 @@ static void PassthroughStopReader_(XLIVE_TITLE_SOCKET* title_socket)
  // #4
  int32_t WINAPI XSocketClose(SOCKET title_socket_handle)
@@ -67,7 +72,16 @@ index dda6a11..ff660eb 100644
  	TRACE_FX();
  	if (
  		how != SD_BOTH
-@@ -2479,6 +2483,7 @@ int32_t WINAPI XSocketRecvFrom(SOCKET title_socket_handle, char* data_buffer, in
+@@ -1196,3 +1200,3 @@ SOCKET WINAPI XSocketBind(SOCKET title_socket_handle, const sockaddr* name, int3
+ 			if (portRequested) {
+-				if (bindingStream != (itrTitleSocket.second->protocol == IPPROTO_TCP)) {
++				if (itrTitleSocket.second->inheritedListenerPort || bindingStream != (itrTitleSocket.second->protocol == IPPROTO_TCP)) {
+ 					continue;
+@@ -2017,2 +2021,3 @@ SOCKET WINAPI XSocketAccept(SOCKET title_socket_handle, sockaddr* sock_addr_xliv
+ 			titleSocketConnection->hasBinded = titleSocket->hasBinded;
++			titleSocketConnection->inheritedListenerPort = true;
+ 			titleSocketConnection->hasShutdown = titleSocket->hasShutdown;
+@@ -2479,6 +2484,7 @@ int32_t WINAPI XSocketRecvFrom(SOCKET title_socket_handle, char* data_buffer, in
  	uint32_t received_size = 0;
  	int32_t resultXWsaRecvFrom = XWSARecvFrom(title_socket_handle, &wsabuf, 1, &received_size, &wsaFlags, address_from, address_from_size, 0, 0);
  	if (resultXWsaRecvFrom == ERROR_SUCCESS) {
@@ -75,7 +89,7 @@ index dda6a11..ff660eb 100644
  		return received_size;
  	}
  	return SOCKET_ERROR;
-@@ -2512,6 +2517,7 @@ int32_t WINAPI XSocketSendTo(SOCKET title_socket_handle, const char* data_buffer
+@@ -2512,6 +2518,7 @@ int32_t WINAPI XSocketSendTo(SOCKET title_socket_handle, const char* data_buffer
  	uint32_t sent_size = 0;
  	int32_t resultXWsaRecvFrom = XWSASendTo(title_socket_handle, &wsabuf, 1, &sent_size, flags, address_to, address_to_size, 0, 0);
  	if (resultXWsaRecvFrom == ERROR_SUCCESS) {
@@ -83,6 +97,15 @@ index dda6a11..ff660eb 100644
  		return sent_size;
  	}
  	return SOCKET_ERROR;
+diff --git a/xlivelessness/xlive/xsocket.hpp b/xlivelessness/xlive/xsocket.hpp
+index e1d10a4..16e9d1a 100644
+--- a/xlivelessness/xlive/xsocket.hpp
++++ b/xlivelessness/xlive/xsocket.hpp
+@@ -122,2 +122,4 @@ typedef struct _XLIVE_TITLE_SOCKET {
+ 	bool hasBinded = false;
++	// Accepted TCP streams use the listener's port without owning its binding.
++	bool inheritedListenerPort = false;
+ 	XTS_SHUTDOWN_STATE hasShutdown = XTS_SHUTDOWN_STATE::XTS_SS_STILL_ACTIVE;
 diff --git a/xlivelessness/xlln/debug-log.hpp b/xlivelessness/xlln/debug-log.hpp
 index 9754a81..d68f18f 100644
 --- a/xlivelessness/xlln/debug-log.hpp
@@ -120,7 +143,7 @@ index ff68ad3..8c0a533 100644
  		, "Hooked PE entry point invoked %s()."
  		, __func__
 diff --git a/xlivelessness/xlln/xlln-network.cpp b/xlivelessness/xlln/xlln-network.cpp
-index d4e8114..08e3d37 100644
+index d4e8114..9bb9c23 100644
 --- a/xlivelessness/xlln/xlln-network.cpp
 +++ b/xlivelessness/xlln/xlln-network.cpp
 @@ -88,7 +88,11 @@ bool XllnNetEntityGetXnaddrXnkidByInstanceId(const uint32_t instanceId, XNADDR*
@@ -136,7 +159,19 @@ index d4e8114..08e3d37 100644
  	}
  	
  	if (xnkid) {
-@@ -732,8 +736,17 @@ static bool ParseNetworkData(uint8_t* data_buffer, size_t data_size, SOCKADDR_ST
+@@ -378,2 +382,11 @@ static bool ParseNetworkData(uint8_t* data_buffer, size_t data_size, SOCKADDR_ST
+ 					{
++						// A game can retain a timed-out accepted handle across lobbies.
++						// Detach only its dead endpoint so a retry can enter the new backlog.
++						auto prior = xlive_title_socket_tcp_connected_sockets.find(instanceIdTitlePort);
++						if (prior != xlive_title_socket_tcp_connected_sockets.end()) {
++							const auto old = prior->second;
++							if (old->inheritedListenerPort && old->tcpConnectionLost && !old->tcpIsConnected && !old->tcpIsClosing) {
++								xlive_title_socket_tcp_connected_sockets.erase(prior);
++							}
++						}
+ 						auto itrPendingConnection = titleSocket->tcpConnectionBacklog.find(instanceIdTitlePort);
+@@ -732,8 +745,17 @@ static bool ParseNetworkData(uint8_t* data_buffer, size_t data_size, SOCKADDR_ST
  									
  									return true;
  								}

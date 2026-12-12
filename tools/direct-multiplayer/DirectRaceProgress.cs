@@ -7,18 +7,29 @@ namespace DiRT2VR.Multiplayer;
 internal sealed class DirectRaceProgress
 {
     internal int RequiredLaps { get; }
-    internal Driver Local { get; }
-    internal Driver Peer { get; }
+    readonly Driver[] drivers;
+    internal Driver Local => drivers[1];
+    internal Driver Peer => drivers[0];
+    static readonly Regex OrderLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE order finishers=([1-8]{1,8})$");
+    string? order;
 
-    internal DirectRaceProgress(int requiredLaps = 3)
+    // Only the stopped race clock supplies places. A timed lap, a participant
+    // slot or the order of TCP messages cannot substitute for that evidence.
+    internal string ConfirmedOrder(string receipt)
+    {
+        if (string.IsNullOrEmpty(order) || receipt.Length!=68) return "";
+        return (order.Contains(receipt[0]) ? Local.ClockFinish : Local.StationaryDnf) ? order : "";
+    }
+
+    internal DirectRaceProgress(int requiredLaps = 3,int count = 2)
     {
         if (!Grid.ValidLaps(requiredLaps)) throw new ArgumentOutOfRangeException(nameof(requiredLaps));
         RequiredLaps = requiredLaps;
-        Local = new Driver(requiredLaps);
-        Peer = new Driver(requiredLaps);
+        if (count is <2 or >Grid.Limit) throw new ArgumentOutOfRangeException(nameof(count));
+        drivers=Enumerable.Range(0,count).Select(_=>new Driver(requiredLaps,count)).ToArray();
     }
 
-    internal sealed class Driver(int requiredLaps)
+    internal sealed class Driver(int requiredLaps,int count=2)
     {
         int timedLaps = -1;
         internal int Completed => ClockFinish ? requiredLaps : timedLaps;
@@ -71,7 +82,7 @@ internal sealed class DirectRaceProgress
             if (requiredLaps == 1 && !sawDriving) return;
             resultState = (session, player);
             ResultSlot = slot;
-            bool final = session is 3 or 5 && player is 3 or 4 && mode == 1 && stopped == 1 && slot is 0 or 1;
+            bool final = session is 3 or 5 && player is 3 or 4 && mode == 1 && stopped == 1 && slot>=0 && slot<count;
             bool shortOfFinish = laps >= 0 && laps < requiredLaps;
             if (final && listed == 0 && shortOfFinish) endedShort = true;
             clockFinish = final && listed == 1 && laps == requiredLaps && status == 0 && kind == 2;
@@ -95,14 +106,22 @@ internal sealed class DirectRaceProgress
         }
     }
 
-    static readonly Regex SampleLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE sample local=([01]) session_state=(-?\d+) player_state=(-?\d+) config_laps=(-?\d+) active_laps=(-?\d+) report=(-?\d+) completed=(-?\d+) current=-?\d+ lap1_ms=(-?\d+) lap2_ms=(-?\d+) lap3_ms=(-?\d+) policy_flag=(-?\d+) policy_reason=(-?\d+)$", RegexOptions.CultureInvariant);
-    static readonly Regex CrossingLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE crossing local=([01]) session_state=(-?\d+) player_state=(-?\d+) clock_mode=(-?\d+) clock_stopped=(-?\d+) clock_laps=(-?\d+) clock_listed=(-?\d+) result_slot=(-?\d+) result_status=(-?\d+) result_kind=(-?\d+)$", RegexOptions.CultureInvariant);
+    static readonly Regex SampleLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE sample local=([0-7]) session_state=(-?\d+) player_state=(-?\d+) config_laps=(-?\d+) active_laps=(-?\d+) report=(-?\d+) completed=(-?\d+) current=-?\d+ lap1_ms=(-?\d+) lap2_ms=(-?\d+) lap3_ms=(-?\d+) policy_flag=(-?\d+) policy_reason=(-?\d+)$", RegexOptions.CultureInvariant);
+    static readonly Regex CrossingLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE crossing local=([0-7]) session_state=(-?\d+) player_state=(-?\d+) clock_mode=(-?\d+) clock_stopped=(-?\d+) clock_laps=(-?\d+) clock_listed=(-?\d+) result_slot=(-?\d+) result_status=(-?\d+) result_kind=(-?\d+)$", RegexOptions.CultureInvariant);
     internal bool SawSample { get; private set; }
     internal bool LocalResultReady => Local.Finished ||
-        (Local.StationaryDnf && Peer.ClockFinish && Local.ResultSlot != Peer.ResultSlot);
+        (Local.StationaryDnf && drivers.Any(d=>d.ClockFinish && d.ResultSlot!=Local.ResultSlot));
 
     internal void Accept(string line)
     {
+        if (line.Contains("] DIRECT_RACE order ",StringComparison.Ordinal))
+        {
+            var next=OrderLine.Match(line).Groups[1].Value;
+            if (next.Any(c=>c-'0'>drivers.Length) || next.Distinct().Count()!=next.Length ||
+                order!=null && order!=next) order="";
+            else order=next;
+            return;
+        }
         bool sample = line.Contains("] DIRECT_RACE sample ", StringComparison.Ordinal);
         if (!sample && !line.Contains("] DIRECT_RACE crossing ", StringComparison.Ordinal)) return;
         var match = (sample ? SampleLine : CrossingLine).Match(line);
@@ -110,7 +129,8 @@ internal sealed class DirectRaceProgress
         Span<int> fields = stackalloc int[12];
         for (int i = 0; i < match.Groups.Count - 1; i++)
             if (!int.TryParse(match.Groups[i+1].ValueSpan, out fields[i])) return;
-        var driver = fields[0] == 1 ? Local : Peer;
+        if (fields[0]>=drivers.Length) return;
+        var driver = drivers[fields[0]];
         if (!sample)
         {
             driver.Crossing(fields[1],fields[2],fields[3],fields[4],fields[5],fields[6],fields[7],fields[8],fields[9]);

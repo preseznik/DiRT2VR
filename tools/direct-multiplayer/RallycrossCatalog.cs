@@ -12,9 +12,7 @@ public static class RallycrossCatalog
     internal static bool Supports(Grid grid)
     {
         if (!Grid.ValidSelection(grid.Track, grid.Layout) || grid.Track == DirectStockCatalog.PrototypeId ||
-            !Grid.ValidCar(grid.Host.Car, grid.Host.CustomCar) ||
-            grid.Guest is { } guest && !Grid.ValidCar(guest.Car, guest.CustomCar)) return false;
-        // Any two cars: preparation gives them one class the track admits (PrivateClasses).
+            grid.Drivers.Any(p => !Grid.ValidCar(p.Car, p.CustomCar))) return false;
         if (grid.Layout is not { } pack) return DirectStockCatalog.Tracks[grid.Track].Discipline != null;
         if (!TrackPacks.IsLayout(pack.Id)) return pack.ExternalCircuit.HasValue;
         return CircuitCatalog.Discipline(DirectLayout.Pack(pack.Id).GetLayout(pack.Id), pack.ExternalCircuit.HasValue) != "unsupported";

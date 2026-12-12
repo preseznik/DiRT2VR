@@ -18,7 +18,7 @@ internal static class PrivateCars
     }
 
     static void Validate(ExternalSession.Journal journal) =>
-        ExternalSession.Validate(journal, 2 * 4096 + CarPack.SharedTargets.Length,
+        ExternalSession.Validate(journal, Grid.Limit * 4096 + CarPack.SharedTargets.Length,
             path => CarPack.SharedTargets.Contains(path),
             path => FerrariAsset(path) || ExternalPacks.CarAssetPath(path) && !DirectStockCatalog.StockCarCodes.Contains(path.Split('/')[1]));
 
@@ -29,9 +29,9 @@ internal static class PrivateCars
     internal static void Activate(string cache, string install, string stockRoot, Grid grid, bool vr, CancellationToken cancel)
     {
         SafeFiles.RequireClosed();
-        if (grid.Guest == null || grid.HostCarsMatch != true || grid.GuestCarsMatch != true)
-            throw new IOException("Both PCs must have matching custom cars before preparation.");
-        var choices = new[] { grid.Host.CustomCar, grid.Guest.CustomCar }.OfType<DirectCustomCar>()
+        if (grid.Drivers.Length < 2 || grid.Drivers.Any(p => p.CarsMatch != true))
+            throw new IOException("All PCs must have matching custom cars before preparation.");
+        var choices = grid.Drivers.Select(p=>p.CustomCar).OfType<DirectCustomCar>()
             .Distinct().OrderBy(c => c.Code, StringComparer.Ordinal).ToArray();
         if (choices.Length == 0 || choices.Select(c => c.Code).Distinct().Count() != choices.Length)
             throw new IOException("Each custom car code must identify one matching pack.");

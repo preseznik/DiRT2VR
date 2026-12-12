@@ -90,14 +90,22 @@ template<std::size_t N> inline bool LocalEligible(int request,const int (&candid
 }
 // Keep the existing loader's `vehicle` field: it is a COMPONENT POINTER, never an ID.
 struct Participant {Address root{},identity{},vehicle{},nativeId{},record{};int livery{};Choice choice{};};
-inline bool Participants(const Participant (&players)[2],const Address (&roster)[2],Address localRoot,Address localOwner,const Choice& local,int eventClass=1) {
- if(roster[0]>255 || roster[1]>255 || roster[0]==roster[1] || !localRoot ||
-    players[0].root==players[1].root || players[0].identity==players[1].identity || players[0].vehicle==players[1].vehicle ||
-    players[0].record==players[1].record || players[0].nativeId==players[1].nativeId)return false;
+template<std::size_t N>
+inline bool Participants(const Participant (&players)[N],const Address (&roster)[N],Address localRoot,Address localOwner,const Choice& local,int eventClass=1) {
+ const unsigned count=direct_grid::Count();
+ if(!localRoot || count>N)return false;
  unsigned locals{};
- for(const auto& p:players) {
+ for(unsigned i=0;i<count;++i) {
+  const auto& p=players[i];
   if(!p.root || !p.identity || !p.vehicle || !p.record || p.nativeId>255 ||
-     (p.nativeId!=roster[0] && p.nativeId!=roster[1]) || p.livery!=p.choice.livery || !EventAllows(p.choice,eventClass))return false;
+     p.livery!=p.choice.livery || !EventAllows(p.choice,eventClass))return false;
+  unsigned matches{};
+  for(unsigned j=0;j<count;++j) {
+   if(roster[j]==p.nativeId)++matches;
+   if(j<i && (players[j].root==p.root || players[j].identity==p.identity || players[j].vehicle==p.vehicle ||
+              players[j].record==p.record || players[j].nativeId==p.nativeId))return false;
+  }
+  if(matches!=1)return false;
   if(p.root==localRoot){++locals;if(p.vehicle!=localOwner || !(p.choice==local))return false;}
  }
  return locals==1;

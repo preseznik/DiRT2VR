@@ -6,6 +6,7 @@
 #include "eye_blit.h"
 #include "vr_hotkeys.h"
 #include "test_message.h"
+#include "direct_chat.h"
 #include <MinHook.h>
 #include <dinput.h>
 #include <gdiplus.h>
@@ -81,7 +82,7 @@ void Publish(bool commit=false) {
 }
 void Commit() { if((CanAdjust() && current!=saved) || fov!=savedFov) { saved=current; savedFov=fov; Publish(true); } dirty=false; }
 void Cancel() { if(panel) { current=opening; fov=openingFov; } panel=false; movement.Reset(); }
-bool Key(unsigned vk) { return vk && !TestMessageBlocksKey(vk) && (GetAsyncKeyState(int(vk))&0x8000)!=0; }
+bool Key(unsigned vk) { return vk && !DirectChatBlocksKey(vk) && !TestMessageBlocksKey(vk) && (GetAsyncKeyState(int(vk))&0x8000)!=0; }
 unsigned Modifiers() { return (Key(VK_CONTROL)?1:0)|(Key(VK_MENU)?2:0)|(Key(VK_SHIFT)?4:0); }
 unsigned HeldKeys() {
     unsigned held=0;
@@ -335,7 +336,7 @@ static void Update(const std::array<XrView,2>* views) {
 }
 void SeatPrepare(const std::array<XrView,2>& views) {
     if(!channel) return;
-    if(TestMessageTyping()){SeatInactive();return;}
+    if(DirectChatTyping() || TestMessageTyping()){SeatInactive();return;}
     std::lock_guard lock(mutex);
     Update(&views);
 }
@@ -358,7 +359,7 @@ bool DesktopSeatRequested() {
 }
 void SeatDesktopFrame(IDXGISwapChain* swapchain) {
     if(!channel || !desktop) return;
-    if(TestMessageTyping()){SeatInactive();return;}
+    if(DirectChatTyping() || TestMessageTyping()){SeatInactive();return;}
     static bool filtering{};
     if(!filtering) {
         DXGI_SWAP_CHAIN_DESC chain{};
@@ -378,7 +379,7 @@ void SeatDesktopFrame(IDXGISwapChain* swapchain) {
     DrawToFrame(back.Get(),"desktop seat");
 }
 bool SeatScreenFrame(ID3D11Texture2D* back) {
-    if(!channel || TestMessageTyping() || !EventPickerOpen()) return false;
+    if(!channel || DirectChatTyping() || TestMessageTyping() || !EventPickerOpen()) return false;
     {
         std::lock_guard lock(mutex);
         Update(nullptr);

@@ -13,14 +13,34 @@ public class DirectRace
     private readonly TaskCompletionSource<string> start = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool returnRequested;
     private volatile bool resultReturn;
+    private volatile string? exitReason;
+    internal int LocalIndex { get; set; } = -1;
+    internal string[] GuestAddresses { get; set; } = [];
     internal DirectRaceProgress Progress { get; private set; } = new();
     internal Action? LocalResultReady { get; set; }
+    internal Action<string>? SendChat { get; set; }
+    readonly Queue<string> messages=new();
+    internal void ShowChat(string line)
+    {
+        if (SendChat==null) return;
+        lock (messages)
+        {
+            if (messages.Count==8) messages.Dequeue();
+            messages.Enqueue(line);
+        }
+    }
     internal bool RecordLapTelemetry { get; set; }
     internal Action<ProcessStartInfo,string>? ConfigureVr { get; set; }
     internal string? LayoutInstallRoot { get; set; }
     internal string? RunDirectory { get; set; }
+    internal string GridReceipt { get; set; } = "";
     internal string? PreparedGrid { get; set; }
     internal bool ReturnRequested => returnRequested;
+    internal void RequestExit(string reason)
+    {
+        exitReason=reason;
+        returnRequested=true;
+    }
     internal void RequestReturn(bool result = false)
     {
         if (result) resultReturn = true;
@@ -53,7 +73,7 @@ public class DirectRace
             hashes.Add(hash);
         }
         // Lobby messages can change between builds that use the same native race libraries.
-        return $"D2DIRECT15-{typeof(DirectRoom).Module.ModuleVersionId:N}/" + string.Join("/",hashes);
+        return $"D2DIRECT17-{typeof(DirectRoom).Module.ModuleVersionId:N}/" + string.Join("/",hashes);
     }
 
     // A Windows mutex must be released on its acquiring thread. Keep it through
@@ -68,7 +88,7 @@ public class DirectRace
     {
         if (!grid.CanStart || !Grid.ValidLaps(grid.Laps) || !LobbyConnection.IsPrivate(peer))
             throw new IOException("The Direct starting grid is incomplete.");
-        Progress = new DirectRaceProgress(grid.RequiredLaps);
+        Progress = new DirectRaceProgress(grid.RequiredLaps,grid.Drivers.Length);
         using var guard = new Mutex(false,@"Global\DiRT2VR.Session");
         bool held;
         try { held = guard.WaitOne(0); } catch (AbandonedMutexException) { held = true; }
@@ -100,11 +120,12 @@ public class DirectRace
             }
             finally { File.Delete(temp); }
             var config = Path.Combine(run,"xlln.ini");
+            var peers = BroadcastAddresses(host,peer,GuestAddresses,LocalIndex,grid.Drivers.Length);
             File.WriteAllLines(config,["[XLLN-Config-Version:1.6.2.1]", "xlive_username_p1 = D2"+Guid.NewGuid().ToString("N")[..10],
                 "xlive_user_auto_login_p1 = 1","xlive_user_live_enabled_p1 = 0","xlive_user_online_enabled_p1 = 0",
                 "xlive_net_disable = 0","xlive_xhv_engine_enabled = 0","xlln_debug_log_level = 0x00000000",
                 "xlln_network_instance_base_port = 39000",$"xlln_network_instance_port = {(host?39001:39002)}",
-                $"xlive_broadcast_address = {peer}:{(host?39002:39001)}","xlive_fps_limit = 60"]);
+                $"xlive_broadcast_address = {peers}","xlive_fps_limit = 60"]);
             var exe = Path.Combine(gameRoot,"dirt2_game.exe");
             var log = Path.Combine(run,"direct.log");
             var psi = new ProcessStartInfo(Path.Combine(gameRoot,"dirt2.exe")) { WorkingDirectory=gameRoot,UseShellExecute=false };
@@ -113,13 +134,17 @@ public class DirectRace
             env["DIRT2VR_ACTIVE"]="0"; env["DIRT2VR_DIRECT_LAB_EXE"]=exe; env["DIRT2VR_LAN_CONFIG"]=config;
             env["DIRT2VR_PROFILE_ROOT"]=Path.Combine(run,"career"); env["DIRT2VR_LAN_DOCUMENTS"]=Path.Combine(run,"Documents");
             env["DIRT2VR_OUTPUT"]=run; env["DIRT2VR_ENGINE_EXPECTED_NAME"]=profile; env["DIRT2VR_ENGINE_CAREER_LOG"]=log;
-            PreparedGrid = ConfigureGrid(psi,grid,host,model,gameRoot,run);
+            PreparedGrid = ConfigureGrid(psi,grid,host,model,gameRoot,run,LocalIndex);
             foreach (var key in new[]{"ACTIVATION_CANDIDATE","LOADED_ACK_CANDIDATE","FINALIZATION_CANDIDATE","INITIAL_LOAD","INITIAL_CONFIG","EVENT_PROBE","CAREER","BOOTSTRAP_HOLD"})
                 env["DIRT2VR_ENGINE_"+key]="1";
-            if (ConfigureVr != null)
+            using var chat=SendChat!=null ? new DirectChat() : null;
+            if (ConfigureVr!=null || chat!=null) PrivateVrRenderer.Prepare(cache,packageRoot);
+            ConfigureVr?.Invoke(psi,run);
+            if (chat!=null)
             {
-                PrivateVrRenderer.Prepare(cache,packageRoot);
-                ConfigureVr(psi,run);
+                if (ConfigureVr==null) DirectChat.PrepareDesktop(run);
+                env["DIRT2VR_ACTIVE"]="1";
+                env["DIRT2VR_DIRECT_CHAT"]=chat.Name;
             }
             cancel.ThrowIfCancellationRequested();
             prepared();
@@ -139,16 +164,17 @@ public class DirectRace
             using var game = FindGame(exe,began) ?? throw new IOException("The private DiRT 2 game did not start. Logs: "+run);
             try
             {
-                Observe(game,run,host,status,ticketReady,cancel);
+                Observe(game,run,host,ticketReady,cancel,grid.Drivers.Length);
                 started?.Invoke();
-                return WaitForReturn(game,run,status,telemetry);
+                chat?.Activate();
+                return WaitForReturn(game,run,status,telemetry,chat);
             }
             finally
             {
                 if (!game.HasExited)
                 {
                     status("Close the Direct game window to return to the lobby.");
-                    if (!returnRequested) game.CloseMainWindow();
+                    if (!returnRequested || exitReason!=null) game.CloseMainWindow();
                     game.WaitForExit();
                 }
             }
@@ -157,7 +183,7 @@ public class DirectRace
         {
             try
             {
-                try { if (ConfigureVr!=null) PrivateVrRenderer.Recover(cache); }
+                try { if (ConfigureVr!=null || SendChat!=null) PrivateVrRenderer.Recover(cache); }
                 finally
                 {
                     PrivateClasses.Recover(cache);
@@ -173,7 +199,7 @@ public class DirectRace
         Grid grid, Action<string> status, CancellationToken cancel, bool vr = false)
     {
         if (!Grid.ValidLaps(grid.Laps) || !Grid.ValidSelection(grid.Track,grid.Layout) || (grid.Layout!=null && grid.Agreement!=LayoutAgreement.Matching))
-            throw new IOException("Both PCs must agree on the selected circuit before preparation.");
+            throw new IOException("All PCs must agree on the selected circuit before preparation.");
         string root = PrivateGame.Prepare(stockRoot,cache,status,cancel);
         int model = grid.Track;
         if (grid.Layout!=null)
@@ -195,7 +221,7 @@ public class DirectRace
         try
         {
             if (PrivateClasses.Activate(cache,grid,model,cancel).Count>0)
-                status("The two cars race in one class; each keeps its own handling.");
+                status("The cars share one race class and keep their own handling.");
         }
         catch
         {
@@ -212,13 +238,24 @@ public class DirectRace
             ? (CircuitCatalog.Discipline(DirectLayout.Pack(pack.Id).GetLayout(pack.Id), pack.ExternalCircuit.HasValue), grid.IsCircuit)
             : (null, false);
 
-    internal static string ConfigureGrid(ProcessStartInfo start, Grid grid, bool host, int model, string gameRoot, string run)
+    internal static string BroadcastAddresses(bool host, IPAddress peer, string[] guests, int index, int count)
     {
-        var guest = grid.Guest ?? throw new IOException("The Direct starting grid needs two players.");
+        if (count==2 && guests.Length==0) return $"{peer}:{(host?39002:39001)}";
+        if (guests.Length!=count-1 || index<0 || index>=count || host!=(index==0) ||
+            guests.Any(a=>!IPAddress.TryParse(a,out var ip) || !LobbyConnection.IsPrivate(ip) || ip.ToString()!=a))
+            throw new IOException("Invalid Direct LAN endpoints.");
+        var targets=guests.Where((_,i)=>i+1!=index).Select(ip=>ip+":39002");
+        return string.Join(",",host ? targets : targets.Prepend(peer+":39001"));
+    }
+
+    internal static string ConfigureGrid(ProcessStartInfo start, Grid grid, bool host, int model, string gameRoot, string run, int index=-1)
+    {
+        if (index<0 && grid.Drivers.Length==2) index=host?0:1;
+        if (index<0 || index>=grid.Drivers.Length || host!=(index==0)) throw new IOException("Missing local race seat.");
         if (grid.Layout == null && model != grid.Track)
             throw new IOException("The prepared track does not match the lobby selection.");
         if (!grid.CanStart || !Grid.ValidLaps(grid.Laps))
-            throw new IOException("Both players need compatible cars and a matching race layout.");
+            throw new IOException("All drivers need compatible cars and a matching race layout.");
         string schema = CircuitCatalog.WriteSchema(run);
         try
         {
@@ -227,11 +264,13 @@ public class DirectRace
             if (grid.Layout is { } pack && CircuitCatalog.ReadLayout(database, DirectLayout.Pack(pack.Id).GetLayout(pack.Id)) != route)
                 throw new IOException("The prepared route differs from the selected layout.");
             var (discipline, alternate) = EventOf(grid);
-            int hostCar = CircuitCatalog.VehicleId(database, grid.Host);
-            int guestCar = CircuitCatalog.VehicleId(database, guest);
-            var (race, vehicleClass) = CircuitCatalog.RaceEvent(database, model, hostCar, guestCar, discipline, alternate);
-            WriteRaceRequest(start, grid.RequiredLaps, race, vehicleClass, route, host ? hostCar : guestCar, host ? guestCar : hostCar);
-            return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/{hostCar}/{guestCar}");
+            var cars = grid.Drivers.Select(d=>CircuitCatalog.VehicleId(database,d)).ToArray();
+            if (cars.Any(id=>id is <=0 or >short.MaxValue)) throw new IOException("Invalid vehicle ID.");
+            var (race, vehicleClass) = CircuitCatalog.RaceEvent(database,model,cars,discipline,alternate);
+            WriteRaceRequest(start,grid.RequiredLaps,race,vehicleClass,route,cars[index],cars[index==0?1:0]);
+            string sequence=string.Join(",",cars);
+            start.Environment["DIRT2VR_ENGINE_GRID"]=sequence;
+            return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/") + string.Join("/",cars);
         }
         finally { File.Delete(schema); }
     }
@@ -248,7 +287,7 @@ public class DirectRace
         });
     }
 
-    internal int? WaitForReturn(Process game,string run,Action<string> status,LapTelemetry? telemetry)
+    internal int? WaitForReturn(Process game,string run,Action<string> status,LapTelemetry? telemetry,DirectChat? chat=null)
     {
         StreamWriter? record = null;
         try
@@ -261,6 +300,7 @@ public class DirectRace
                 catch (IOException) { /* Logging must never close a running game. */ }
             }
             Write($"Green. Requested laps: {Progress.RequiredLaps}. Lap telemetry: {(telemetry==null ? "off" : "on")}.");
+            if (GridReceipt.Length>0) Write("Grid receipt "+GridReceipt);
             // We discovered the wrapper's child by PID. Process.ExitCode needs a
             // handle retained while it is alive, even after WaitForExit succeeds.
             try { _ = game.SafeHandle; }
@@ -268,9 +308,16 @@ public class DirectRace
             { Write("Could not retain the process handle: "+ex.Message); }
             bool closeSent = false;
             bool resultSent = false;
+            Stopwatch? finalClockWait=null;
             using var native = new DirectRaceProgress.Tail(Path.Combine(run,"direct.log"),Progress);
             while (!game.WaitForExit(150))
             {
+                if (chat!=null)
+                {
+                    chat.Receive(SendChat!);
+                    lock (messages)
+                        while (messages.TryPeek(out var line) && chat.Display(line)) messages.Dequeue();
+                }
                 telemetry?.Poll(Write);
                 native.Poll();
                 if (Progress.LocalResultReady && !resultSent)
@@ -279,12 +326,16 @@ public class DirectRace
                     LocalResultReady?.Invoke();
                 }
                 if (!returnRequested || closeSent) continue;
+                // All timed laps can arrive just before the final clock update.
+                // Manual return and loss of the host must remain immediate.
+                if (resultReturn && exitReason==null && Progress.ConfirmedOrder(GridReceipt).Length==0 &&
+                    (finalClockWait??=Stopwatch.StartNew()).Elapsed<TimeSpan.FromSeconds(3)) continue;
                 closeSent = true;
                 bool requested = false;
                 try { game.Refresh(); requested = game.CloseMainWindow(); }
                 catch (InvalidOperationException) when (game.HasExited) { }
                 catch (System.ComponentModel.Win32Exception ex) { Write("Window close failed: "+ex.Message); }
-                string reason = resultReturn ? "Both PCs confirmed the race result." : "Both drivers requested return.";
+                string reason = exitReason ?? (resultReturn ? "All drivers confirmed the result." : "All drivers requested return.");
                 Write($"{reason} Window close sent: {requested}.");
                 status(reason+" If DiRT 2 stays open, close its window.");
             }
@@ -316,11 +367,12 @@ public class DirectRace
         return null;
     }
 
-    static void Observe(Process game,string run,bool host,Action<string> status,Action<string> ticketReady,CancellationToken cancel)
+    void Observe(Process game,string run,bool host,Action<string> ticketReady,CancellationToken cancel,int count)
     {
         string path = Path.Combine(run,"direct.log");
         var limit = Stopwatch.StartNew();
         StreamReader? reader = null;
+        var receipt=new DirectGridReceipt();
         bool sent = false;
         try
         {
@@ -330,6 +382,7 @@ public class DirectRace
                 if (reader == null && File.Exists(path)) reader = new StreamReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite));
                 while (reader?.ReadLine() is string line)
                 {
+                    receipt.Observe(line);
                     int at = line.IndexOf("] DIRECT_HOST ",StringComparison.Ordinal);
                     if (host && !sent && at >= 0)
                     {
@@ -339,7 +392,7 @@ public class DirectRace
                         sent = true; ticketReady(value);
                     }
                     if (line.Contains("] ACT stage=4 status=3 ") && line.EndsWith(" green=1",StringComparison.Ordinal))
-                    { VerifyCareerMount(run); return; }
+                    { VerifyCareerMount(run); GridReceipt=receipt.Finish(count); return; }
                     if (!host && line.Contains("] SEARCH complete ") && line.Contains(" count=0 "))
                         throw new IOException("DiRT 2 could not find the host. Check private LAN access for UDP 39001/39002.");
                 }

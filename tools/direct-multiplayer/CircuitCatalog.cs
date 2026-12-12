@@ -70,26 +70,18 @@ internal sealed record CircuitCatalog(int Model, int Track, int Location)
         return session.Intersect(round).Order().ToArray();
     }
 
-    // Any two cars can race in Direct. DiRT 2's multiplayer events admit one vehicle class (or a stock mixed
-    // pair), so when the two cars share none on this track, choose one class the track admits: the host car's,
-    // else the guest car's, else Rallycross or the first one the layout's own race admits. Returns the cars that need that
-    // class in the private database (none when they already share one).
-    internal static IReadOnlyList<(int Vehicle, int Class)> SharedClass(DatabaseFile database, int model, int hostCar, int guestCar,
+    // Prefer a stock mixed event. Otherwise the first admitted driver class
+    // in the agreed grid wins. Change each distinct vehicle only once.
+    internal static IReadOnlyList<(int Vehicle, int Class)> SharedClass(DatabaseFile database, int model, int[] cars,
         string? customDiscipline = null, bool alternateRallycross = false)
     {
-        int host = (int)Vehicle(database, hostCar)["vehicle_class_id"];
-        int guest = hostCar == guestCar ? host : (int)Vehicle(database, guestCar)["vehicle_class_id"];
-        var admitted = Races(database, model, customDiscipline, alternateRallycross).Select(race => Admitted(database, model, race)).ToArray();
-        if (admitted.Any(classes => classes.Any(c => Members(c).Contains(host) && Members(c).Contains(guest)))) return [];
-        var single = admitted.Select(classes => classes.Where(c => Members(c).Length == 1).ToArray()).ToArray();
-        var all = single.SelectMany(c => c).ToArray();
-        // Neither class: Rallycross where the layout holds it (a circuit), else the layout's own first class.
-        int target = all.Contains(host) ? host : all.Contains(guest) ? guest : all.Contains(17) ? 17
-            : single.FirstOrDefault(c => c.Length > 0)?[0] ?? throw new IOException("This track has no multiplayer event for these cars.");
-        var changes = new List<(int Vehicle, int Class)>();
-        if (host != target) changes.Add((hostCar, target));
-        if (guest != target && guestCar != hostCar) changes.Add((guestCar, target));
-        return changes;
+        var vehicles = cars.Distinct().Select(car => (Car:car, Class:(int)Vehicle(database,car)["vehicle_class_id"])).ToArray();
+        var admitted = Races(database,model,customDiscipline,alternateRallycross).SelectMany(r=>Admitted(database,model,r)).ToArray();
+        if (admitted.Any(c=>vehicles.All(v=>Members(c).Contains(v.Class)))) return [];
+        var single = admitted.Where(c=>Members(c).Length==1).ToArray();
+        if (single.Length==0) throw new IOException("This track has no multiplayer event for these cars.");
+        int target=vehicles.Select(v=>v.Class).FirstOrDefault(single.Contains,single.Contains(17) ? 17 : single[0]);
+        return vehicles.Where(v=>v.Class!=target).Select(v=>(v.Car,target)).ToArray();
     }
 
     internal static void SetClass(DatabaseFile database, int car, int vehicleClass)
@@ -101,17 +93,20 @@ internal sealed record CircuitCatalog(int Model, int Track, int Location)
     internal static (int Race, int VehicleClass) RaceEvent(DatabaseFile database, int model, int hostCar, int guestCar,
         string? customDiscipline = null, bool alternateRallycross = false)
     {
-        int ClassOf(int car) => (int)Vehicle(database, car)["vehicle_class_id"];
-        int host = ClassOf(hostCar);
-        int guest = hostCar == guestCar ? host : ClassOf(guestCar);
-        // Prefer the exact class for like cars. The stock mixed events group
-        // Baja with Raid T1, and trophy trucks with class 1 buggies.
-        (int native, int netClass) = (Math.Min(host, guest), Math.Max(host, guest)) switch
+        return RaceEvent(database,model,[hostCar,guestCar],customDiscipline,alternateRallycross);
+    }
+
+    internal static (int Race,int VehicleClass) RaceEvent(DatabaseFile database, int model, int[] cars,
+        string? customDiscipline = null, bool alternateRallycross = false)
+    {
+        var classes=cars.Distinct().Select(car=>(int)Vehicle(database,car)["vehicle_class_id"]).Distinct().ToArray();
+        if (classes.Length is <1 or >2) throw new IOException("The cars do not share an event class.");
+        (int native,int netClass) = (classes.Min(),classes.Max()) switch
         {
             (16, 16) => (0, 16), (17, 17) => (1, 17), (18, 18) => (2, 18),
             (19, 19) => (4, 19), (20, 20) => (5, 20), (21, 21) => (3, 21), (22, 22) => (6, 22),
             (19, 20) => (7, 23), (21, 22) => (8, 24),
-            _ => throw new IOException("These two cars do not share a stock multiplayer event class.")
+            _ => throw new IOException("These cars do not share a stock multiplayer event class.")
         };
         // Built-in Landrush circuits also have a Rallycross event for Rallycross cars.
         if (alternateRallycross && customDiscipline == "landrush" && netClass == 17) customDiscipline = "rallycross";

@@ -1,5 +1,5 @@
 // Initial native race configuration only. Never invoke for an existing race.
-// Real pair: each replicated livery is independently validated against fixed RX rules.
+// Starting grid: each replicated livery is independently validated against fixed RX rules.
 #include "../initial-config-readback-20261018/native-readback-abi.h"
 namespace config_abi=dirt2_initial_config_readback;
 bool initialConfigAttempted{},initialConfigCommitted{};
@@ -16,22 +16,23 @@ bool ConfigNormalLoadingState(U32 state) {
         (table==At(0x1337150) && getter==At(0x8C5920) && descriptor==At(0x1490BB4));
 }
 using ConfigPlayer=distinct_cars::Participant;
-bool ConfigPlayers(U32 data,U32 roster,U32 database,ConfigPlayer (&out)[2]) {
+bool ConfigPlayers(U32 data,U32 roster,U32 database,ConfigPlayer (&out)[direct_grid::Limit]) {
  const U32 facade=Read(data+0x1274),mapping=Read(facade+0x6C),records=Read(mapping+0x60),recordCount=Read(mapping+0x68);
  const U32 array=Read(data+0x1060),count=Read(data+0x1068),ids=Read(roster+0x5C);
- if(Read(data)!=At(0x1336248) || count!=2 || recordCount!=2 || Read(roster+0x64)!=2 || Read(roster+0x60)<2 || Read(roster+0x60)>64 ||
-    array<0x10000 || array>0x7ffffff7 || ids<0x10000 || ids>0x7ffffff7 || records<0x10000 || records>0x7ffffff7 ||
+ if(Read(data)!=At(0x1336248) || count!=direct_grid::Count() || recordCount!=count || Read(roster+0x64)!=count || Read(roster+0x60)<count || Read(roster+0x60)>64 ||
+    array<0x10000 || array>0x7fffffffu-direct_grid::Bytes() || ids<0x10000 || ids>0x7fffffffu-direct_grid::Bytes() || records<0x10000 || records>0x7fffffffu-direct_grid::Bytes() ||
     Read(facade)!=At(0x1335A38) || Read(mapping)!=At(0x1335DA4) || Read(Read(mapping))!=At(0x8B0BF0) || Read(data+0x126C)!=mapping || Read(mapping+0x54)!=Read(data+0x5C) || Read(mapping+0x58)!=data || records!=mapping+0x70 || Read(mapping+0x64)!=8)return false;
- unsigned localCount{};
- for(U32 i=0;i<2;++i) {
+ unsigned localCount{},selected{};
+ for(U32 i=0;i<direct_grid::Count();++i) {
   auto& player=out[i];player.root=Read(array+4*i);
   player.identity=native_components::Find(Read,player.root,At(0x149077C));player.vehicle=native_components::Find(Read,player.root,At(0x1490784));
   if(Read(player.identity)!=At(0x1334B8C) || Read(At(0x1334B8C)+0x18)!=At(0x87CA10) || !ReadStoredLivery(player.vehicle,player.livery) || player.livery<=0 || database!=localChoice.rule.database || !InspectChoice(localChoice.rule,player.livery,player.choice))return false;
   const int expectedCar=player.root==committedPlayer?RxRequest().localCar:RxRequest().peerCar;
-  if(expectedCar && player.choice.vehicle!=expectedCar){Log("CONFIG REJECT replicated car differs from lobby selection\r\n");return false;}
+  if((player.root==committedPlayer || count==2) && expectedCar && player.choice.vehicle!=expectedCar){Log("CONFIG REJECT replicated car differs from lobby selection\r\n");return false;}
+  if(direct_grid::active.cars[0] && !direct_grid::TakeCar(player.choice.vehicle,selected))return false;
   player.nativeId=Read(player.identity+4)&0xff;
   unsigned rosterMatches{},recordMatches{};
-  for(U32 j=0;j<2;++j) {
+  for(U32 j=0;j<direct_grid::Count();++j) {
    const U32 rosterId=Read(ids+4*j);if(rosterId>255)return false;
    if(rosterId==player.nativeId)++rosterMatches;
    const U32 record=Read(records+4*j);
@@ -44,7 +45,7 @@ bool ConfigPlayers(U32 data,U32 roster,U32 database,ConfigPlayer (&out)[2]) {
   if(rosterMatches!=1 || recordMatches!=1 || !expectedState)return false;
   if(player.root==committedPlayer) {++localCount;if(player.vehicle!=committedVehicleOwner || player.livery!=resolvedLivery)return false;}
  }
- for(U32 i=0;i<2;++i) {
+ for(U32 i=0;i<direct_grid::Count();++i) {
   int currentLivery{};
   if(Read(array+4*i)!=out[i].root || Read(out[i].record+0xC)!=out[i].root || Read(out[i].record+0x10)!=out[i].identity ||
      native_components::Find(Read,out[i].root,At(0x149077C))!=out[i].identity ||
@@ -52,12 +53,12 @@ bool ConfigPlayers(U32 data,U32 roster,U32 database,ConfigPlayer (&out)[2]) {
      !ReadStoredLivery(out[i].vehicle,currentLivery) || currentLivery!=out[i].livery || (Read(out[i].identity+4)&0xff)!=out[i].nativeId)return false;
  }
  if(Read(data+0x1274)!=facade || Read(facade+0x6C)!=mapping || Read(mapping+0x58)!=data || Read(mapping+0x60)!=records || Read(mapping+0x68)!=recordCount)return false;
- const U32 rosterIds[]{Read(ids),Read(ids+4)};
- return localCount==1 && distinct_cars::Participants(out,rosterIds,committedPlayer,committedVehicleOwner,localChoice.actual,RxRequest().vehicleClass) && Read(data+0x1060)==array && Read(data+0x1068)==count && Read(roster+0x5C)==ids && Read(roster+0x64)==2;
+ U32 rosterIds[direct_grid::Limit]{};for(unsigned i=0;i<count;++i)rosterIds[i]=Read(ids+4*i);
+ return localCount==1 && distinct_cars::Participants(out,rosterIds,committedPlayer,committedVehicleOwner,localChoice.actual,RxRequest().vehicleClass) && Read(data+0x1060)==array && Read(data+0x1068)==count && Read(roster+0x5C)==ids && Read(roster+0x64)==count;
 }
 // Preserve the existing loader/finalizer signature. It must be called inside
 // a validated native allocator scope; InspectChoice fails closed otherwise.
-bool ConfigPlayers(U32 data,U32 roster,ConfigPlayer (&out)[2]) {
+bool ConfigPlayers(U32 data,U32 roster,ConfigPlayer (&out)[direct_grid::Limit]) {
  return ConfigPlayers(data,roster,localChoice.rule.database,out);
 }
 struct ConfigRef {
@@ -110,7 +111,7 @@ void NativeInitialConfigTick(void* self,U32 container,U32 holder,U32 session,U32
  const U32 allocator=Read(network+0x100C);NativeAllocationScope scope(allocator);
  if(!scope.Valid(allocator)){Log("CONFIG REJECT allocator\r\n");return;}
  if(!RxEventMatches(event) || !RevalidateLocalChoice()){Log("CONFIG REJECT local choice/rule changed\r\n");return;}
- ConfigPlayer players[2]{};
+ ConfigPlayer players[direct_grid::Limit]{};
  if(!ConfigPlayers(data,roster,database,players)){Log("CONFIG REJECT real roster/selected cars\r\n");return;}
  const U32 localId=Read(native_components::Find(Read,committedPlayer,At(0x149077C))+4)&0xff;
  if((Read(session+0x28)&0xff)!=localId){Log("CONFIG REJECT session local native ID\r\n");return;}
@@ -119,24 +120,24 @@ void NativeInitialConfigTick(void* self,U32 container,U32 holder,U32 session,U32
  if(serviceResult!=&heldService.ref || !heldService.Valid() || heldService.ref.pointer!=service){Log("CONFIG REJECT acquired service\r\n");return;}
  reinterpret_cast<void(__thiscall*)(void*,U32)>(At(0x521860))(reinterpret_cast<void*>(manager),1);
  if(Read(manager+0xAC0)!=1){Log("CONFIG REJECT selected kind\r\n");return;}
- {char text[180]{};sprintf_s(text,"CONFIG CALL lower initial builder real_participants=2 track=%d frontend_calls=0 roster_rebuild_calls=0\r\n",RxRequest().selected.model);Log(text);}
+ {char text[180]{};sprintf_s(text,"CONFIG CALL lower initial builder real_participants=%u track=%d frontend_calls=0 roster_rebuild_calls=0\r\n",direct_grid::Count(),RxRequest().selected.model);Log(text);}
  reinterpret_cast<config_abi::BuildInitial>(At(0x75F460))(reinterpret_cast<void*>(service),reinterpret_cast<void*>(event),reinterpret_cast<void*>(network));
  ConfigRef config(0x132A450);
  const auto configResult=reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(service),&config.ref);
  const U32 entryBegin=Read(config.ref.pointer+0x20),entryEnd=Read(config.ref.pointer+0x24);
- if(entryBegin<0x10000 || entryBegin>0x7ffffff7 || entryEnd!=entryBegin+8){Log("CONFIG REJECT entry vector range\r\n");return;}
+ if(entryBegin<0x10000 || entryBegin>0x7fffffffu-direct_grid::Bytes() || entryEnd!=entryBegin+direct_grid::Bytes()){Log("CONFIG REJECT entry vector range\r\n");return;}
  if(configResult!=&config.ref || !config.Valid() || Read(config.ref.pointer+0x3C)!=database || Read(config.ref.pointer+0x44)!=static_cast<U32>(RxLaps()) || Read(service+0x3C)!=static_cast<U32>(RxRequest().selected.model) ||
-    reinterpret_cast<config_abi::EntryCount>(At(0x773000))(reinterpret_cast<void*>(config.ref.pointer))!=2){Log("CONFIG REJECT entry count/database/track\r\n");return;}
+    reinterpret_cast<config_abi::EntryCount>(At(0x773000))(reinterpret_cast<void*>(config.ref.pointer))!=direct_grid::Count()){Log("CONFIG REJECT entry count/database/track\r\n");return;}
  int track{};const U32 trackRow=Read(config.ref.pointer+0x78);
  if(!ConfigRowId(database,"track_model",trackRow,track) || track!=RxRequest().selected.model){Log("CONFIG REJECT track_model schema id\r\n");return;}
- bool matched[2]{};char line[320]{};
- for(U32 i=0;i<2;++i) {
+ bool matched[direct_grid::Limit]{};char line[320]{};
+ for(U32 i=0;i<direct_grid::Count();++i) {
   ConfigRef entry(0x132A398);
   const auto entryResult=reinterpret_cast<config_abi::AcquireEntry>(At(0xB28310))(reinterpret_cast<void*>(config.ref.pointer),&entry.ref,i);
   if(entryResult!=&entry.ref || entry.ref.pointer!=Read(entryBegin+4*i) || !entry.Valid() || Read(entry.ref.pointer+0xC)!=database){Log("CONFIG REJECT entry ownership\r\n");return;}
-  const U32 id=Read(entry.ref.pointer+0xC0)&0xff;unsigned playerIndex=2;
-  for(unsigned j=0;j<2;++j)if(players[j].nativeId==id)playerIndex=j;
-  if(playerIndex==2 || matched[playerIndex] || id!=Read(Read(roster+0x5C)+4*i)){Log("CONFIG REJECT native ID coverage\r\n");return;}
+  const U32 id=Read(entry.ref.pointer+0xC0)&0xff;unsigned playerIndex=direct_grid::Count();
+  for(unsigned j=0;j<direct_grid::Count();++j)if(players[j].nativeId==id)playerIndex=j;
+  if(playerIndex==direct_grid::Count() || matched[playerIndex] || id!=Read(Read(roster+0x5C)+4*i)){Log("CONFIG REJECT native ID coverage\r\n");return;}
   const auto& player=players[playerIndex];const U32 expectedRole=player.root==committedPlayer?4u:2u;
   const U32 records=Read(entry.ref.pointer+0x40),capacity=Read(entry.ref.pointer+0x44),count=Read(entry.ref.pointer+0x48);
   if(Read(entry.ref.pointer+0x1C)!=expectedRole || count!=1 || capacity<count || capacity>64 || records<0x10000 || records>0x7ffffff3 || Read(records)!=Read(At(0x134FB70))) {Log("CONFIG REJECT role/livery record\r\n");return;}
@@ -161,9 +162,9 @@ void NativeInitialConfigTick(void* self,U32 container,U32 holder,U32 session,U32
     Read(event+0x1B4)!=integerKey || Read(event+0x5C)!=network+0x1010 || (Read(event+0x64)^integerKey)!=static_cast<U32>(RxRequest().race) || (Read(event+0x68)^integerKey)!=1 ||
     (Read(event+0x74)^integerKey)!=static_cast<U32>(RxRequest().vehicleClass) || (Read(event+0x78)^integerKey)!=0 || (Read(round+8)^integerKey)!=static_cast<U32>(RxRequest().race) || (Read(round+0x10)^integerKey)!=static_cast<U32>(RxRequest().selected.location) || (Read(round+0x18)^integerKey)!=static_cast<U32>(RxLaps()) ||
     config_abi::DecodeTrack(static_cast<unsigned short>(Read(round+0xC)),static_cast<unsigned short>(shortKey))!=RxRequest().selected.model) {Log("CONFIG REJECT current session/event graph changed\r\n");return;}
- ConfigPlayer after[2]{};
+ ConfigPlayer after[direct_grid::Limit]{};
  if(!RevalidateLocalChoice() || !ConfigPlayers(data,roster,database,after) || memcmp(players,after,sizeof(players)) || Read(At(0x147DE90))!=integerKey || Read(At(0x147FC68))!=shortKey ||
     !ConfigNormalLoadingState(Read(native_components::Find(Read,committedPlayer,At(0x1490690))+0x64)) || NativeStateDescriptor(tree)!=At(0x1490BBC)) {Log("CONFIG REJECT changed native inputs\r\n");return;}
  initialConfig=config.ref.pointer;initialConfigService=service;initialConfigCommitted=true;
- sprintf_s(line,"CONFIG verified config=%08x service=%08x count=2 track_model=%d role=%s load_calls=0 race_start_proven=0\r\n",initialConfig,initialConfigService,RxRequest().selected.model,host?"host":"client");Log(line);
+ sprintf_s(line,"CONFIG verified config=%08x service=%08x count=%u track_model=%d role=%s load_calls=0 race_start_proven=0\r\n",initialConfig,initialConfigService,direct_grid::Count(),RxRequest().selected.model,host?"host":"client");Log(line);
 }
