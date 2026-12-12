@@ -14,13 +14,17 @@
 
 ## Troubleshooting
 
+**Stuck at Press Start?** Press **Enter** on the keyboard. In [Driving controls](controls.md), check that your wheel has **Menu Start Button** assigned as well as **Pause**.
+
+**Title screen blurred in 3D menus?** Use **Toggle VR** (**F9** by default) to see the **Autosaving** prompt on the flat screen. Choose **OK**, then toggle back.
+
 **Administrator warning:** an elevated launch now offers **OK** to continue or **Cancel** (selected by default). Continuing runs DiRT 2 and every mod it loads with administrator access for that session. Normal launches do not show the warning; the separate file worker still asks for elevation when needed. This can happen without choosing **Run as administrator**, for example with the built-in Windows Administrator account or an elevated parent program. No acceptance is remembered. For an elevated command-line launch with `--quiet` or no interactive desktop, add `--allow-elevated` to accept explicitly for that launch; the flag does not elevate the launcher itself.
 
 **Runtime not found:** for SteamVR, use **Browse…** beside SteamVR runtime in Settings and select `steamxr_win32.json`. For system OpenXR, configure your headset software as the active OpenXR runtime; DiRT 2 needs its 32-bit runtime and D3D11 support. Start the headset connection before launching. You can switch back to SteamVR under **Settings → VR runtime**. DiRT2VR selects the runtime for its own processes without changing Windows' global OpenXR setting.
 
 **OpenXR add-on prevents startup:** if a layer such as ReShade or OpenXR OBS Mirror fails to load, DiRT2VR names the layer and offers **Disable and retry** when its installed configuration provides a supported bypass. Review which features will be unavailable before accepting. **Remember for this DiRT2VR installation** is optional and is saved only after the headset preflight succeeds. To undo a remembered choice, close the game and use **Settings → VR compatibility → Manage layer bypasses… → Re-enable selected**. Bypasses affect only DiRT2VR's VR launches; other applications keep their settings. Changed layer registrations need approval again if they still block startup. Unsupported failures show an error without disabling anything. With diagnostic logging enabled, **Open logs** contains both `preflight.txt` and, after a retry, `preflight-retry.txt`. The manual ReShade and OBS Mirror bypasses were confirmed by affected users; the new prompt and remembered-choice flow still need affected-user testing.
 
-**No VR / shortcuts do nothing:** select cockpit view, focus the game window, and use Toggle VR. Check connected-device indicators and saved bindings. Other camera views use the virtual screen unless **Advanced → Graphics → 3D beyond the cockpit** is enabled; that option supports bonnet, bumper and chase views.
+**No VR / shortcuts do nothing:** select cockpit view, focus the game window, and use Toggle VR. Check connected-device indicators and saved bindings. Other camera views use the virtual screen unless **Advanced → VR graphics → 3D beyond the cockpit** is enabled; that option supports bonnet, bumper and chase views.
 
 **Game closes while loading, with no error (NVIDIA):** once NVIDIA's shader cache for DiRT 2 grows to 512 MB, the game closes during loading. The launcher removes that cache file before each launch, and the driver rebuilds it, so the first minutes of driving can stutter while shaders compile again. If the launcher reports that it could not remove the file, close DiRT 2 and delete the named file in `%LOCALAPPDATA%\NVIDIA\DXCache`, or clear the shader cache with the NVIDIA app. Other games' caches are not touched.
 

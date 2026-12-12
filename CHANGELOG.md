@@ -6,6 +6,11 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Advanced → VR graphics** groups the VR camera, replay, menu, paddock zoom and performance options in one collapsible section. Extended grass distance stays under **Graphics** because it affects desktop and VR.
+- **Wheel and controller setup** now shows a reminder when you bind **Pause** without **Menu Start Button** on the same device. Your bindings stay unchanged. If the title screen ignores the button, press **Enter**.
+- **3D menu startup help** now covers a hidden **Autosaving** prompt. If the title screen blurs after Press Start, use **Toggle VR** (**F9** by default), choose **OK** on the flat screen, then toggle back.
+- **Replay and multiplayer help** now explains how to select the driver, hood and bumper views in 3D, when to enable cinematic replays, and how to race different car classes together in the Experimental Direct lobby.
+
 ## 0.18.55 — 2026-12-09 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.18.55)

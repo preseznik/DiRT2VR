@@ -269,11 +269,11 @@ Public Class MainForm
         Tip(fieldOfView, "Lower values trim the edges of your VR view to reduce rendering" & vbCrLf & "work. 100% keeps the full view; objects keep their normal scale.")
         Tip(mirrors, "Turn the car's rear-view mirrors on or off in VR." & vbCrLf & "Off can improve performance. Game setting keeps your usual choice.")
         Tip(extendedViews, "Use headset 3D and head tracking in bonnet, bumper and chase views while driving. Replay 3D and trailer-menu 3D have separate switches below. Save and relaunch VR to apply.")
-        Tip(replayCameras, "Watch chase-camera replays in 3D, with head tracking, even while playback is paused. Replays start in the near chase view. Cinematic angles stay on the flat screen unless 3D cinematic replays is on (replays then start on them). For orbit and zoom, enable Controls → General → Chase camera → Free look. Save and relaunch VR to apply.")
+        Tip(replayCameras, "Watch chase, driver, hood and bumper views in 3D with head tracking. Switch views with F8/F7 or Xbox RB/LB. Replays start in near chase unless 3D cinematic replays is on. For chase orbit and zoom, enable Controls → General → Chase camera → Free look. Save and relaunch VR to apply.")
         Tip(replayTrackside, "Shows the replay's cinematic angles in 3D too. Trackside cameras become places to stand beside the track: you see from where each camera stands, level and at normal size, and turn your head to watch the cars go by; their zoom and turning are left out, and each new shot moves you to the next place. Cameras on the car, such as the in-car view, ride along with the car like the cockpit view when driving. Replays then start on the cinematic angles. Needs 3D chase replays; save and relaunch VR.")
         Tip(paddockZoom, "In the paddock outside the RV, scroll the mouse wheel forward or push the Xbox right stick up to move your view closer to the car (up to 3 m); scroll back or pull down to return. Resets when the game changes shot. Needs 3D menus; save and relaunch VR.")
         Tip(performanceDisplay, "Shows a small FPS and GPU usage panel below your view in the headset. FPS counts frames the game submits, not headset refresh or reprojection. GPU usage is the busiest engine on the game's graphics card, including other apps; N/A means Windows could not provide a reading. Off by default; save and relaunch VR. Desktop play ignores it.")
-        Tip(trailerMenus, "Use headset 3D and head tracking in the interactive trailer menus. Loading screens, movies and unsupported menu views stay on the virtual screen. F9 (default) returns to the flat screen. Off by default; save and relaunch VR to apply.")
+        Tip(trailerMenus, "Use 3D and head tracking in trailer menus. If the title screen blurs after Press Start, use Toggle VR (F9 by default) to read the Autosaving prompt. Confirm it, then toggle back. Off by default. Save and relaunch VR to apply.")
         Tip(extendedGrass, "Draws grass out to its normal distance on tracks with dense grass, instead of cutting it off near the camera. Applies to desktop and VR and uses some extra memory. On by default; turn it off to use DiRT 2's original grass budget if you notice stuttering or crashes. Save and relaunch to apply.")
         Tip(vrShadows, "Enable experimental shadows in VR. Off removes shadows, like the game's Ultra low option." & vbCrLf & "Applies on next VR launch; desktop play is unchanged.")
         Tip(vrShadowQuality, "Choose the game's Low, Medium or High shadow detail. High looks sharper but costs more performance." & vbCrLf & "Game keeps your saved game quality. Original settings return after play.")
@@ -800,24 +800,25 @@ Public Class MainForm
         backgroundPlay.Checked = settings.KeepRunningUnfocused
         Field(gameplay, "Keep running when unfocused", backgroundPlay)
         Dim graphics = Section(content, "Graphics")
+        extendedGrass.Checked = settings.ExtendedGrass
+        Field(graphics, "Extended grass distance", extendedGrass)
+        Dim vrGraphics = Section(content, "VR graphics")
         extendedViews.Checked = settings.VrExtendedViews
-        Field(graphics, "3D beyond the cockpit", extendedViews)
+        Field(vrGraphics, "3D beyond the cockpit", extendedViews)
         replayCameras.Checked = settings.VrReplayCameras
-        Field(graphics, "3D chase replays", replayCameras)
+        Field(vrGraphics, "3D chase replays", replayCameras)
         replayTrackside.Checked = settings.VrReplayTrackside
-        Field(graphics, "3D cinematic replays", replayTrackside)
+        Field(vrGraphics, "3D cinematic replays", replayTrackside)
         replayTrackside.Enabled = replayCameras.Checked
         AddHandler replayCameras.CheckedChanged, Sub() replayTrackside.Enabled = replayCameras.Checked
         trailerMenus.Checked = settings.VrTrailerMenus
-        Field(graphics, "3D menus", trailerMenus)
+        Field(vrGraphics, "3D menus", trailerMenus)
         paddockZoom.Checked = settings.VrPaddockZoom
-        Field(graphics, "Paddock zoom (wheel or stick)", paddockZoom)
+        Field(vrGraphics, "Paddock zoom (wheel or stick)", paddockZoom)
         paddockZoom.Enabled = trailerMenus.Checked
         AddHandler trailerMenus.CheckedChanged, Sub() paddockZoom.Enabled = trailerMenus.Checked
-        extendedGrass.Checked = settings.ExtendedGrass
-        Field(graphics, "Extended grass distance", extendedGrass)
         performanceDisplay.Checked = settings.VrPerformanceDisplay
-        Field(graphics, "FPS + GPU usage (VR)", performanceDisplay)
+        Field(vrGraphics, "FPS + GPU usage (VR)", performanceDisplay)
         content.Controls.Add(HelpLink(Sub() ShowAbout("Advanced")))
     End Sub
     Private Sub BuildGraphicsTab()
@@ -1213,7 +1214,7 @@ Public Class MainForm
         chaseMaxZoomOut.Value = settings.ChaseMaxZoomOut \ 10
         chaseMouseMode.SelectedMode = settings.ChaseMouseMode
         chaseInvert.Checked = settings.ChaseInvertVertical
-        Tip(chaseFreeLook, "Use the mouse or right stick to look around your car. Choose a mouse button below, or Always on. Hold the right stick pressed in to look behind; release to return to normal chase view. Holds orbit angles while stopped; returns behind you when driving unless Keep camera angle is enabled. VR driving needs 3D beyond the cockpit; replay 3D has its own switch under Advanced → Graphics. Also works in paused or playing chase replays. Save and relaunch.")
+        Tip(chaseFreeLook, "Use the mouse or right stick to look around your car. Choose a mouse button below, or Always on. Hold the right stick pressed in to look behind; release to return to normal chase view. Holds orbit angles while stopped; returns behind you when driving unless Keep camera angle is enabled. VR driving needs 3D beyond the cockpit; replay 3D has its own switch under Advanced → VR graphics. Also works in paused or playing chase replays. Save and relaunch.")
         Tip(chaseKeepAngle, "Keep your chosen angle relative to the car after you stop moving the mouse or right stick, including while driving and in chase replays. Off by default. Right-stick look back still returns to the normal chase angle when released. Save settings and relaunch to apply.")
         Tip(chaseMouseMode, "Choose which mouse button to hold, or Always on to look around without clicking. Only active in chase view while driving; menus and pause keep normal mouse behavior.")
         For Each choice As RadioButton In chaseMouseMode.Controls

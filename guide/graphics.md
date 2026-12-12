@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-This guide covers the **Graphics** tab and the graphics options under **Advanced → Graphics**. Choose **Save settings**; changes apply to the next session, including quick launch.
+This guide covers the **Graphics** tab and both **Graphics** and **VR graphics** under **Advanced**. Choose **Save settings**; changes apply to the next session, including quick launch.
 
 ## Main and Filters
 
@@ -76,17 +76,19 @@ Under **Follow view**, uncheck the HUD areas you want hidden. These controls mas
 
 ### 3D beyond the cockpit (Experimental)
 
-**Advanced → Graphics → 3D beyond the cockpit** is off by default. Save and relaunch VR, then use the game's Change camera control to try supported bonnet, bumper and chase views with stereo depth and head tracking. Toggle VR still returns to the virtual screen. Desktop play is unchanged.
+**Advanced → VR graphics → 3D beyond the cockpit** is off by default. Save and relaunch VR, then use the game's Change camera control to try supported bonnet, bumper and chase views with stereo depth and head tracking. Toggle VR still returns to the virtual screen. Desktop play is unchanged.
 
 Trailer menus and replay 3D have separate switches below. Loading screens, dialogs and movies stay on the virtual screen. Seat adjustments apply only in the cockpit and are retained when switching cameras. Chase views retain the game's camera movement and may be less comfortable. Leaning can expose geometry omitted from the original fixed-camera view. The external views passed the user headset check. Some camera switches briefly return to the virtual screen while the game blends between views; this remains a known limitation.
 
 ### 3D menus (Experimental)
 
-Enable **Advanced → Graphics → 3D menus**, save and relaunch VR for stereo depth and head tracking in the interactive trailer interior and exterior. It starts **off**, independently of the driving and replay 3D options. Navigate with the usual game controls; **Toggle VR** (F9 by default) returns to the flat virtual screen. Loading screens, movies, pause screens and unsupported views remain flat. Seat adjustments and racing HUD masks do not affect the trailer.
+Enable **Advanced → VR graphics → 3D menus**, save and relaunch VR for stereo depth and head tracking in the interactive trailer interior and exterior. It starts **off**, independently of the driving and replay 3D options. Navigate with the usual game controls; **Toggle VR** (F9 by default) returns to the flat virtual screen. Loading screens, movies, pause screens and unsupported views remain flat. Seat adjustments and racing HUD masks do not affect the trailer.
+
+If the title screen blurs after **Press Start**, the **Autosaving** prompt may be hidden. Use **Toggle VR** (**F9** by default) to read it on the flat screen. Choose **OK**, then toggle back to 3D.
 
 The game's menu camera animations still move the view; disable this option if uncomfortable. Interior and exterior menus, text readability and window reflections have been checked in VDXR. Returning from a race still needs acceptance.
 
-**Paddock zoom (Experimental):** with 3D menus on, enable **Advanced → Graphics → Paddock zoom (wheel or stick)**, save and relaunch VR. In the paddock outside the RV, scroll the mouse wheel forward, or push the Xbox controller's right stick up, to move your view closer to your car, up to 3 m (25 cm per wheel notch; the stick moves faster the further you push it). Scroll back or pull the stick down to return. The view moves along the game's own camera, so you keep looking where the game's shot looks. It resets when the game cuts to another shot and when you go back into the RV. Desktop play and the flat virtual screen are not affected. The game window must be in front. It has automated checks only; a headset check, including whether DiRT 2 uses the mouse wheel or right stick for anything in the paddock, is still pending.
+**Paddock zoom (Experimental):** with 3D menus on, enable **Advanced → VR graphics → Paddock zoom (wheel or stick)**, save and relaunch VR. In the paddock outside the RV, scroll the mouse wheel forward, or push the Xbox controller's right stick up, to move your view closer to your car, up to 3 m (25 cm per wheel notch; the stick moves faster the further you push it). Scroll back or pull the stick down to return. The view moves along the game's own camera, so you keep looking where the game's shot looks. It resets when the game cuts to another shot and when you go back into the RV. Desktop play and the flat virtual screen are not affected. The game window must be in front. It has automated checks only; a headset check, including whether DiRT 2 uses the mouse wheel or right stick for anything in the paddock, is still pending.
 
 ### Extended grass distance
 
@@ -94,11 +96,11 @@ The game's menu camera animations still move the view; disable this option if un
 
 ### FPS + GPU usage (Experimental)
 
-**Advanced → Graphics → FPS + GPU usage (VR)** shows a small panel just below the centre of your view in the headset, updated once a second, in races, replays and menus. **FPS** counts the frames the game submits to the headset, not the headset's refresh rate or reprojected frames. **GPU** is the busiest engine on the graphics card the game uses, including other apps; **N/A** means Windows could not provide a reading. It starts off; save and relaunch VR to apply. Desktop play ignores it. The panel follows your head and does not change the game's picture or HUD. It has automated checks only; a headset check is still pending.
+**Advanced → VR graphics → FPS + GPU usage (VR)** shows a small panel just below the centre of your view in the headset, updated once a second, in races, replays and menus. **FPS** counts the frames the game submits to the headset, not the headset's refresh rate or reprojected frames. **GPU** is the busiest engine on the graphics card the game uses, including other apps; **N/A** means Windows could not provide a reading. It starts off; save and relaunch VR to apply. Desktop play ignores it. The panel follows your head and does not change the game's picture or HUD. It has automated checks only; a headset check is still pending.
 
 ### Chase replays (Experimental)
 
-Enable **Advanced → Graphics → 3D chase replays**, save and relaunch VR for stereo depth and head tracking in replay chase views. It starts off and works independently of **3D beyond the cockpit**. With it on, replays in VR start in the near chase view, so they are in 3D from the first frame, instead of on the cinematic angles. Cinematic replay angles stay on the flat screen unless **3D cinematic replays** is on; Toggle VR also returns to the flat screen.
+Enable **Advanced → VR graphics → 3D chase replays**, save and relaunch VR. Chase, driver (cockpit), hood and bumper views have stereo depth and head tracking. Switch views with **F8/F7** or Xbox **RB/LB** by default. This option starts off and works independently of **3D beyond the cockpit**. With it on, replays start in near chase unless you also enable **3D cinematic replays**. **Toggle VR** returns to the flat screen.
 
 **3D cinematic replays (Experimental)**, below 3D chase replays, shows the game's cinematic replay angles in 3D with head tracking too. The trackside camera angles become places to stand: at each shot you stand where the camera is, at its height, facing the way it looked when the shot began. The camera's zoom and turning are left out, so turn your head to follow the cars. Each cut takes you to the next place. Some places are high up, on towers and stands. The game's replay cameras mounted on the car, such as the in-car view, ride along with the car, turning and tilting with it like the cockpit view when driving. With it on, VR replays start on the cinematic angles again, as the game intends. It needs 3D chase replays, works only in VR and not in LAN sessions, and starts off. These sessions run the game in Large Address Aware mode, as VR particles do: replays that start on the cinematic angles need more of the 32-bit game's memory. Checked in a headset.
 

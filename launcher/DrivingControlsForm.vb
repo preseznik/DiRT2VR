@@ -9,6 +9,7 @@ Public Class DrivingControlsForm
     Private ReadOnly replayMode As Boolean
     Private ReadOnly actions As String()
     Private ReadOnly enabledBox As New CheckBox With {.Text = "Use launcher driving bindings (all launcher modes, DX11)", .AutoSize = True}
+    Private ReadOnly bindingHelp As New Label With {.Name = "BindingHelp", .AutoSize = True, .MaximumSize = New Size(820, 0), .Margin = New Padding(0, 10, 0, 10)}
     Private ReadOnly combinedGearsBox As New CheckBox With {.Text = "Use sequential and H-pattern shifts together (manual transmission, experimental)", .AutoSize = True}
     Private ReadOnly transmissionBox As New ComboBox With {.Name = "DrivingTransmission", .AccessibleName = "Transmission", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 240}
     Private ReadOnly list As New ListView With {.Name = "DrivingBindings", .View = View.Details, .FullRowSelect = True, .MultiSelect = False, .HideSelection = False, .ShowItemToolTips = True, .Dock = DockStyle.Fill}
@@ -41,9 +42,12 @@ Public Class DrivingControlsForm
             transmissionRow.Controls.Add(transmissionBox)
             NewFeatures.MarkIfNew(transmissionRow, transmissionBox)
             options.Controls.Add(transmissionRow)
+            AddHandler enabledBox.CheckedChanged, Sub() UpdateBindingHelp()
+        Else
+            bindingHelp.Text = "Select a replay action, bind a key or device input, then save. Unassigned native actions keep the game's bindings; clearing zoom leaves the mouse wheel available. Avoid using the same input for different replay actions."
         End If
         layout.Controls.Add(options)
-        layout.Controls.Add(New Label With {.Text = If(replay, "Select a replay action, bind a key or device input, then save. Unassigned native actions keep the game's bindings; clearing zoom leaves the mouse wheel available. Avoid using the same input for different replay actions.", "Assigned controls apply in every launcher mode; unassigned actions keep the game's bindings. Use the wizard or select an action, then save."), .AutoSize = True, .MaximumSize = New Size(820, 0), .Margin = New Padding(0, 10, 0, 10)})
+        layout.Controls.Add(bindingHelp)
         list.Columns.Add("Action", 125) : list.Columns.Add("Keyboard", 100) : list.Columns.Add("Controller / wheel / pedals", 190)
         list.Columns.Add("Dead zone", 110) : list.Columns.Add("Saturation", 110)
         AddHandler list.Resize, Sub() list.Columns(2).Width = Math.Max(190, list.ClientSize.Width - 125 - 100 - 110 - 110 - 24)
@@ -123,7 +127,17 @@ Public Class DrivingControlsForm
             row.BackColor = If(pressed, back, list.BackColor) : row.ForeColor = If(pressed, fore, list.ForeColor)
         Next
     End Sub
+    Private Sub UpdateBindingHelp()
+        Dim pause = settings.Bindings.FirstOrDefault(Function(b) b.Action = "Pause" AndAlso Not b.Keyboard)
+        If enabledBox.Checked AndAlso pause IsNot Nothing AndAlso
+            Not settings.Bindings.Any(Function(b) b.Action = "Menu Start Button" AndAlso b.Device = pause.Device) Then
+            bindingHelp.Text = "Pause and Menu Start Button are separate. For the title screen, bind Menu Start Button on the same device or press Enter on the keyboard."
+        Else
+            bindingHelp.Text = "Assigned controls apply in every launcher mode. Unassigned actions keep the game's bindings. Use the wizard or select an action, then save."
+        End If
+    End Sub
     Private Sub RefreshRows(Optional selected As String = Nothing)
+        If Not replayMode Then UpdateBindingHelp()
         highlighted.Clear()
         list.BeginUpdate() : list.Items.Clear()
         For Each action In actions
