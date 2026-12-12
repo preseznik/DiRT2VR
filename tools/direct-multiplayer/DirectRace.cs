@@ -53,7 +53,7 @@ public class DirectRace
             hashes.Add(hash);
         }
         // Lobby messages can change between builds that use the same native race libraries.
-        return $"D2DIRECT14-{typeof(DirectRoom).Module.ModuleVersionId:N}/" + string.Join("/",hashes);
+        return $"D2DIRECT15-{typeof(DirectRoom).Module.ModuleVersionId:N}/" + string.Join("/",hashes);
     }
 
     // A Windows mutex must be released on its acquiring thread. Keep it through

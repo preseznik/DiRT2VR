@@ -17,6 +17,10 @@ Direct is available in Experimental builds for two players on the same LAN. Each
 
 If the lobby says both players need the same Direct multiplayer build, install the same launcher package on both PCs and reconnect.
 
+Before **Ready** or **Force start** becomes available, both PCs check the game configuration and the selected career. If a check fails, the affected PC shows the file to check. Keep a backup of your saves. Restore a missing or damaged file from your own backup and choose **Check again**. To select a different career, close the lobby and open **Profile**. Direct leaves your original configuration and saves untouched.
+
+If a race fails to start, check the message on each PC. Keep the launchers open while the private games close. Your chat, cars and event choices stay in the room. When both PCs are ready, try again. If the guest disconnects, the host appears in **LAN hosts** again once the previous game has closed.
+
 When either player selects a custom car, both PCs check its installed files. The roster names the player whose copy is missing or different. Install the same car pack on both PCs and reopen the lobby to refresh the list.
 
 The first start needs about 12 GB free on each PC for a private copy of the stock game. The launcher removes that copy after two weeks without a Direct race; the next race prepares it again. Both PCs verify their files before DiRT 2 opens directly into the event. Each race uses a snapshot of the selected career. Progress from Direct stays in that copy. If the PCs cannot connect, allow the launcher and the private game on the Windows Private network. Lobby discovery uses UDP 39822, joining uses TCP 39822, and DiRT 2 uses UDP 39001 and 39002.

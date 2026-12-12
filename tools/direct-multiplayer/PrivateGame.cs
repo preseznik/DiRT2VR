@@ -29,6 +29,38 @@ internal static class PrivateGame
         return JsonSerializer.Deserialize<List<Asset>>(plain)!;
     }
 
+    const string LiveConfig = "dirt2_game.exe.cfg";
+    static readonly Lazy<Asset> StockConfig = new(() => StockAssets().Single(a => a.path == LiveConfig));
+    internal static byte[] ReadConfig(string install)
+    {
+        var path = Path.Combine(install, LiveConfig);
+        PlainPath(path);
+        if (!File.Exists(path)) throw new IOException($"Missing {LiveConfig}. Check the stock game folder.");
+        var stock = StockConfig.Value;
+        if (new FileInfo(path).Length > stock.size) throw new IOException($"Unexpected size for {LiveConfig}. Check the stock game folder.");
+        byte[] bytes = File.ReadAllBytes(path);
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        // PC5070 has the system-link flag enabled. Normalize only this exact
+        // variant, in memory, and still require the stock digest on output.
+        if (hash == "0BCA362016A123B7E84B17019F63B093188387B4AD40FCC918094FC3439D3B16")
+        {
+            var text = System.Text.Encoding.ASCII.GetString(bytes);
+            bytes = System.Text.Encoding.ASCII.GetBytes(text.Replace("<enableCrossPlatformSystemLink>true<", "<enableCrossPlatformSystemLink>false<"));
+        }
+        if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(stock.sha256, StringComparison.OrdinalIgnoreCase))
+            throw new IOException($"Modified {LiveConfig}. Check the stock game folder. SHA-256 {hash}");
+        return bytes;
+    }
+
+    internal static void CheckSetup(string install, string userRoot)
+    {
+        var cached = Path.Combine(userRoot, "Direct", "game", LiveConfig);
+        PlainPath(cached);
+        if (!File.Exists(cached) || new FileInfo(cached).Length != StockConfig.Value.size ||
+            !Hash(cached).Equals(StockConfig.Value.sha256, StringComparison.OrdinalIgnoreCase)) ReadConfig(install);
+        ReadCareer(userRoot, null);
+    }
+
     internal static string Prepare(string install, string cache, Action<string> status, CancellationToken cancel)
     {
         var root = Path.Combine(cache, "game");
@@ -84,7 +116,8 @@ internal static class PrivateGame
                 if (File.Exists(to) && new FileInfo(to).Length == a.size && Hash(to).Equals(a.sha256,StringComparison.OrdinalIgnoreCase)) continue;
                 PlainPath(from);
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                if (a.path is "tracks/baja/baja_iron/track_light_anims.pssg" or "tracks/london/battersea/track_light_anims.pssg" or "tracks/usa/la_stadium/track_light_anims.pssg"
+                if (a.path == LiveConfig) File.WriteAllBytes(staging, ReadConfig(install));
+                else if (a.path is "tracks/baja/baja_iron/track_light_anims.pssg" or "tracks/london/battersea/track_light_anims.pssg" or "tracks/usa/la_stadium/track_light_anims.pssg"
                     && new FileInfo(from).Length < a.size)
                 {
                     byte[] bytes = File.ReadAllBytes(from);
@@ -105,36 +138,30 @@ internal static class PrivateGame
         return root;
     }
 
-    internal static string Snapshot(string userRoot, string run)
+    static string ReadCareer(string userRoot, string? run)
     {
         var store = new ProfileStore(Path.Combine(Path.GetDirectoryName(userRoot)!, "profiles"));
         var id = store.LoadSelection(Path.Combine(userRoot,"profile-selection.json"));
         string docs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"My Games","DiRT2");
-        string root = docs;
-        if (id != ProfileStore.CurrentCareer) { store.Read(id); root = store.ProfileRoot(id); }
-        var source = Path.Combine(root,"savegame");
-        PlainPath(source);
-        var folders = new Stack<string>();
-        folders.Push(source);
-        int files = 0;
-        long total = 0;
-        while (folders.TryPop(out var dir))
-            foreach (var file in Directory.EnumerateFileSystemEntries(dir))
-            {
-                PlainPath(file);
-                if (Directory.Exists(file)) { folders.Push(file); continue; }
-                long length = new FileInfo(file).Length;
-                if (++files > 512 || length > Dirt2SaveContainer.MaxBytes || (total += length) > 64*1024*1024)
-                    throw new IOException("Unexpected career size.");
-                byte[] bytes = File.ReadAllBytes(file);
-                Dirt2SaveContainer.Decode(bytes);
-                var dest = Path.Combine(run, "career", Path.GetRelativePath(root,file));
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                File.WriteAllBytes(dest,bytes);
-            }
-        var name = ProfileDetails.Inspect(Path.Combine(run,"career","savegame","Autosave0")).Name;
-        if (files < 21 || string.IsNullOrWhiteSpace(name) || name.Length > 63 || name.Any(c => c < 32 || c > 126))
+        var root = id == ProfileStore.CurrentCareer ? docs : store.ProfileRoot(id);
+        var directory = Path.Combine(root,"savegame","Autosave0");
+        var records = ProfileStore.ReadAutosave(directory);
+        if (run != null)
+        {
+            directory = Path.Combine(run,"career","savegame","Autosave0");
+            Directory.CreateDirectory(directory);
+            foreach (var (file, bytes) in records) File.WriteAllBytes(Path.Combine(directory, file), bytes);
+        }
+        var name = ProfileDetails.Inspect(directory).Name;
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 63 || name.Any(c => c < 32 || c > 126))
             throw new IOException("Select a readable existing career before starting Direct.");
+        return name;
+    }
+
+    internal static string Snapshot(string userRoot, string run)
+    {
+        var name = ReadCareer(userRoot, run);
+        string docs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"My Games","DiRT2");
         var hardware = Path.Combine(run,"Documents","My Games","DiRT2","hardwaresettings");
         Directory.CreateDirectory(hardware);
         foreach (var file in new[]{"hardware_settings_config.xml","hardware_settings_info.xml"})

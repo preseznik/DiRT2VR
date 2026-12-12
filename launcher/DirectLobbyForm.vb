@@ -15,7 +15,8 @@ Public Class DirectLobbyForm
     Private joinedHostSaved As Boolean
     Private ReadOnly host As New Button With {.Name = "DirectHost", .Text = "Host lobby", .AutoSize = True}
     Private ReadOnly join As New Button With {.Name = "DirectJoin", .Text = "Join lobby", .AutoSize = True}
-    Private ReadOnly status As New Label With {.AutoSize = True, .MaximumSize = New Size(610, 0)}
+    Private ReadOnly status As New Label With {.Name = "DirectStatus", .AutoSize = True, .MaximumSize = New Size(610, 0)}
+    Private ReadOnly retrySetup As New Button With {.Name = "DirectRetrySetup", .Text = "Check again", .AutoSize = True, .Visible = False}
     Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly laps As New NumericUpDown With {.Name = "DirectLaps", .Minimum = 1, .Maximum = 20, .Value = 3, .Width = 70}
     Private remoteCircuit As RallycrossChoice
@@ -70,7 +71,7 @@ Public Class DirectLobbyForm
         NewFeatures.MarkIfNew(playerRow, vr)
         layout.Controls.Add(playerRow, 0, 4)
         layout.Controls.Add(roster, 0, 5)
-        layout.Controls.Add(Row(ready, start, force, returnButton, saveLogs), 0, 6)
+        layout.Controls.Add(Row(ready, start, force, retrySetup, returnButton, saveLogs), 0, 6)
         layout.Controls.Add(log, 0, 7)
         layout.Controls.Add(Row(message, send), 0, 8)
         Controls.Add(layout)
@@ -89,6 +90,7 @@ Public Class DirectLobbyForm
         AddHandler car.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler laps.ValueChanged, AddressOf SelectionChanged
         AddHandler ready.Click, Async Sub() Await Command(Function() room.ReadyAsync(Not LocalPlayer().Ready))
+        AddHandler retrySetup.Click, Async Sub() Await Command(Function() room.RetrySetupAsync())
         AddHandler start.Click, Async Sub() Await Command(Function() room.StartAsync(False))
         AddHandler force.Click, Async Sub() Await Command(Function() room.StartAsync(True))
         AddHandler returnButton.Click, Async Sub() Await Command(Function() room.ReturnAsync())
@@ -163,7 +165,8 @@ Public Class DirectLobbyForm
             Dim connected = room IsNot Nothing AndAlso room.Connected
             Dim editable = room IsNot Nothing AndAlso (connected OrElse room.CanConfigure) AndAlso Not room.Starting
             Dim checking = editable AndAlso room.IsHost AndAlso room.CheckingLayout
-            Dim layoutReady = connected AndAlso editable AndAlso Not checking AndAlso room.Grid.CanStart
+            Dim layoutReady = connected AndAlso editable AndAlso Not checking AndAlso room.SetupReady AndAlso room.Grid.CanStart
+            retrySetup.Visible = connected AndAlso room.CanRetrySetup
             host.Enabled = room Is Nothing : join.Enabled = host.Enabled
             servers.Enabled = host.Enabled
             If connected AndAlso Not room.IsHost AndAlso Not joinedHostSaved Then
@@ -204,7 +207,9 @@ Public Class DirectLobbyForm
                     roster.Text = PlayerLine(grid.Host) & vbCrLf & If(grid.Guest Is Nothing, "Waiting for a player…", PlayerLine(grid.Guest))
                     If connected AndAlso grid.HasCustomCars Then roster.Text &= vbCrLf & CarFileStatus(grid)
                     ready.Text = If(LocalPlayer().Ready, "Unready", "Ready")
-                    If checking Then
+                    If room.SetupStatus IsNot Nothing Then
+                        status.Text = room.SetupStatus
+                    ElseIf checking Then
                         status.Text = "Checking this PC’s track files…"
                     ElseIf connected AndAlso editable AndAlso grid.Layout IsNot Nothing AndAlso grid.Agreement = LayoutAgreement.Pending Then
                         status.Text = "Checking that both PCs have the same track files…"

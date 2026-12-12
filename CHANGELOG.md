@@ -6,6 +6,9 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Direct multiplayer (Experimental)** keeps the room, chat and race choices open after a failed start. Both drivers can ready up again once their games finish closing. If a guest leaves, the host can welcome another driver with the same event settings.
+- Direct checks the game configuration and career before a race. It accepts a known system-link configuration in the private copy, skips unrelated files beside your save and identifies missing or unreadable save records. Use **Check again** after correcting a problem. Both PCs need the same Experimental build.
+
 ## 0.19.0 — 2026-12-12 — Stable
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.0)

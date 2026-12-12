@@ -68,15 +68,30 @@ public sealed class ProfileStore(string root)
     public ProfileInfo Read(string id)
     {
         var info = ReadInfo(id);
-        var path = ProfileRoot(id);
+        ReadAutosave(Path.Combine(ProfileRoot(id), "savegame", "Autosave0"));
+        return info;
+    }
+
+    // Only the game's records belong in a private race. Backups and other
+    // files beside them are not save containers.
+    public static Dictionary<string, byte[]> ReadAutosave(string directory)
+    {
+        var records = new Dictionary<string, byte[]>();
         foreach (var name in ProfileFactory.Files)
         {
-            var record = Path.Combine(path, "savegame", "Autosave0", name); NoLinks(record);
-            if (!File.Exists(record)) throw new IOException("The selected profile is incomplete.");
-            if (new FileInfo(record).Length > Dirt2SaveContainer.MaxBytes) throw new InvalidDataException("Profile data is too large.");
-            Dirt2SaveContainer.Decode(File.ReadAllBytes(record));
+            var record = Path.Combine(directory, name); NoLinks(record);
+            if (!File.Exists(record)) throw new IOException($"The selected profile is missing Autosave0/{name}.");
+            var length = new FileInfo(record).Length;
+            if (length > Dirt2SaveContainer.MaxBytes) throw new InvalidDataException($"Autosave0/{name} is too large ({length} bytes).");
+            var bytes = File.ReadAllBytes(record);
+            try { Dirt2SaveContainer.Decode(bytes); }
+            catch (InvalidDataException ex)
+            {
+                throw new InvalidDataException($"Autosave0/{name} ({bytes.Length} bytes) — {ex.Message}", ex);
+            }
+            records.Add(name, bytes);
         }
-        return info;
+        return records;
     }
     public IReadOnlyList<ProfileEntry> List()
     {

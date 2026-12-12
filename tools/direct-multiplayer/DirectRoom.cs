@@ -13,6 +13,14 @@ public sealed class DirectRoom : IDisposable
     TcpListener? listener;
     LobbyConnection? connection;
     DirectRace? race;
+    CancellationTokenSource? round;
+    Task worker = Task.CompletedTask;
+    string? roundError;
+    bool? localSetup, peerSetup;
+    public bool SetupReady => localSetup == true && peerSetup == true;
+    public bool CanRetrySetup => Connected && !launching && localSetup == false;
+    public string? SetupError { get; private set; }
+    internal Action<string,string> ValidateSetup { get; init; } = PrivateGame.CheckSetup;
     string? previousRunDirectory;
     bool hostPrepared, localDone, remoteDone, launching, resetting, disposed;
     string? guestPreparedGrid;
@@ -58,18 +66,41 @@ public sealed class DirectRoom : IDisposable
 
     public async Task OpenAsync(string address)
     {
+        try
+        {
+            do
+            {
+                if (IsHost)
+                {
+                    listener=new(IPAddress.Any,LobbyConnection.Port);
+                    listener.Start(1);
+                    var addresses = Dns.GetHostAddresses(Dns.GetHostName()).Where(LobbyConnection.IsPrivate);
+                    SetStatus((Status.Length > 0 ? Status+" " : "")+"Waiting for a player. Host IP: "+string.Join(", ",addresses));
+                }
+                await ServePeerAsync(address);
+                if (!IsHost || stop.IsCancellationRequested) break;
+                await worker;
+                var next = checked(Grid.Revision+1);
+                Grid = Grid with { Host=Grid.Host with { Ready=false }, Guest=null, Revision=next,
+                    Agreement=LayoutAgreement.Pending, CarRevision=next, HostCarsMatch=null, GuestCarsMatch=null };
+                firstCarRevision=next;
+                ResetRound();
+            } while (!stop.IsCancellationRequested);
+        }
+        catch (SocketException ex) { if (!disposed) SetStatus(ex.Message); }
+        finally { listener?.Stop(); stop.Cancel(); Changed?.Invoke(); }
+    }
+
+    async Task ServePeerAsync(string address)
+    {
         TcpClient? socket=null;
         try
         {
             if (IsHost)
             {
-                listener=new(IPAddress.Any,LobbyConnection.Port);
-                listener.Start(1);
-                var addresses = Dns.GetHostAddresses(Dns.GetHostName()).Where(LobbyConnection.IsPrivate);
-                SetStatus("Waiting for a player. Host IP: "+string.Join(", ",addresses));
                 using var waiting = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 var advertise = DirectDiscovery.AdvertiseAsync(name, waiting.Token);
-                try { socket=await listener.AcceptTcpClientAsync(stop.Token); }
+                try { socket=await listener!.AcceptTcpClientAsync(stop.Token); }
                 finally { waiting.Cancel(); await advertise; }
                 listener.Stop();
             }
@@ -110,6 +141,7 @@ public sealed class DirectRoom : IDisposable
             Connected=true;
             if (IsHost) await Publish(); // Include edits made while the initial handshake was in flight.
             SetStatus("Lobby open. Choose your cars and mark yourselves ready.");
+            _=CheckSetupAsync(connection);
             if (!IsHost) { _=CheckGuestLayout(Grid); _=CheckCars(); }
             while (!stop.IsCancellationRequested) await Receive(await connection.ReceiveAsync(stop.Token));
         }
@@ -119,10 +151,37 @@ public sealed class DirectRoom : IDisposable
         }
         finally
         {
-            socket?.Dispose(); listener?.Stop(); connection?.Dispose();
-            Connected=false; stop.Cancel(); Changed?.Invoke();
+            Connected=false;
+            socket?.Dispose(); listener?.Stop(); connection?.Dispose(); connection=null;
+            carCheck?.Cancel();
+            round?.Cancel();
+            localSetup=peerSetup=null; SetupError=null;
+            Changed?.Invoke();
         }
     }
+
+    public Task RetrySetupAsync()
+    {
+        if (!CanRetrySetup) return Task.CompletedTask;
+        return CheckSetupAsync(connection!);
+    }
+
+    async Task CheckSetupAsync(LobbyConnection peer)
+    {
+        localSetup=null; SetupError=null; Changed?.Invoke();
+        string? error=null;
+        try { await Task.Run(()=>ValidateSetup(gameRoot,userRoot),stop.Token); }
+        catch (Exception ex) { error=ex.Message; }
+        if (peer!=connection || !Connected || stop.IsCancellationRequested) return;
+        localSetup=error==null; SetupError=error;
+        try { await peer.SendAsync(new("setup",Ready:localSetup.Value),stop.Token); }
+        catch (Exception ex) { if (peer==connection) Abort(ex.Message); }
+        Changed?.Invoke();
+    }
+
+    public string? SetupStatus => !Connected || SetupReady ? null :
+        SetupError ?? (localSetup==null ? "Checking this PC’s game configuration and career…" :
+        peerSetup==false ? "The other PC needs to check its game configuration or career." : "Waiting for the other PC’s setup check…");
 
     Task Send(LobbyMessage message) => connection!.SendAsync(message,stop.Token);
     void SetStatus(string value) { Status=value; Changed?.Invoke(); }
@@ -199,6 +258,7 @@ public sealed class DirectRoom : IDisposable
     public async Task ReadyAsync(bool ready)
     {
         LobbyOnly();
+        if (ready && !SetupReady) throw new IOException(SetupStatus);
         if (IsHost) { Grid=Grid.SetReady(true,ready,Grid.Revision); await Publish(); }
         else await Send(new("ready",Ready:ready,Revision:Grid.Revision));
     }
@@ -260,23 +320,36 @@ public sealed class DirectRoom : IDisposable
     public async Task StartAsync(bool force)
     {
         LobbyOnly();
+        if (!SetupReady) throw new IOException(SetupStatus);
         if (CheckingLayout) throw new IOException("The selected layout is still being checked.");
         if (Grid.Layout!=null && Grid.Agreement!=LayoutAgreement.Matching)
             throw new IOException("Both PCs need matching files for the selected custom layout.");
         if (!IsHost || !Grid.CanStart || (!force && !Grid.BothReady)) throw new IOException("The host can start when both players are ready, or choose Force start with two players connected.");
-        if (!await AcceptLocalStart()) return;
+        var peer=connection;
+        if (!await AcceptLocalStart())
+        {
+            if (Connected && connection==peer) await ClearReady();
+            return;
+        }
         await Send(new("start",Grid:Grid));
+    }
+    Task ClearReady()
+    {
+        Grid=Grid with { Host=Grid.Host with { Ready=false }, Guest=Grid.Guest! with { Ready=false } };
+        return Publish();
     }
     async Task<bool> AcceptLocalStart()
     {
+        var peer=connection;
         launching=true;
         SetStatus("Waiting to start the race…");
         string reason="Race start cancelled on this PC.";
         try
         {
-            if (await confirmLocalLaunch() && Connected && !stop.IsCancellationRequested) return true;
+            if (await confirmLocalLaunch() && Connected && connection==peer && !stop.IsCancellationRequested) return true;
         }
         catch (Exception ex) { reason="Could not confirm this race start: "+ex.Message; }
+        if (connection!=peer) return false;
         launching=false;
         SetStatus(reason);
         return false;
@@ -297,6 +370,8 @@ public sealed class DirectRoom : IDisposable
     {
         switch(msg.Kind)
         {
+            case "setup" when !launching:
+                peerSetup=msg.Ready; Changed?.Invoke(); break;
             case "chat" when LobbyConnection.ValidText(msg.Text,200):
                 Chat?.Invoke((IsHost?Grid.Guest!.Name:Grid.Host.Name)+": "+msg.Text);
                 break;
@@ -307,7 +382,7 @@ public sealed class DirectRoom : IDisposable
                 if (!launching) await Publish();
                 break;
             case "ready" when IsHost:
-                if (!launching) { Grid=Grid.SetReady(false,msg.Ready,msg.Revision); await Publish(); }
+                if (!launching && SetupReady) { Grid=Grid.SetReady(false,msg.Ready,msg.Revision); await Publish(); }
                 break;
             case "grid" when !IsHost && !launching && ValidGrid(msg.Grid):
                 Grid=msg.Grid!; Changed?.Invoke();
@@ -328,7 +403,7 @@ public sealed class DirectRoom : IDisposable
                     await Publish();
                 }
                 break;
-            case "start" when !IsHost && !launching && msg.Grid==Grid && Grid.CanStart && Grid.Layout==verifiedGuestLayout && (!Grid.HasCustomCars || localCarsMatch):
+            case "start" when !IsHost && !launching && SetupReady && msg.Grid==Grid && Grid.CanStart && Grid.Layout==verifiedGuestLayout && (!Grid.HasCustomCars || localCarsMatch):
                 if (!await AcceptLocalStart())
                 {
                     if (Connected && !stop.IsCancellationRequested) await Send(new("start-declined",Revision:Grid.Revision));
@@ -343,11 +418,13 @@ public sealed class DirectRoom : IDisposable
             case "start-declined" when IsHost && launching && race==null && msg.Revision==Grid.Revision:
                 launching=false;
                 SetStatus("The other player cancelled this race start.");
+                await ClearReady();
                 break;
             case "prepared" when IsHost && launching && race!=null && guestPreparedGrid==null && LobbyConnection.ValidText(msg.Text,80):
-                guestPreparedGrid=msg.Text; StartPreparedHost(race); break;
+                guestPreparedGrid=msg.Text; await StartPreparedHost(race); break;
             case "ticket" when !IsHost && launching && race!=null && DirectRace.ValidTicket(msg.Text):
-                race.Launch(msg.Text); break;
+                if (roundError==null) race.Launch(msg.Text);
+                break;
             case "return" when launching:
                 remoteReturn=true;
                 if (localReturn) race?.RequestReturn();
@@ -359,26 +436,28 @@ public sealed class DirectRoom : IDisposable
                 break;
             case "closed" when launching && !remoteDone:
                 remoteDone=true;
-                ReportExit(IsHost ? Grid.Guest!.Name : Grid.Host.Name,msg.ExitCode);
+                if (roundError==null) ReportExit(IsHost ? Grid.Guest!.Name : Grid.Host.Name,msg.ExitCode);
                 if (localReturn) race?.RequestReturn();
                 else if (onTrack && !localDone) SetStatus("The other game closed. Choose Return to lobby when you're ready.");
                 await FinishWhenBothDone(); break;
             case "reset" when !IsHost && localDone && remoteDone && ValidGrid(msg.Grid):
-                Grid=msg.Grid!; Reset(); _=CheckGuestLayout(Grid); break;
-            case "error" when LobbyConnection.ValidText(msg.Text,200):
-                throw new IOException("Other PC: "+msg.Text);
+                Grid=msg.Grid!; NextRace(); _=CheckGuestLayout(Grid); break;
+            case "error" when launching && race!=null && msg.Revision==Grid.Revision:
+                await FailRoundAsync("Race failed on the other PC. Check its lobby for details.",notify:false);
+                break;
             default: throw new IOException("Unexpected Direct lobby message.");
         }
     }
 
     void BeginPreparation()
     {
+        round=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         race=CreateRace();
         var current=race;
         current.LayoutInstallRoot=layoutRoot;
         current.ConfigureVr=ConfigureLocalVr;
         current.LocalResultReady=()=>Post(async ()=>{
-            if (race!=current || localDone || localResultReady) return;
+            if (race!=current || localDone || localResultReady || roundError!=null) return;
             localResultReady=true;
             await Send(new("result",Revision:Grid.Revision));
             if (remoteResultReady) current.RequestReturn(result:true);
@@ -386,29 +465,30 @@ public sealed class DirectRoom : IDisposable
         race.RecordLapTelemetry=RecordLapTelemetry;
         WorkerActive=true;
         SetStatus("Preparing the private game copy…");
-        _=ObserveRace(race);
+        worker=ObserveRace(race,round.Token);
     }
     void Post(Func<Task> callback) => ui.Post(async _ =>
     {
-        if (disposed || stop.IsCancellationRequested) return;
+        if (disposed || !Connected || stop.IsCancellationRequested) return;
         try { await callback(); } catch(Exception ex) { Abort(ex.Message); }
     },null);
     void ReportExit(string player, int? code) => Chat?.Invoke(code is null or 0 ? $"{player} closed DiRT 2." : $"{player}’s game exited with code 0x{code:X8}.");
 
-    async Task ObserveRace(DirectRace current)
+    async Task ObserveRace(DirectRace current,CancellationToken cancel)
     {
         try
         {
             int? exitCode = await current.RunAsync(gameRoot,packageRoot,userRoot,IsHost,Grid,connection!.Peer,
-                s=>Post(()=>{if (race==current && !localDone) SetStatus(s);return Task.CompletedTask;}),
+                s=>Post(()=>{if (race==current && !localDone && roundError==null) SetStatus(s);return Task.CompletedTask;}),
                 ()=>Post(async ()=>{
+                    if (race!=current || localDone || roundError!=null) return;
                     SetStatus("Game files ready. Waiting for the other PC…");
-                    if (race!=current || current.PreparedGrid==null) throw new IOException("The local race grid was not prepared.");
-                    if (IsHost) { hostPrepared=true; StartPreparedHost(current); }
+                    if (current.PreparedGrid==null) { await FailRoundAsync("The local race grid was not prepared."); return; }
+                    if (IsHost) { hostPrepared=true; await StartPreparedHost(current); }
                     else await Send(new("prepared",current.PreparedGrid));
                 }),
-                ticket=>Post(()=>Send(new("ticket",ticket))),stop.Token,()=>Post(()=>{
-                    if (race==current && !localDone)
+                ticket=>Post(()=>race==current && !localDone && roundError==null ? Send(new("ticket",ticket)) : Task.CompletedTask),cancel,()=>Post(()=>{
+                    if (race==current && !localDone && roundError==null)
                     {
                         onTrack=true;
                         SetStatus(remoteReturn || remoteDone ? "The other player is ready to return. Choose Return to lobby when you're ready." :
@@ -418,6 +498,7 @@ public sealed class DirectRoom : IDisposable
                 }));
             WorkerActive=false;
             localDone=true;
+            if (!Connected) return;
             if (current.Progress.SawSample)
             {
                 var progress=current.Progress;
@@ -425,17 +506,26 @@ public sealed class DirectRoom : IDisposable
                 Chat?.Invoke(progress.Peer.Summary(IsHost ? Grid.Guest!.Name : Grid.Host.Name));
             }
             ReportExit(name,exitCode);
-            SetStatus("Game closed. Waiting for the other player…");
+            if (roundError==null) SetStatus("Game closed. Waiting for the other player…");
             LocalGameClosed?.Invoke();
             if (Connected) { await Send(new("closed",ExitCode:exitCode)); await FinishWhenBothDone(); }
         }
         catch(Exception ex)
         {
-            if (Connected && !stop.IsCancellationRequested)
+            if (Connected && !stop.IsCancellationRequested && !localDone)
             {
-                try { await Send(new("error","Direct race startup or play ended on the other PC.")); } catch (Exception) { }
-                Abort(ex.Message);
+                try
+                {
+                    await FailRoundAsync(ex.Message);
+                    WorkerActive=false;
+                    localDone=true;
+                    if (current.RunDirectory!=null) LocalGameClosed?.Invoke();
+                    await Send(new("closed"));
+                    await FinishWhenBothDone();
+                }
+                catch (Exception sendError) { Abort(sendError.Message); }
             }
+            else if (Connected) Abort(ex.Message);
         }
         finally
         {
@@ -444,12 +534,25 @@ public sealed class DirectRoom : IDisposable
             Changed?.Invoke();
         }
     }
-    void StartPreparedHost(DirectRace current)
+    // Keep the link alive. Both workers must finish restoring their private
+    // game directories before the normal "closed" barrier releases the room.
+    async Task FailRoundAsync(string reason,bool notify=true)
     {
-        if (!hostPrepared || guestPreparedGrid==null) return;
+        if (roundError!=null) return;
+        roundError=reason;
+        SetStatus(reason);
+        Chat?.Invoke(reason);
+        var sent=notify ? Send(new("error",Revision:Grid.Revision)) : Task.CompletedTask;
+        round?.Cancel();
+        await sent;
+    }
+
+    async Task StartPreparedHost(DirectRace current)
+    {
+        if (!hostPrepared || guestPreparedGrid==null || roundError!=null) return;
         if (guestPreparedGrid!=current.PreparedGrid)
-            throw new IOException("The two PCs prepared different race settings. Check the cars and layout on both PCs.");
-        current.Launch("");
+            await FailRoundAsync("The two PCs prepared different race settings. Check the cars and layout on both PCs.");
+        else current.Launch("");
     }
     async Task FinishWhenBothDone()
     {
@@ -459,18 +562,30 @@ public sealed class DirectRoom : IDisposable
             Revision=checked(Grid.Revision+1),Agreement=LayoutAgreement.Pending,
             CarRevision=Grid.HasCustomCars ? checked(Grid.Revision+1) : Grid.CarRevision,HostCarsMatch=null,GuestCarsMatch=null};
         firstCarRevision=Grid.Revision;
-        await Send(new("reset",Grid:Grid)); Reset();
+        await Send(new("reset",Grid:Grid));
+        if (Connected) NextRace();
     }
-    void Reset()
+    void ResetRound()
     {
+        round?.Dispose(); round=null; roundError=null;
         launching=resetting=hostPrepared=localDone=remoteDone=false; guestPreparedGrid=null; race=null;
         onTrack=localReturn=remoteReturn=localResultReady=remoteResultReady=false;
+    }
+    void NextRace()
+    {
+        var error=roundError;
+        ResetRound();
+        if (error!=null)
+        {
+            localSetup=peerSetup=null;
+            _=CheckSetupAsync(connection!);
+        }
         _=CheckCars();
-        SetStatus("Both players returned. Choose cars for the next race.");
+        SetStatus(error ?? "Both players returned. Choose cars for the next race.");
     }
     void Abort(string reason)
     {
-        SetStatus(reason); stop.Cancel(); connection?.Dispose();
+        SetStatus(reason); connection?.Dispose();
     }
     public void Dispose()
     {
