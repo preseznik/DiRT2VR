@@ -14,3 +14,7 @@ The 0.14.3 and 0.14.4 archives were moved here byte-for-byte from release assets
 Their existing installed source notices still show the former download URL;
 use the same filename here instead. Earlier packages bundled matching source.
 Future packages link to the archive in their immutable release tag.
+
+The `withdrawn` folder preserves the source from an unpublished October 2026
+test build that was mistakenly numbered 0.19.0. For the 0.19.0 Stable release,
+use `DiRT2VR-0.19.0-LAN-source.zip` in this directory.
