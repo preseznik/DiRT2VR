@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.0 — 2026-12-12 — Stable
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.0)
+
 **Highlights since 0.18.0 Stable**
 
 - **VR replays and photos.** Watch from the cockpit, hood, bumper or trackside in 3D with head tracking. Follow other cars, pause a replay for Photo Mode and view stereo photos from the launcher.

@@ -9,7 +9,7 @@ Imports System.Windows.Forms
 ' a Stable release set LastStable to it.
 Public Module NewFeatures
     ' The most recent published Stable release; tests may set it.
-    Public Property LastStable As String = "0.18.0"
+    Public Property LastStable As String = "0.19.0"
     ' Control name -> the published release it was added after.
     Private ReadOnly addedAfter As New Dictionary(Of String, String) From {
         {"VrPhotoJpeg", "0.18.43"}, {"VrPhotoCrossEyed", "0.18.43"}, {"VrReplayTrackside", "0.18.43"},
