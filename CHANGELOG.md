@@ -6,9 +6,18 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
-## 0.18.56 — 2026-12-12 — Experimental
+## 0.19.0 — 2026-12-12 — Stable
 
-Changes since 0.18.55, the last published release.
+**Highlights since 0.18.0 Stable**
+
+- **VR replays and photos.** Watch from the cockpit, hood, bumper or trackside in 3D with head tracking. Follow other cars, pause a replay for Photo Mode and view stereo photos from the launcher.
+- **VR graphics.** Adjust render scale with one slider, check FPS and GPU usage, zoom in on your car in the paddock and optionally bring back dust and water splashes.
+- **Driving controls.** Save and load presets, set wheel rotation and transmission, keep wheel force feedback on, adjust controller rumble and keep separate desktop and VR seat positions.
+- **Racing and custom content.** Choose the next event from the pause or finish menu, track best times and select liveries. External packs can offer more lighting and weather choices.
+
+**Multiplayer.** Use **HOST** and **JOIN** for in-game LAN. The Direct multiplayer lobby remains exclusive to Experimental builds.
+
+**Changes since 0.18.55 Experimental** first appeared in the unpublished 0.18.56 candidate.
 
 - **Advanced → VR graphics** groups the VR camera, replay, menu, paddock zoom and performance options in one collapsible section. Extended grass distance stays under **Graphics** because it affects desktop and VR.
 - **Wheel and controller setup** now shows a reminder when you bind **Pause** without **Menu Start Button** on the same device. Your bindings stay unchanged. If the title screen ignores the button, press **Enter**.

@@ -1,11 +1,20 @@
-DiRT2VR 0.18.56 — Experimental
+DiRT2VR 0.19.0 — Stable
 
-LATEST CHANGES (since 0.18.55)
+HIGHLIGHTS SINCE 0.18.0 STABLE
+
+- Watch replays in 3D from the cockpit, hood, bumper or trackside. Follow other cars and use Photo Mode in replays. Browse your stereo photos in the launcher.
+- Adjust VR render scale with one slider, see FPS and GPU usage, zoom in on your car in the paddock and turn on dust and water splashes.
+- Save driving presets, set wheel rotation and transmission, and keep separate desktop and VR seat positions.
+- Choose your next event from the pause or finish menu, track best times and select liveries. External packs can offer more lighting and weather choices.
+
+Use HOST and JOIN for in-game LAN. The Direct multiplayer lobby is exclusive to Experimental builds.
+
+LATEST CHANGES (since 0.18.55 Experimental)
 
 - Find the VR camera, replay, menu, paddock zoom and performance options together under Advanced → VR graphics.
-- Driving controls reminds you when Pause is assigned without Menu Start Button on the same device. If the title screen ignores the button, press Enter.
+- The driving controls editor reminds you when Pause is assigned without Menu Start Button on the same device. If the title screen ignores the button, press Enter.
 - If the title screen blurs in 3D menus, use Toggle VR (F9 by default) to read the Autosaving prompt. Choose OK, then toggle back.
-- Updated help covers the driver, hood and bumper replay views in 3D, cinematic replays and mixed car classes in the Direct lobby.
+- Updated help explains how to select the driver, hood and bumper replay views in 3D and when to enable cinematic replays.
 - If you run into a problem, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens again, then attach that session's folder from Open logs.
 
 ============================================================
