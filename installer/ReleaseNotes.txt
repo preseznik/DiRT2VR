@@ -1,14 +1,21 @@
-DiRT2VR 0.18.55 — Experimental
+DiRT2VR 0.18.56 — Experimental
 
-LATEST CHANGES (since 0.18.54)
+LATEST CHANGES (since 0.18.55)
 
-- VR replays: with 3D cinematic replays on, one cinematic shot still showed on the flat screen: a follow camera behind and to the side of the car that the game uses about once a lap. It now rides with the car in 3D like the other cinematic cameras on the car. Not yet checked in a real headset.
+- Find the VR camera, replay, menu, paddock zoom and performance options together under Advanced → VR graphics.
+- Driving controls reminds you when Pause is assigned without Menu Start Button on the same device. If the title screen ignores the button, press Enter.
+- If the title screen blurs in 3D menus, use Toggle VR (F9 by default) to read the Autosaving prompt. Choose OK, then toggle back.
+- Updated help covers the driver, hood and bumper replay views in 3D, cinematic replays and mixed car classes in the Direct lobby.
 - If you run into a problem, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens again, then attach that session's folder from Open logs.
 
 ============================================================
 EARLIER RELEASES
 Highlights only; the latest changes are listed above.
 ============================================================
+
+0.18.55 — Experimental (changes since 0.18.54)
+
+- With 3D cinematic replays on, the follow shot behind and to the side of the car now rides with the car in 3D.
 
 0.18.54 — Experimental (changes since 0.18.53)
 

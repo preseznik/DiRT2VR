@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.18.56 — 2026-12-12 — Experimental
+
+Changes since 0.18.55, the last published release.
+
 - **Advanced → VR graphics** groups the VR camera, replay, menu, paddock zoom and performance options in one collapsible section. Extended grass distance stays under **Graphics** because it affects desktop and VR.
 - **Wheel and controller setup** now shows a reminder when you bind **Pause** without **Menu Start Button** on the same device. Your bindings stay unchanged. If the title screen ignores the button, press **Enter**.
 - **3D menu startup help** now covers a hidden **Autosaving** prompt. If the title screen blurs after Press Start, use **Toggle VR** (**F9** by default), choose **OK** on the flat screen, then toggle back.
