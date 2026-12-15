@@ -128,6 +128,8 @@ Public Class SeatChannel
         view.Write(12, CUInt(Environment.TickCount64 And &HFFFFFFFFL)) : view.Write(88, -1) : view.Write(120, -1)
         view.Write(184, cars.Length)
         view.Write(204, If(desktop, 1, 0)) : view.Write(208, savedFov) : view.Write(212, savedFov)
+        ' The game's pause monitor also checks the actual race, including multiplayer reached through Menus.
+        view.Write(216, If(settings.DirectMode OrElse settings.LaunchMode = "menus", 1, 0))
         view.Write(188, If(positions.UseUniversal, 1, 0))
         view.Write(192, positions.Universal.X) : view.Write(196, positions.Universal.Y) : view.Write(200, positions.Universal.Z)
         For i = 0 To 6

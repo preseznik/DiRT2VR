@@ -63,7 +63,7 @@ Public Class DrivingInput
     End Function
     Private Shared ReadOnly XboxButtons As String() = {"DPadUp", "DPadDown", "DPadLeft", "DPadRight", "Start", "Back", "LeftStick", "RightStick", "LeftShoulder", "RightShoulder", "", "", "A", "B", "X", "Y"}
     Private Shared ReadOnly XboxAxes As String() = {"analogLeftStickX", "analogLeftStickY", "analogRightStickX", "analogRightStickY", "buttonLeftTrigger", "buttonRightTrigger"}
-    Private Shared ReadOnly DirectAxes As String() = {"X", "Y", "Z", "Rx", "Ry", "Rz", "Slider0", "Slider1"}
+    Friend Shared ReadOnly DirectAxes As String() = {"X", "Y", "Z", "Rx", "Ry", "Rz", "Slider0", "Slider1"}
     ' Wheel D-pads are POV hats; the game's own wheel maps name them DPad0 axes (ProJict 8634717e).
     Private Shared ReadOnly DPadDirections As String() = {"up", "right", "down", "left"}
     Public Const DPadInput As String = "win_con_di_axisDPad0"

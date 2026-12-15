@@ -12,6 +12,7 @@
 #include "common.h"
 #include "gfwl_compat.h"
 #include "scene_camera.h"
+#include "seat_adjustment.h"
 #include "game_pause.h"
 #include "replay_camera.h"
 #include "photo_mode.h"
@@ -370,7 +371,11 @@ float* __fastcall ExportCamera(void* owner,void*) {
  DisplayPose latest;void* manager{};
  if(!Read(owner,0x24,manager) || manager!=selected.load())return result;
  const auto camera=ObservedDisplayCamera();
- if(!ObservedReplayPlayback().Available(GetTickCount64()) || !camera || !Eligible(camera))return result;
+ if(!ObservedReplayPlayback().Available(GetTickCount64())) {
+  const auto seat=SeatPauseActive()?SeatDesktopExport(camera,result):nullptr;
+  return seat?seat:result;
+ }
+ if(!camera || !Eligible(camera))return result;
  // Replay's exported view can come from owner+0x30/+0xa0 rather than the
  // mutable camera object. Return an isolated display copy; never feed the
  // adjusted result into the recorder/cache used as next frame's baseline.

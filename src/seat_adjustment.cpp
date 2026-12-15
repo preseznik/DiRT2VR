@@ -1,4 +1,5 @@
 #include "seat_adjustment.h"
+#include "game_pause.h"
 #include "event_picker.h"
 #include "event_diagnostics.h"
 #include "common.h"
@@ -67,6 +68,7 @@ bool CanAdjust() { return Universal() || active>=0; }
 seat::Position SavedPosition() { return Universal() ? Read<seat::Position>(192) : active>=0 ? Read<seat::Position>(table+active*stride+64) : seat::Position{}; }
 void Publish(bool commit=false) {
     if(!channel) return;
+    RequestSeatPause(panel && !picker);
     InterlockedIncrement(reinterpret_cast<LONG*>(channel+92));
     overlay.enabled=panel || picker;
     Write(80,unsigned(panel || picker)); Write(84,unsigned(!inputReady ? 2 : !CanAdjust() ? 1 : 0));
@@ -151,7 +153,8 @@ public:
         std::wstring close=std::wstring(mods&1?L"Ctrl+":L"")+(mods&2?L"Alt+":L"")+(mods&4?L"Shift+":L"")+keyName+L": save & close";
         std::wstring hint(reinterpret_cast<const wchar_t*>(channel+10500),wcsnlen_s(reinterpret_cast<const wchar_t*>(channel+10500),400));
         if(desktop) hint+=L"\nPgUp/PgDn or LB/RB: view angle";
-        const auto signature=name+values+close+hint+(sideways?L"side":L"depth")+(inputReady?L"":L"disabled");
+        const bool paused=SeatPauseActive();
+        const auto signature=name+values+close+hint+(sideways?L"side":L"depth")+(inputReady?L"":L"disabled")+(paused?L"paused":L"");
         if(signature!=last_) {
             if(!bitmap_) bitmap_=std::make_unique<Gdiplus::Bitmap>(768,1024,PixelFormat32bppPARGB);
             auto& bitmap=*bitmap_;
@@ -162,6 +165,7 @@ public:
             Gdiplus::Font title(L"Segoe UI",43,Gdiplus::FontStyleBold,Gdiplus::UnitPixel),normal(L"Segoe UI",29,Gdiplus::FontStyleRegular,Gdiplus::UnitPixel),bold(L"Segoe UI",32,Gdiplus::FontStyleBold,Gdiplus::UnitPixel);
             auto label=[&](const wchar_t* s,float x,float y,float width,float height,Gdiplus::Font& f,Gdiplus::Brush& brush) { g.DrawString(s,-1,&f,Gdiplus::RectF(x,y,width,height),nullptr,&brush); };
             label(L"SEAT POSITION",40,30,690,65,title,white);
+            if(paused) label(L"Race paused",517,40,220,48,bold,green);
             label(!CanAdjust()?L"Car not identified":name.c_str(),40,98,690,80,normal,white);
             label(close.c_str(),40,174,690,45,normal,green);
             // Seat pictogram, deliberately vector drawn rather than a font glyph.
@@ -195,14 +199,14 @@ void DrawToFrame(ID3D11Texture2D* back,const char* owner) {
     Microsoft::WRL::ComPtr<ID3D11Device> device; back->GetDevice(&device);
     D3D11_TEXTURE2D_DESC desc{}; back->GetDesc(&desc);
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> target;
-    if(FAILED(device->CreateRenderTargetView(back,nullptr,&target))) return;
+    if(FAILED(device->CreateRenderTargetView(back,nullptr,&target))) { if(!picker) SeatInactive(); return; }
     // Same 3:4 panel as in VR, 60% of the frame height.
     const unsigned h=desc.Height*3/5,w=h*3/4;
     try {
         if(picker) EventPickerDraw(target.Get(),w,h,float((desc.Width-w)/2),float((desc.Height-h)/2));
         else panelImage.Draw(target.Get(),w,h,float(desc.Height/20),float((desc.Height-h)/2));
     }
-    catch(const std::exception& e) { Log("%s: panel draw failed: %s",owner,e.what()); }
+    catch(const std::exception& e) { Log("%s: panel draw failed: %s",owner,e.what()); if(!picker) SeatInactive(); }
 }
 bool LiveHead(const unsigned char* c) {
     // Cars can be unloaded; only touch objects that still are head cameras.
@@ -260,6 +264,7 @@ bool EnableSeatAdjustment() {
         Log("desktop seat: head camera hook=%s fov=%.0f",MH_StatusToString(result),fov);
     }
     inputReady=result==MH_OK && EnableSeatInput();
+    if(inputReady && Read<unsigned>(216)==1 && !EnableSeatPause()) Log("seat pause: unavailable, race continues during adjustment");
     SetPanelKeyFilter(SeatWindowKey);
     overlay.enabled=false;
     overlay.unavailable=[] { SeatInactive(); };
@@ -357,9 +362,17 @@ bool DesktopSeatRequested() {
     char value[4]{};
     return GetEnvironmentVariableA("DIRT2VR_DESKTOP_SEAT",value,sizeof(value))==1 && value[0]=='1';
 }
+float* SeatDesktopExport(void* camera,const float* native) {
+    if(!desktop || !native || !camera || !LiveHead(static_cast<unsigned char*>(camera))) return nullptr;
+    std::lock_guard lock(mutex);
+    if(!panel || (current==opening && fov==openingFov)) return nullptr;
+    alignas(16) thread_local std::array<float,28> display;
+    seat::Preview(display,native,opening,current,fov-openingFov);
+    return display.data();
+}
 void SeatDesktopFrame(IDXGISwapChain* swapchain) {
     if(!channel || !desktop) return;
-    if(DirectChatTyping() || TestMessageTyping()){SeatInactive();return;}
+    if((GamePaused() && !EventPickerOpen()) || DirectChatTyping() || TestMessageTyping()){SeatInactive();return;}
     static bool filtering{};
     if(!filtering) {
         DXGI_SWAP_CHAIN_DESC chain{};
@@ -375,7 +388,7 @@ void SeatDesktopFrame(IDXGISwapChain* swapchain) {
         if(!panel && !picker) return;
     }
     Microsoft::WRL::ComPtr<ID3D11Texture2D> back;
-    if(FAILED(swapchain->GetBuffer(0,IID_PPV_ARGS(&back)))) return;
+    if(FAILED(swapchain->GetBuffer(0,IID_PPV_ARGS(&back)))) { SeatInactive(); return; }
     DrawToFrame(back.Get(),"desktop seat");
 }
 bool SeatScreenFrame(ID3D11Texture2D* back) {

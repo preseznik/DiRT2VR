@@ -7,7 +7,9 @@
 #include "photo_mode.h"
 #include "live_neural.h"
 #include "rumble.h"
+#include "cockpit_wheel.h"
 #include <dinput.h>
+#include "../tools/driving-input/axes.h"
 #include <xinput.h>
 #include <MinHook.h>
 #include <map>
@@ -15,6 +17,8 @@
 #include <vector>
 #include <intrin.h>
 #include <cstring>
+#include <atomic>
+#include <limits>
 
 namespace vr {
 namespace {
@@ -22,7 +26,55 @@ struct NeutralObject { DWORD offset{},bytes{},value{}; };
 struct Device {
     GUID id{}; bool keyboard{},unicode{}; std::vector<DIOBJECTDATAFORMAT> objects;
     bool relative{}; DWORD neutralLength{~0u}; std::vector<NeutralObject> neutral;
+    DWORD steeringOffset{~0u};
+    AxisRange steeringRange{};
+    bool steeringSampled{};
 };
+// Sample the game's own device before steering saturation, dead zone or the
+// driver's animation filter. Never acquire the wheel or change its properties.
+std::atomic<float> wheelTravel{};
+std::atomic<ULONGLONG> wheelSample{};
+void ObserveAxis(IDirectInputDevice8W* self,Device& device,DWORD lengthOrOffset,const void* bytes,bool buffered) {
+    const auto& wheel=BoundWheel();
+    if(!wheel.degrees || device.id!=wheel.device || device.relative)return;
+    if(device.steeringOffset==~0u) {
+        const GUID* const axes[]={&GUID_XAxis,&GUID_YAxis,&GUID_ZAxis,&GUID_RxAxis,&GUID_RyAxis,&GUID_RzAxis,&GUID_Slider,&GUID_Slider};
+        const int index=std::abs(wheel.axis)-1;
+        int skip=index==7?1:0;
+        // A custom format can move the axis. Resolve its offset in that format.
+        auto match=[&](DWORD offset) {
+            DIDEVICEOBJECTINSTANCEW wide{sizeof(wide)};
+            DIDEVICEOBJECTINSTANCEA ansi{sizeof(ansi)};
+            if(device.unicode) {
+                if(FAILED(self->GetObjectInfo(&wide,offset,DIPH_BYOFFSET)))return false;
+            } else {
+                if(FAILED(reinterpret_cast<IDirectInputDevice8A*>(self)->GetObjectInfo(&ansi,offset,DIPH_BYOFFSET)))return false;
+                wide.guidType=ansi.guidType;wide.dwType=ansi.dwType;
+            }
+            if(wide.guidType!=*axes[index] || !(wide.dwType&DIDFT_ABSAXIS))return false;
+            if(skip) { --skip;return false; }
+            DIPROPRANGE range{};
+            range.diph={sizeof(range),sizeof(range.diph),offset,DIPH_BYOFFSET};
+            if(FAILED(self->GetProperty(DIPROP_RANGE,&range.diph)) || range.lMin>=range.lMax ||
+               range.lMin==DIPROPRANGE_NOMIN || range.lMax==DIPROPRANGE_NOMAX)return false;
+            device.steeringOffset=offset;device.steeringRange={range.lMin,range.lMax};
+            Log("cockpit wheel: input offset=%lu range=%ld..%ld",offset,range.lMin,range.lMax);
+            return true;
+        };
+        if(device.objects.empty()) {
+            for(DWORD offset=0;offset<8*sizeof(LONG);offset+=sizeof(LONG))if(match(offset))break;
+        } else for(const auto& object:device.objects)if((object.dwType&DIDFT_AXIS) && match(object.dwOfs))break;
+        if(device.steeringOffset==~0u)return;
+    }
+    if(buffered) {
+        if(lengthOrOffset!=device.steeringOffset)return;
+    } else if(lengthOrOffset<sizeof(LONG) || device.steeringOffset>lengthOrOffset-sizeof(LONG))return;
+    LONG value{};
+    std::memcpy(&value,static_cast<const BYTE*>(bytes)+(buffered?0:device.steeringOffset),sizeof(value));
+    wheelTravel.store(NormalizeAxis(value,device.steeringRange)*(wheel.axis>0?1.f:-1.f));
+    device.steeringSampled=true;
+    wheelSample.store(GetTickCount64());
+}
 std::mutex deviceMutex;
 std::map<void*,Device> devices;
 // The game opens its keyboard before these hooks exist, so its device is first
@@ -36,6 +88,11 @@ Device* Known(IDirectInputDevice8W* self) {
         device.id=GUID_SysKeyboard; device.keyboard=true;
         for(DWORD scan=0;scan<256;++scan) device.objects.push_back({nullptr,scan,DWORD(DIDFT_BUTTON|DIDFT_MAKEINSTANCE(scan)),0});
         Log("seat input: registered a keyboard opened before the hooks");
+    } else if(BoundWheel().degrees) {
+        DIDEVICEINSTANCEW wide{sizeof(wide)};
+        DIDEVICEINSTANCEA ansi{sizeof(ansi)};
+        if(SUCCEEDED(self->GetDeviceInfo(&wide))) { device.id=wide.guidInstance;device.unicode=true; }
+        else if(SUCCEEDED(reinterpret_cast<IDirectInputDevice8A*>(self)->GetDeviceInfo(&ansi)))device.id=ansi.guidInstance;
     }
     return &device;
 }
@@ -120,6 +177,7 @@ HRESULT STDMETHODCALLTYPE State(IDirectInputDevice8W* self,DWORD length,void* ou
     if(SUCCEEDED(hr) && output) {
         std::lock_guard lock(deviceMutex);
         auto* device=Known(self);
+        ObserveAxis(self,*device,length,output,false);
         for(const auto& object:device->objects) {
             const unsigned size=(object.dwType&DIDFT_BUTTON)?1:4;
             if(object.dwOfs<=length && size<=length-object.dwOfs)
@@ -136,8 +194,12 @@ HRESULT STDMETHODCALLTYPE Data(IDirectInputDevice8W* self,DWORD objectSize,DIDEV
         auto* device=Known(self);
         for(DWORD i=0;i<*count;++i) {
             auto row=reinterpret_cast<DIDEVICEOBJECTDATA*>(reinterpret_cast<BYTE*>(output)+i*objectSize);
+            ObserveAxis(self,*device,row->dwOfs,&row->dwData,true);
             Filter(*device,row->dwOfs,&row->dwData,sizeof(row->dwData));
         }
+        // Buffered reads report changes only. A successful empty poll still
+        // confirms the connected wheel is being held at its last angle.
+        if(device->steeringSampled)wheelSample.store(GetTickCount64());
     }
     return hr;
 }
@@ -146,7 +208,7 @@ HRESULT STDMETHODCALLTYPE Format(IDirectInputDevice8W* self,const DIDATAFORMAT* 
     if(SUCCEEDED(hr) && value && value->dwObjSize==sizeof(DIOBJECTDATAFORMAT) && value->dwNumObjs<=512) {
         std::vector<DIOBJECTDATAFORMAT> objects(value->rgodf,value->rgodf+value->dwNumObjs);
         bool unicode=false;
-        { std::lock_guard lock(deviceMutex); unicode=devices[self].unicode; }
+        { std::lock_guard lock(deviceMutex); unicode=Known(self)->unicode; }
         for(auto& object:objects) {
             if(unicode) {
                 DIDEVICEOBJECTINSTANCEW info{sizeof(info)};
@@ -158,6 +220,8 @@ HRESULT STDMETHODCALLTYPE Format(IDirectInputDevice8W* self,const DIDATAFORMAT* 
         }
         std::lock_guard lock(deviceMutex);
         devices[self].objects=std::move(objects);
+        devices[self].steeringOffset=~0u;
+        devices[self].steeringSampled=false;
         devices[self].relative=(value->dwFlags&DIDF_RELAXIS)!=0;
         devices[self].neutralLength=~0u;devices[self].neutral.clear();
     }
@@ -207,6 +271,10 @@ template<unsigned I> DWORD WINAPI Xbox(DWORD slot,XINPUT_STATE* output) {
     }
     return result;
 }
+}
+float ReadWheelTravel() {
+    const auto tick=wheelSample.load();
+    return tick && GetTickCount64()-tick<500 ? wheelTravel.load() : std::numeric_limits<float>::quiet_NaN();
 }
 bool EnableSeatInput() {
     static bool attempted{},ready{};

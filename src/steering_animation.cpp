@@ -2,6 +2,10 @@
 #include "common.h"
 #include "gfwl_compat.h"
 #include "scene_camera.h"
+#include "cockpit_wheel.h"
+#include "seat_adjustment.h"
+#include "game_pause.h"
+#include "flashback.h"
 #include <limits>
 #include <MinHook.h>
 #include <intrin.h>
@@ -14,14 +18,20 @@ namespace {
 using LookupFn=void* (__thiscall*)(void*,unsigned);
 using SteeringFn=void (__thiscall*)(void*,float);
 using FilterFn=void (__thiscall*)(void*,float,float);
+using PartFn=void (__thiscall*)(void*,int,const float*);
+using DrawFn=void (__thiscall*)(void*,void*,void*,unsigned);
 LookupFn lookup{};
 SteeringFn steering{};
 FilterFn filter{};
+PartFn setPart{};
+DrawFn drawCharacter{};
 void* visualTail{};
 unsigned char* gameBase{};
 std::atomic<void*> selectedCamera{};
 std::atomic<ULONGLONG> cockpitTick{};
 std::atomic<bool> enabled{};
+std::atomic<void*> playerInterior{},playerModel{},matchedInterior{};
+std::atomic<ULONGLONG> playerTick{};
 bool headsetMode=true, correctAnimation=true;
 struct Actor { void* object{}; unsigned index{}; };
 thread_local Actor actor;
@@ -56,7 +66,56 @@ const char* Eligibility(void* self,float input,unsigned caller) {
     }
     return nullptr;
 }
-bool Eligible(void* self,float input,unsigned caller) { return Eligibility(self,input,caller)==nullptr; }
+// The driver's animation update and the interior pose run on different
+// threads. Only publish the driver already matched by index and camera owner.
+void IdentifyWheel(void* driver) {
+    void* interior{};void* model{};void* table{};
+    if(!Read(driver,0x20,interior) || !interior || !Read(driver,0x14,model) ||
+       !Read(model,0,table) || table!=gameBase+0xf53db0)return;
+    if(playerInterior!=interior || playerModel!=model) {
+        matchedInterior=nullptr;
+        playerModel=model;playerInterior=interior;
+        Log("cockpit wheel: player interior=%p driver model=%p",interior,model);
+    }
+    playerTick=GetTickCount64();
+}
+bool ActiveWheel(void* interior) {
+    if(!interior || playerInterior!=interior || ReplayPlaying())return false;
+    if(SeatPauseActive())return true;
+    const auto now=GetTickCount64();
+    return now-playerTick.load()<250 && LiveDrivingCameraState() &&
+        (headsetMode ? now-cockpitTick.load()<250 : ObservedSceneCamera(selectedCamera.load())==SceneCamera::Cockpit);
+}
+void __fastcall SetPart(void* interior,void*,int part,const float* matrix) {
+    // Part zero at this call is steering_wheel. The next two calls are the
+    // hand targets. Pass an aligned copy to the game's four-node movaps writer.
+    if(part==0 && matrix && _ReturnAddress()==gameBase+0x79d8b5 && interior==playerInterior) {
+        alignas(16) float pose[16];
+        std::memcpy(pose,matrix,sizeof(pose));
+        const auto travel=ReadWheelTravel();
+        if(ActiveWheel(interior) && BoundWheel().Pose(pose,travel)) {
+            matchedInterior=interior;
+            if(LoggingEnabled()) {
+                static std::atomic<ULONGLONG> sample{};
+                auto previous=sample.load();
+                const auto now=GetTickCount64();
+                if(now-previous>=500 && sample.compare_exchange_strong(previous,now)) {
+                    Log("cockpit wheel: axis=%.5f degrees=%.2f basis=%.5f,%.5f",travel,travel*BoundWheel().degrees*.5f,pose[0],pose[1]);
+                }
+            }
+            setPart(interior,part,pose);
+            return;
+        }
+        matchedInterior=nullptr;
+    }
+    setPart(interior,part,matrix);
+}
+void __fastcall DrawCharacter(void* model,void*,void* a,void* b,unsigned pass) {
+    // The driver's hands cannot follow more than the authored clip. Skip only
+    // this driver's submission, so switches and replays need no model restore.
+    if(model==playerModel && ActiveWheel(matchedInterior.load()))return;
+    drawCharacter(model,a,b,pass);
+}
 void DiagnoseSteering(void* self,float value,unsigned caller,const char* reason) {
     if(!LoggingEnabled())return;
     static thread_local ULONGLONG previous{};
@@ -109,6 +168,7 @@ void __fastcall Steering(void* self,void*,float value) {
     const auto caller=unsigned(reinterpret_cast<unsigned char*>(_ReturnAddress())-gameBase);
     const auto reason=Eligibility(self,value,caller);
     DiagnoseSteering(self,value,caller,reason);
+    if(!reason && setPart)IdentifyWheel(self);
     visualOverride={reason==nullptr && correctAnimation,value};
     // Run the original state update and feedback calculation unchanged. The
     // separate tail hook substitutes only the subsequent animation input.
@@ -149,14 +209,16 @@ __declspec(naked) void VisualTail() {
 struct Hook { unsigned rva; const unsigned char* guard; size_t size; void* replacement; void** original; };
 }
 void SteeringSelectCamera(void* manager) {
-    if(selectedCamera.exchange(manager)!=manager)cockpitTick=0;
+    if(selectedCamera.exchange(manager)!=manager) {
+        cockpitTick=0;playerTick=0;playerInterior=nullptr;playerModel=nullptr;matchedInterior=nullptr;
+    }
 }
 void SteeringCockpitView(bool active) {
     if(enabled)cockpitTick=active ? GetTickCount64() : 0;
 }
 bool SteeringAnimationRequested() {
     wchar_t flag[8]{};
-    return GetEnvironmentVariableW(L"DIRT2VR_STEERING_ANIMATION",flag,8)==1 && (flag[0]==L'1' || flag[0]==L'2');
+    return BoundWheel().degrees || (GetEnvironmentVariableW(L"DIRT2VR_STEERING_ANIMATION",flag,8)==1 && (flag[0]==L'1' || flag[0]==L'2'));
 }
 bool EnableSteeringAnimation(bool headset) {
     if(!SteeringAnimationRequested())return true;
@@ -171,24 +233,37 @@ bool EnableSteeringAnimation(bool headset) {
     unsigned char tailGuard[]={0xf3,0x0f,0x10,0x05,0,0,0,0};
     const auto constant=reinterpret_cast<uintptr_t>(gameBase)+0xeedcf8;
     memcpy(tailGuard+4,&constant,4);
+    const unsigned char partGuard[]={0x55,0x8b,0xec,0x83,0xe4,0xf0,0x8b,0x45,0x0c,0x83,0xec,0x08,0x56,0x57,0x8b,0x7d,0x08};
+    const unsigned char drawGuard[]={0x80,0x79,0x42,0,0x74,0x52,0x80,0xb9,0x77,1,0,0,0};
+    const unsigned char wheelCall[]={0x6a,0,0x8b,0xce,0x0f,0x29,0x84,0x24,0x88,0,0,0,0xe8,0x8b,0x98,1,0};
+    const bool match=BoundWheel().degrees && !memcmp(gameBase+0x79d8a4,wheelCall,sizeof(wheelCall)) &&
+        !memcmp(gameBase+0x7b7140,partGuard,sizeof(partGuard)) && !memcmp(gameBase+0x76b210,drawGuard,sizeof(drawGuard)) && EnableSeatInput();
+    if(BoundWheel().degrees && !match) {
+        Log("cockpit wheel: unsupported code or input unavailable, retaining original range");
+        if(flag[0]!=L'1' && flag[0]!=L'2')return false;
+    }
     Hook hooks[]={
         {0x9ca030,lookupGuard,sizeof(lookupGuard),reinterpret_cast<void*>(Lookup),reinterpret_cast<void**>(&lookup)},
         {0x7758e0,setGuard,sizeof(setGuard),reinterpret_cast<void*>(Steering),reinterpret_cast<void**>(&steering)},
         {0x79cab0,filterGuard,sizeof(filterGuard),reinterpret_cast<void*>(Filter),reinterpret_cast<void**>(&filter)},
-        {0x7759a0,tailGuard,sizeof(tailGuard),reinterpret_cast<void*>(VisualTail),&visualTail}};
-    for(const auto& h:hooks)if(memcmp(gameBase+h.rva,h.guard,h.size)) {
+        {0x7759a0,tailGuard,sizeof(tailGuard),reinterpret_cast<void*>(VisualTail),&visualTail},
+        {0x7b7140,partGuard,sizeof(partGuard),reinterpret_cast<void*>(SetPart),reinterpret_cast<void**>(&setPart)},
+        {0x76b210,drawGuard,sizeof(drawGuard),reinterpret_cast<void*>(DrawCharacter),reinterpret_cast<void**>(&drawCharacter)}};
+    const size_t count=match?6:4;
+    for(size_t i=0;i<count;++i)if(const auto& h=hooks[i];memcmp(gameBase+h.rva,h.guard,h.size)) {
         Log("steering animation: unsupported code at %x; original animation retained",h.rva);return false;
     }
     auto status=MH_Initialize();
     if(status!=MH_OK && status!=MH_ERROR_ALREADY_INITIALIZED)return false;
     unsigned created=0;
-    for(const auto& h:hooks) {
+    for(size_t i=0;i<count;++i) {
+        const auto& h=hooks[i];
         status=MH_CreateHook(gameBase+h.rva,h.replacement,h.original);
         if(status!=MH_OK)break;
         ++created;
     }
-    if(status==MH_OK)for(const auto& h:hooks) {
-        status=EnableRecordedHook(gameBase+h.rva);
+    if(status==MH_OK)for(size_t i=0;i<count;++i) {
+        status=EnableRecordedHook(gameBase+hooks[i].rva);
         if(status!=MH_OK)break;
     }
     if(status!=MH_OK) {
@@ -196,7 +271,8 @@ bool EnableSteeringAnimation(bool headset) {
         Log("steering animation: installation failed (%s); original animation retained",MH_StatusToString(status));return false;
     }
     enabled=true;
-    Log("steering animation: original range; mode=%s display=%s",correctAnimation?"correct":"observe",headsetMode?"VR":"desktop");
+    Log("steering animation: mode=%s display=%s cockpit wheel degrees=%d axis=%d",correctAnimation?"correct":"observe",headsetMode?"VR":"desktop",
+        match?BoundWheel().degrees:0,match?BoundWheel().axis:0);
     return true;
 }
 }

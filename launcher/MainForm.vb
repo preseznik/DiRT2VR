@@ -1189,7 +1189,7 @@ Public Class MainForm
         content = general
         content.Controls.Add(New Label With {.Text = "Cockpit animation", .AutoSize = True, .Font = New Font(Font, FontStyle.Bold), .Margin = New Padding(0, 20, 0, 8)})
         steeringAnimation.Checked = settings.VrSteeringAnimation
-        Tip(steeringAnimation, "Try removing extra wheel and hand twitch in desktop or VR cockpit view. Desktop requires DX11. Keeps the original rotation range; does not change handling or force feedback. Save and relaunch. Still experimental.")
+        Tip(steeringAnimation, "Reduce twitch in the original wheel and hand animation. For full wheel travel, use Configure driving controls → Wheel rotation…. Desktop requires DX11. Save and relaunch.")
         Field(content, "Remove artificial steering corrections", steeringAnimation)
         steeringObserve.Checked = settings.SteeringObserveOnly
         steeringObserve.Enabled = steeringAnimation.Checked

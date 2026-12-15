@@ -25,9 +25,9 @@ Public Class DrivingControls
     Public Property CombinedManualGears As Boolean
     ' Session-only transmission for your car; "game" keeps the career's saved choice.
     Public Property Transmission As String = "game"
-    ' The steering wheel's own rotation lock to lock, as set in its software;
-    ' 0 until set with Wheel rotation…. Only used to show and apply saturation.
+    ' Physical lock-to-lock range in degrees. Zero until set with Wheel rotation….
     Public Property WheelRotation As Integer
+    Public Property MatchCockpitWheel As Boolean
     Public Property Bindings As New List(Of DrivingBinding)
     <System.Text.Json.Serialization.JsonIgnore>
     Public ReadOnly Property RequiresNativeHooks As Boolean
@@ -73,6 +73,25 @@ Public Class DrivingControls
     Public Function SteeringWheel() As DrivingBinding()
         Dim steering = Bindings.Where(Function(b) (b.Action = "Steer Left" OrElse b.Action = "Steer Right") AndAlso Not b.Keyboard AndAlso b.Device <> "win_xinput").ToArray()
         Return If(steering.Length = 2 AndAlso steering(0).DeviceId = steering(1).DeviceId, steering, Nothing)
+    End Function
+    ' A signed, one-based DirectInput axis and its instance GUID. Match only
+    ' opposite halves of one axis, even if a preset also binds keyboard steering.
+    Friend Function CockpitWheelSource() As String
+        Dim steering = SteeringWheel()
+        If steering Is Nothing Then Return Nothing
+        Dim left = steering.Single(Function(b) b.Action = "Steer Left")
+        Dim right = steering.Single(Function(b) b.Action = "Steer Right")
+        Dim id As Guid
+        If left.Device <> right.Device OrElse left.Input <> right.Input OrElse
+            Not Guid.TryParse(left.DeviceId, id) OrElse id = Guid.Empty Then Return Nothing
+        Dim axis = Array.FindIndex(DrivingInput.DirectAxes, Function(name) left.Input = "win_con_di_axis" & name) + 1
+        If axis = 0 Then Return Nothing
+        If left.Calibration = "biDirectionalUpper" AndAlso right.Calibration = "biDirectionalLower" Then
+            axis = -axis
+        ElseIf left.Calibration <> "biDirectionalLower" OrElse right.Calibration <> "biDirectionalUpper" Then
+            Return Nothing
+        End If
+        Return FormattableString.Invariant($"{axis},{id:B}")
     End Function
     ' The hardware maximum of wheels with a fixed range, from the DirectInput
     ' product name, or 0 when the rotation depends on the wheel's own settings.
@@ -184,6 +203,7 @@ Public Class DrivingControls
     End Function
     Public Sub ConfigureProcess(context As InstallContext, start As ProcessStartInfo, vr As Boolean)
         start.Environment.Remove("DIRT2VR_DRIVING_CONTROLS")
+        start.Environment.Remove("DIRT2VR_COCKPIT_WHEEL")
         start.Environment.Remove("DIRT2VR_COMBINED_MANUAL_GEARS")
         start.Environment.Remove("DIRT2VR_TRANSMISSION")
         Dim overrideBindings = Enabled AndAlso Bindings.Count > 0
@@ -203,6 +223,10 @@ Public Class DrivingControls
             Dim path = IO.Path.Combine(context.UserRoot, "driving-controls.xml")
             Files.AtomicWrite(path, ToXml())
             start.Environment("DIRT2VR_DRIVING_CONTROLS") = path
+            If MatchCockpitWheel AndAlso WheelRotation > 0 Then
+                Dim source = CockpitWheelSource()
+                If source IsNot Nothing Then start.Environment("DIRT2VR_COCKPIT_WHEEL") = WheelRotation.ToString(CultureInfo.InvariantCulture) & "," & source
+            End If
         End If
     End Sub
     Public Shared Function KeyInput(key As Keys) As String

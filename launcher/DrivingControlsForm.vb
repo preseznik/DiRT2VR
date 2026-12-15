@@ -182,6 +182,7 @@ Public Class DrivingControlsForm
                 enabledBox.Checked = preset.Enabled : combinedGearsBox.Checked = preset.CombinedManualGears
                 transmissionBox.SelectedIndex = Array.IndexOf(DrivingControls.Transmissions, preset.Transmission)
                 settings.WheelRotation = preset.WheelRotation
+                settings.MatchCockpitWheel = preset.MatchCockpitWheel
                 RefreshRows(SelectedAction())
                 status.Text = If(settings.Problems().Count > 0, String.Join(" ", settings.Problems()), "Preset loaded: " & IO.Path.GetFileNameWithoutExtension(dialog.FileName) & ". Save driving controls to use it on the next launch.")
             End Using
@@ -225,6 +226,13 @@ Public Class DrivingControlsForm
             Dim note = If(suggested <> 0, $"Suggested: {suggested}°, this wheel's maximum. If you lowered it in the wheel's software, use that value.",
                 If(device.ToUpperInvariant().Contains("FANATEC"), "Use the SEN value from your wheelbase's tuning menu.", "Use the rotation set in your wheel's software."))
             Dim wheel As New ValueSlider("WheelRotationHardware", DrivingControls.MinimumWheelRotation, DrivingControls.MaximumWheelRotation, wheelValue, "°") With {.Width = 470}
+            Dim match As New CheckBox With {.Name = "MatchCockpitWheel", .Text = "Match cockpit wheel 1:1 (hide driver)", .AutoSize = True,
+                .Checked = settings.MatchCockpitWheel, .Enabled = enabledBox.Checked AndAlso settings.CockpitWheelSource() IsNot Nothing}
+            Dim matchRow As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Margin = New Padding(0, 8, 0, 0)}
+            matchRow.Controls.Add(match)
+            If NewFeatures.IsNew(match.Name) Then matchRow.Controls.Add(New NewMark With {.Anchor = AnchorStyles.Left})
+            Dim matchNote = "The cockpit wheel turns with yours even past full steering lock. The driver is hidden in this view. Steering sensitivity stays the same."
+            If Not match.Enabled Then matchNote = If(enabledBox.Checked, "Bind Steer Left and Steer Right to opposite halves of the same wheel axis to enable matching.", "Turn on Use launcher driving bindings to enable matching.")
             Dim game As New ValueSlider("WheelRotationGame", 90, wheelValue, gameValue, "°") With {.Width = 470}
             Dim result As New Label With {.AutoSize = True, .MaximumSize = New Size(470, 0), .Margin = New Padding(3, 8, 3, 8)}
             Dim errorLabel As New Label With {.AutoSize = True, .MaximumSize = New Size(470, 0)}
@@ -238,7 +246,13 @@ Public Class DrivingControlsForm
             Dim apply As New Button With {.Text = "Apply", .AutoSize = True}
             AddHandler apply.Click, Sub()
                                         Try
-                                            settings.ApplyWheelRotation(wheel.Value, game.Value)
+                                            If wheel.Value = wheelValue AndAlso game.Value = gameValue Then
+                                                ' Toggling the visual alone must preserve both axes' exact calibration.
+                                                settings.WheelRotation = wheel.Value
+                                            Else
+                                                settings.ApplyWheelRotation(wheel.Value, game.Value)
+                                            End If
+                                            settings.MatchCockpitWheel = match.Checked
                                             dialog.DialogResult = DialogResult.OK : dialog.Close()
                                         Catch ex As IOException
                                             errorLabel.Text = ex.Message
@@ -246,9 +260,9 @@ Public Class DrivingControlsForm
                                     End Sub
             panel.Controls.AddRange({New Label With {.Text = "Wheel: " & device, .AutoSize = True, .MaximumSize = New Size(470, 0)},
                 New Label With {.Text = "Your wheel's rotation, lock to lock", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, wheel,
-                New Label With {.Text = note, .AutoSize = True, .MaximumSize = New Size(470, 0)},
+                New Label With {.Text = note, .AutoSize = True, .MaximumSize = New Size(470, 0)}, matchRow,
+                New Label With {.Text = matchNote, .AutoSize = True, .MaximumSize = New Size(470, 0)},
                 New Label With {.Text = "Steering rotation in DiRT 2, lock to lock", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, game, result,
-                New Label With {.Text = "The cockpit wheel can't turn further than each car's animation. Lower DiRT 2's rotation until the cockpit wheel keeps up with your hands. If your wheel's software can set its rotation, setting it to the same value also stops the wheel at full lock.", .AutoSize = True, .MaximumSize = New Size(470, 0)},
                 apply, errorLabel})
             dialog.Controls.Add(panel)
             If dialog.ShowDialog(Me) <> DialogResult.OK Then Return

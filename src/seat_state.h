@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -11,6 +12,14 @@ struct Position {
 inline bool Valid(Position p) {
     return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&
         std::abs(p.x)<=.5f&&std::abs(p.y)<=.5f&&std::abs(p.z)<=.5f;
+}
+// A paused head camera retains the pose from when the panel opened. Preview
+// the difference on a fresh display copy using EGO's up, left and forward rows.
+inline void Preview(std::array<float,28>& display,const float* camera,Position opening,Position current,float fovDelta) {
+    std::copy_n(camera,display.size(),display.begin());
+    for(unsigned i=0;i<3;++i)
+        display[16+i]+=(current.y-opening.y)*camera[4+i]-(current.x-opening.x)*camera[8+i]-(current.z-opening.z)*camera[12+i];
+    display[20]+=fovDelta*.0174532925f;
 }
 // bits: left, right, up, down, back, forward; opposite directions cancel.
 class Movement {

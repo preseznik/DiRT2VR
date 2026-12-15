@@ -6,6 +6,9 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Match cockpit wheel 1:1 (hide driver)** in **Configure driving controls → Wheel rotation…** lets the cockpit wheel follow the full rotation of your wheel in VR and desktop DX11. The option starts off. It hides the driver in cockpit view and keeps your steering sensitivity and force feedback unchanged. Physical wheel testing is pending.
+- **Seat position** pauses single-player driving while the panel is open. Look for **Race paused** and save or cancel to resume. Multiplayer continues while you adjust the seat.
+
 - **Direct multiplayer (Experimental)** now accepts up to eight drivers, including the host, within the selected layout’s starting grid. LAN search shows open seats. The host can remove a guest, and the room tracks each driver’s setup, car, readiness and race status.
 - Direct compares the starting grids and shows finish order in chat when all games agree. Optional **In-game chat** uses Enter to type and send, and Esc to cancel.
 - Direct cancels a stalled start or a start where a driver disconnects. After everyone starts, a guest can leave while the others keep racing. If the host disconnects, each guest’s launcher asks its local game to close.
