@@ -95,9 +95,25 @@ public sealed record Grid(int Track, Player[] Drivers, int Revision, DirectLayou
           (layout.ExternalCircuit.HasValue ? DiRT2VR.CustomTracks.ExternalPacks.IsTrackLayoutId(layout.Id) : DirectLayout.Known(layout.Id));
 }
 
+public sealed record DriverSnapshot(int Seat, string Receipt, DirectLapProgress? Lap);
+public sealed record EntrySignal(Guid Attempt, string Step, long Microseconds = 0, string[]? Receipts = null,
+    int VacantLivery = 0);
+
+// Only a clean launcher-directed shutdown before activation can vote for a retry.
+public enum StartupExit { None, Cancelled, SessionLost, Interrupted, Crashed }
+
 public sealed record LobbyMessage(string Kind, string Text = "", int Car = 0, int Track = 0,
                                  bool Ready = false, int Revision = 0, Grid? Grid = null, int? ExitCode = null,
-                                 DirectCustomCar? CustomCar = null, int Seat = 0, string[]? Addresses = null, string Order = "");
+                                 DirectCustomCar? CustomCar = null, int Seat = 0, string[]? Addresses = null, string Order = "",
+                                 string Departures = "", DirectLapProgress? Progress = null,
+                                 Player[]? Waiting = null, DriverSnapshot[]? Snapshot = null, EntrySignal? Entry = null,
+                                 int[]? VacantSeats = null, int[]? FinishTimesMs = null, string FinishDnfs = "",
+                                 [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+                                 StartupExit Startup = StartupExit.None,
+                                 [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+                                 bool LiveEntry = false,
+                                 [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+                                 int QueuedSeat = 0);
 
 // Only the host publishes the grid and starts the race. Race traffic stays in DiRT 2.
 public sealed class LobbyConnection : IDisposable

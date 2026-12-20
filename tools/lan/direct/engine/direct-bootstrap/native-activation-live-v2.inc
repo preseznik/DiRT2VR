@@ -84,8 +84,8 @@ bool Services(){
 }
 bool Proof(const native_activation::Context& c,Phase phase,std::uint64_t frame,double dt){
  if(failed || !initialized || c.game!=context.game || c.transaction!=context.transaction || c.ownerThread!=GetCurrentThreadId() ||
-    loaded_ack_adapter_v2::state.phase!=loaded_ack_adapter_v2::Phase::ProgressObserved || !loaded_ack_adapter_v2::state.attempt.acknowledged ||
-    !loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::state.context,true) || !profile_start_predicate_v2::Ensure(c.game) ||
+    (cold_grid::prepared ? !cold_grid::registered : loaded_ack_adapter_v2::state.phase!=loaded_ack_adapter_v2::Phase::ProgressObserved) || (!cold_grid::prepared && !loaded_ack_adapter_v2::state.attempt.acknowledged) ||
+    !(cold_grid::prepared ? loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::Context(),false) : loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::state.context,true)) || !profile_start_predicate_v2::Ensure(c.game) ||
     !native_timeline_plugins_v1::CodeSignatures(Equal,base) || !native_frame_provenance_v1::CodeSignatures(Equal,base) || !Services() || !HookIdentity())return false;
  if(phase==Phase::TickTimeline && (frame!=activationEpoch.current || dt!=activationNativeStep || !ActivationNativeStepBound(c.game,activationStepPointer,activationStepCaller)))return false;
  return true;
@@ -105,24 +105,52 @@ struct Native {
  void Reset(U32 image,U32 wrapper){reinterpret_cast<void(__thiscall*)(void*)>(image+0x7214F0-0x400000)(reinterpret_cast<void*>(wrapper));}
  U32 Tick(U32 image,U32 wrapper,double dt){return reinterpret_cast<U32(__thiscall*)(void*,double)>(image+0x721500-0x400000)(reinterpret_cast<void*>(wrapper),dt);}
 };
+// Direct reaches this point only after every driver has acknowledged the
+// load. Shorten WaitForNetwork in this process, leaving the session timer
+// and the game's own start lights and green event untouched.
+bool ShortenNetworkWait(){
+ constexpr double original=10000.0,shorter=3000.0;
+ const U32 address=At(0x1328028);
+ if(Read(At(0x750CB2))!=address ||
+    !Equal(address,reinterpret_cast<const unsigned char*>(&original),sizeof(original)))return false;
+ auto* threshold=reinterpret_cast<void*>(address);
+ DWORD previous{},ignored{};
+ if(!VirtualProtect(threshold,sizeof(shorter),PAGE_READWRITE,&previous))return false;
+ std::memcpy(threshold,&shorter,sizeof(shorter));
+ return VirtualProtect(threshold,sizeof(shorter),previous,&ignored) &&
+        Equal(address,reinterpret_cast<const unsigned char*>(&shorter),sizeof(shorter));
+}
 void TickBody(){
- if(failed || attempt.stage==Stage::Complete || loaded_ack_adapter_v2::state.phase!=loaded_ack_adapter_v2::Phase::ProgressObserved)return;
+ if(failed || attempt.stage==Stage::Complete || (cold_grid::prepared ? !cold_grid::registered : loaded_ack_adapter_v2::state.phase!=loaded_ack_adapter_v2::Phase::ProgressObserved))return;
  if(trace::Environment(L"DIRT2VR_ENGINE_ACTIVATION_CANDIDATE")!=L"1")return;
  auto& l=initial_load_v2::ledger;
  if(!initialized){
-  if(!loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::state.context,true)){Reject("actual completion");return;}
+  if(!(cold_grid::prepared ? loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::Context(),false) : loaded_ack_adapter_v2::Completed(loaded_ack_adapter_v2::state.context,true))){Reject("actual completion");return;}
   U32 local{};for(unsigned i=0;i<direct_grid::Count();++i)if(Read(l.entries[i]+0x1C)==4)local=i+1;
   if(!local){Reject("actual local entry");return;}
-  context={base,l.game,l.render,l.thread,l.entries[local-1],l.liveries[local-1],loaded_ack_adapter_v2::state.context.transaction};
+  context={base,l.game,l.render,l.thread,l.entries[local-1],l.liveries[local-1],cold_grid::prepared ? l.began : loaded_ack_adapter_v2::state.context.transaction};
   if(!native_timeline_plugins_v1::CodeSignatures(Equal,base) || !native_frame_provenance_v1::CodeSignatures(Equal,base) || !native_activation::CodeSignatures(Equal,base)){Reject("activation code identity");return;}
   const char* names[]{"start_lights_manager","Audio Message Handler","game broadcaster"};
   for(unsigned i=0;i<3;++i){const U32 result=reinterpret_cast<U32(__thiscall*)(void*,const char*)>(At(0x117B460))(&services[i],names[i]);if(result!=reinterpret_cast<U32>(&services[i]) || !initial_load_v2::Ptr(services[i])){Reject("retained native service");return;}}
   if(!Services()){Reject("native service ownership");return;}
   if(!profile_start_predicate_v2::Ensure(l.game)){Reject("native profile predicate");return;}
   if(!Install()){Reject("native green observer install");return;}
+  if(trace::Environment(L"DIRT2VR_ENGINE_SHORT_WAIT")==L"1"){
+   if(!ShortenNetworkWait()){Reject("network wait threshold");return;}
+   Log("ACT network_wait_ms=3000\r\n");
+  }
   initialized=true;began=GetTickCount64();
  }
- if(GetTickCount64()-began>45000){Reject("activation deadline");return;}
+ static ULONGLONG previousTick{};
+ const auto tick=GetTickCount64();
+ const auto gap=previousTick ? tick-previousTick : 0;
+ previousTick=tick;
+ if(gap>=250){
+  char line[100]{};
+  sprintf_s(line,"ACT stage=%u gap_ms=%llu\r\n",unsigned(attempt.stage),gap);
+  Log(line);
+ }
+ if(tick-began>45000){Reject("activation deadline");return;}
  // Receipt contains bytes copied during the actual handler lifetime; no retired
  // native message pointer is ever read, and no adapter-created event is emitted.
  if(green.ordinal && !attempt.naturalGreenObserved){
@@ -135,14 +163,24 @@ void TickBody(){
  if(before==Stage::New)status=native_activation::QueueRendering(LoadedAdapterRead,Equal,Proof,native,context,GetCurrentThreadId(),attempt);
  else if(before==Stage::RenderQueued)status=native_activation::Begin(LoadedAdapterRead,Equal,Proof,native,context,GetCurrentThreadId(),attempt);
  else if(before==Stage::Running)status=native_activation::Tick(LoadedAdapterRead,Equal,Proof,native,context,GetCurrentThreadId(),activationEpoch.current,activationNativeStep,attempt);
- if(status==Status::Rejected){Reject("native activation guard or readback");return;}
+ if(status==Status::Rejected){
+  if(before==Stage::Running){
+   // Never report a previous frame's result if this tick failed a precondition.
+   const bool called=attempt.lastFrame==activationEpoch.current;
+   char line[140]{};
+   sprintf_s(line,"ACT stage=%u tick_called=%u tick_result=%u green=%u\r\n",unsigned(before),
+             unsigned(called),called ? attempt.nativeTickStatus : 0,unsigned(attempt.naturalGreenObserved));
+   Log(line);
+  }
+  Reject("native activation guard or readback");return;
+ }
  const ULONGLONG now=GetTickCount64();
  if(before!=attempt.stage || now-lastNote>=1000){native_activation::Plan p{};native_activation::Inspect(LoadedAdapterRead,context,p);char line[350]{};
   sprintf_s(line,"ACT stage=%u status=%u frame=%ld dt=%.17g time=%.9f frames=%u,%u,%u,%u lights=%u render=%u green=%u\r\n",unsigned(attempt.stage),unsigned(status),holdCalls,activationNativeStep,p.timelineTime,p.frameStatus[0],p.frameStatus[1],p.frameStatus[2],p.frameStatus[3],unsigned(p.lightsFlag),p.renderMode,unsigned(attempt.naturalGreenObserved));Log(line);lastNote=now;}
 }
 }
 void NativeActivationTickV2(){
- if(loaded_ack_adapter_v2::state.phase!=loaded_ack_adapter_v2::Phase::ProgressObserved || activation_live_v1::failed || activation_live_v1::attempt.stage==native_activation::Stage::Complete)return;
+ if((cold_grid::prepared ? !cold_grid::registered : loaded_ack_adapter_v2::state.phase!=loaded_ack_adapter_v2::Phase::ProgressObserved) || activation_live_v1::failed || activation_live_v1::attempt.stage==native_activation::Stage::Complete)return;
  native_frame_provenance_v1::Snapshot snapshot{};
  const auto gate=native_frame_provenance_v1::InspectHeld(LoadedAdapterRead,base,heldOwner,Read(heldOwner+0x2250),reinterpret_cast<U32>(activationStepPointer),activationStepCaller,snapshot);
  if(activationEpochFailed || gate!=native_frame_provenance_v1::Gate::Ready || snapshot.delta!=activationNativeStep || !activationEpoch.Enter(heldOwner,GetCurrentThreadId(),activationCapturedEpoch)){

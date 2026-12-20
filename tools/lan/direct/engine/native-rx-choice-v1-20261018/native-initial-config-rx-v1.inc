@@ -15,6 +15,19 @@ bool ConfigNormalLoadingState(U32 state) {
  return (table==At(0x1337060) && getter==At(0x8C58D0) && descriptor==At(0x1490BD4)) ||
         (table==At(0x1337150) && getter==At(0x8C5920) && descriptor==At(0x1490BB4));
 }
+#include "../direct-bootstrap/live-entry/channel.inc"
+struct ConfigRef;
+
+namespace cold_grid {
+bool prepared{};
+bool registered{};
+void Tick(U32);
+bool Waiting(U32 tree,U32 session);
+bool Player(U32 player,U32 state);
+bool Prior(U32 owner,U32 network,U32 data,U32 service,ConfigRef& old);
+bool Rebind(U32 owner,U32 network,U32 service,U32 old,U32 config);
+void Registered();
+}
 using ConfigPlayer=distinct_cars::Participant;
 bool ConfigPlayers(U32 data,U32 roster,U32 database,ConfigPlayer (&out)[direct_grid::Limit]) {
  const U32 facade=Read(data+0x1274),mapping=Read(facade+0x6C),records=Read(mapping+0x60),recordCount=Read(mapping+0x68);
@@ -41,7 +54,7 @@ bool ConfigPlayers(U32 data,U32 roster,U32 database,ConfigPlayer (&out)[direct_g
   }
   const U32 descriptor=NativeStateDescriptor(player.root);
   const U32 currentState=Read(native_components::Find(Read,player.root,At(0x1490690))+0x64),stateTable=Read(currentState),getter=Read(stateTable);
-  const bool expectedState=(descriptor==At(0x1490B8C) && stateTable==At(0x13371B0) && getter==At(0x8C5940)) || ConfigNormalLoadingState(currentState);
+  const bool expectedState=cold_grid::prepared ? cold_grid::Player(player.root,currentState) : (descriptor==At(0x1490B8C) && stateTable==At(0x13371B0) && getter==At(0x8C5940)) || ConfigNormalLoadingState(currentState);
   if(rosterMatches!=1 || recordMatches!=1 || !expectedState)return false;
   if(player.root==committedPlayer) {++localCount;if(player.vehicle!=committedVehicleOwner || player.livery!=resolvedLivery)return false;}
  }
@@ -79,18 +92,19 @@ bool ConfigRowId(U32 database,const char* tableName,U32 row,int& value) {
  const U32 table=ops.Table(database,tableName);
  return distinct_cars::Capture(ops,database,table,row,binding) && distinct_cars::Integer(ops,binding,"id",value) && ops.Table(database,tableName)==table;
 }
+#include "../direct-bootstrap/live-entry/reserve.inc"
 void NativeInitialConfigTick(void* self,U32 container,U32 holder,U32 session,U32 transport,bool host) {
- if(initialConfigAttempted || !roundCarCommitted || trace::Environment(L"DIRT2VR_ENGINE_INITIAL_CONFIG")!=L"1")return;
+ if(initialConfigAttempted || (!roundCarCommitted && !cold_grid::prepared) || trace::Environment(L"DIRT2VR_ENGINE_INITIAL_CONFIG")!=L"1")return;
  const U32 owner=reinterpret_cast<U32>(self),network=Read(owner+0x2CF0),data=Read(session+0x1EC),tree=Read(data+0x1024);
  const U32 localDescriptor=NativeStateDescriptor(committedPlayer),sessionDescriptor=NativeStateDescriptor(tree);
- if((localDescriptor!=At(0x1490BD4) && localDescriptor!=At(0x1490BB4)) || sessionDescriptor!=At(0x1490BBC))return;
+ if(cold_grid::prepared ? !cold_grid::Waiting(tree,session) : (localDescriptor!=At(0x1490BD4) && localDescriptor!=At(0x1490BB4)) || sessionDescriptor!=At(0x1490BBC))return;
  const U32 localState=Read(native_components::Find(Read,committedPlayer,At(0x1490690))+0x64),sessionState=Read(native_components::Find(Read,tree,At(0x1490690))+0x64);
- if(!ConfigNormalLoadingState(localState) || (Read(localState+0x60)&0xffff)!=0x0101 ||
+ if(cold_grid::prepared ? !cold_grid::Waiting(tree,session) : !ConfigNormalLoadingState(localState) || (Read(localState+0x60)&0xffff)!=0x0101 ||
     Read(sessionState)!=At(0x1336D0C) || Read(Read(sessionState))!=At(0x8C1970) || Read(sessionState+0x58)!=session) return;
- const U32 state=host?1u:2u,role=host?0u:1u;
+ const U32 state=host?1u:2u;
  if(owner!=loadOwner || network!=configuredNetwork || Read(network+0x2174)!=container || Read(container+0x2450)!=holder ||
     Read(holder)!=At(0x133549C) || Read(holder+0x18)!=session || Read(holder+0x24)!=transport || (Read(holder+0x800)&0xff) ||
-    Read(session)!=At(0x1335844) || Read(session+0x24)!=role || !(Read(session+0x6C)&0xff) || Read(transport)!=At(0x135CFC0) || Read(transport+8)!=state ||
+    Read(session)!=At(0x1335844) || !direct_grid::MatchesSlot(Read(session+0x24),host) || !(Read(session+0x6C)&0xff) || Read(transport)!=At(0x135CFC0) || Read(transport+8)!=state ||
     Read(data)!=At(0x1336248) || Read(data+0x64)!=Read(network+0x1004) || Read(data+0x68)!=network+0x1010 || Read(data+0x1028)!=committedPlayer || Read(tree)!=At(0x1335B88) || !SelectedCareerLoaded() ||
     (Read(owner+0x2E80)&0xffff)!=0 || !InitialConfigSignatures()) {initialConfigAttempted=true;Log("CONFIG REJECT owned initial session/lifecycle\r\n");return;}
  // Native host advertisement refresh temporarily sets holder -1 at BBC entry.
@@ -118,7 +132,10 @@ void NativeInitialConfigTick(void* self,U32 container,U32 holder,U32 session,U32
  ConfigRef heldService(0x132AC70);
  const auto serviceResult=reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(manager),&heldService.ref,1);
  if(serviceResult!=&heldService.ref || !heldService.Valid() || heldService.ref.pointer!=service){Log("CONFIG REJECT acquired service\r\n");return;}
- reinterpret_cast<void(__thiscall*)(void*,U32)>(At(0x521860))(reinterpret_cast<void*>(manager),1);
+ ConfigRef prior(0x132A450);
+ if(cold_grid::prepared) {
+  if(!cold_grid::Prior(owner,network,data,service,prior)){Log("DIRECT_COLD failed prior\r\n");return;}
+ } else reinterpret_cast<void(__thiscall*)(void*,U32)>(At(0x521860))(reinterpret_cast<void*>(manager),1);
  if(Read(manager+0xAC0)!=1){Log("CONFIG REJECT selected kind\r\n");return;}
  {char text[180]{};sprintf_s(text,"CONFIG CALL lower initial builder real_participants=%u track=%d frontend_calls=0 roster_rebuild_calls=0\r\n",direct_grid::Count(),RxRequest().selected.model);Log(text);}
  reinterpret_cast<config_abi::BuildInitial>(At(0x75F460))(reinterpret_cast<void*>(service),reinterpret_cast<void*>(event),reinterpret_cast<void*>(network));
@@ -164,7 +181,13 @@ void NativeInitialConfigTick(void* self,U32 container,U32 holder,U32 session,U32
     config_abi::DecodeTrack(static_cast<unsigned short>(Read(round+0xC)),static_cast<unsigned short>(shortKey))!=RxRequest().selected.model) {Log("CONFIG REJECT current session/event graph changed\r\n");return;}
  ConfigPlayer after[direct_grid::Limit]{};
  if(!RevalidateLocalChoice() || !ConfigPlayers(data,roster,database,after) || memcmp(players,after,sizeof(players)) || Read(At(0x147DE90))!=integerKey || Read(At(0x147FC68))!=shortKey ||
-    !ConfigNormalLoadingState(Read(native_components::Find(Read,committedPlayer,At(0x1490690))+0x64)) || NativeStateDescriptor(tree)!=At(0x1490BBC)) {Log("CONFIG REJECT changed native inputs\r\n");return;}
+    (cold_grid::prepared ? !cold_grid::Waiting(tree,session) : !ConfigNormalLoadingState(localState) || NativeStateDescriptor(tree)!=At(0x1490BBC))) {Log("CONFIG REJECT changed native inputs\r\n");return;}
+ if(!grid_spare::Prepare(config.ref.pointer,service,database,data,roster)){
+  Log("CONFIG REJECT spare car preparation\r\n");return;
+ }
+ if(cold_grid::prepared && !cold_grid::Rebind(owner,network,service,prior.ref.pointer,config.ref.pointer)){
+  Log("DIRECT_COLD failed mode\r\n");return;
+ }
  initialConfig=config.ref.pointer;initialConfigService=service;initialConfigCommitted=true;
  sprintf_s(line,"CONFIG verified config=%08x service=%08x count=%u track_model=%d role=%s load_calls=0 race_start_proven=0\r\n",initialConfig,initialConfigService,direct_grid::Count(),RxRequest().selected.model,host?"host":"client");Log(line);
 }

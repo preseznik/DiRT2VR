@@ -18,7 +18,7 @@ void NativeCarCommitTick(void* self) {
  if(owner!=loadOwner || network!=configuredNetwork || container!=searchContainer || holder!=searchHolder || session!=joinedSession || !SelectedCareerLoaded()) {
   carCommitAttempted=1;Log("CAR COMMIT REJECT owner changed\r\n");return;
  }
- if(Read(holder+8)!=2 || !(Read(session+0x6C)&0xff) || Read(session+0x24)!=1 || Read(data)!=At(0x1336248) || Read(root)!=At(0x13359AC)) {
+ if(Read(holder+8)!=2 || !(Read(session+0x6C)&0xff) || !direct_grid::MatchesSlot(Read(session+0x24),false) || Read(data)!=At(0x1336248) || Read(root)!=At(0x13359AC)) {
   if(GetTickCount64()-joinBegan>5000) {carCommitAttempted=1;Log("CAR COMMIT REJECT local player not ready\r\n");}return;
  }
  const U32 vehicleOwner=native_components::Find(Read,root,At(0x1490784));

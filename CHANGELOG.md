@@ -6,15 +6,31 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.3 — 2026-12-20 — Experimental
+
+[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.3)
+
+### Direct multiplayer (Experimental)
+
+- Host a room for two to eight drivers, up to the track’s grid limit. LAN search shows open seats and races in progress. Everyone needs the same Experimental build.
+- Fixed a startup failure when hosting Landrush. Direct now applies the selected event and round count separately and records the actual event and vehicle class in race logs.
+- The host can approve guests during a race. Guests can follow laps, chat and see results, then drive in the next race without reconnecting. Optional in-game chat uses Enter to type and send, and Esc to cancel.
+- To drive mid-race, everyone selects **Mid-race driving** before connecting. Choose a **two-lap stock Rallycross** event and stock cars. New drivers start with zero laps on the running race clock.
+- In an eight-driver race with two vacancies, approve the first replacement and choose **Queue for this race** for the second. If the first guest disconnects during registration, the queued guest can take that car automatically once all six remaining games confirm it is free. If both attempts fail, the host can approve another guest after the car is free again.
+- When a guest disconnects, their car leaves the track and the others keep racing. If a replacement leaves after joining, the host can offer the car again once the remaining games confirm the vacancy. If the host leaves, the other launchers ask their games to close.
+- During startup, the lobby can continue with fewer drivers after a disconnect or game crash. Games already loading may restart. A failed start keeps the lobby, chat and event settings open for another attempt.
+- Direct checks your configuration and career before launch. It recognizes a supported system-link configuration, skips unrelated files beside your save and identifies missing or unreadable records. Choose **Check again** after correcting a problem.
+- Direct prepares shared files, the selected stock track and the grid’s cars on demand. A first two-car Battersea race needs about 4 GB of stock files. Existing caches are reused. The launcher shows file and loading progress.
+- Guests retry an empty LAN search once. Larger groups get more time while loading progresses. The host can shorten car selection when the grid matches. Car loading and logging avoid unnecessary disk writes.
+- The lobby compares grids and reports laps, final laps, totals and finish order. Disconnected drivers and DNFs receive no place. If a game misses a crossing, independent timing evidence can still confirm the order. Conflicting results stay unconfirmed.
+- **Save race logs…** now includes startup and timing problems, car registrations, withdrawals and finish records. See the [multiplayer guide](guide/multiplayer.md) for limitations and reporting instructions.
+- Testing with more than two physical PCs, mid-race driving across PCs, in-game chat and headset driving is still pending.
+
+### Other changes
+
 - **Match cockpit wheel 1:1 (hide driver)** in **Configure driving controls → Wheel rotation…** lets the cockpit wheel follow the full rotation of your wheel in VR and desktop DX11. The option starts off. It hides the driver in cockpit view and keeps your steering sensitivity and force feedback unchanged. Physical wheel testing is pending.
 - **Seat position** pauses single-player driving while the panel is open. Look for **Race paused** and save or cancel to resume. Multiplayer continues while you adjust the seat.
-
-- **Direct multiplayer (Experimental)** now accepts up to eight drivers, including the host, within the selected layout’s starting grid. LAN search shows open seats. The host can remove a guest, and the room tracks each driver’s setup, car, readiness and race status.
-- Direct compares the starting grids and shows finish order in chat when all games agree. Optional **In-game chat** uses Enter to type and send, and Esc to cancel.
-- Direct cancels a stalled start or a start where a driver disconnects. After everyone starts, a guest can leave while the others keep racing. If the host disconnects, each guest’s launcher asks its local game to close.
-- In-game LAN (XLLN) can reuse the host port after a guest times out. Rehosting, larger Direct races, chat, finish order and automatic return still need live checks.
-- **Direct multiplayer (Experimental)** keeps the room, chat and race choices open after a failed start. Drivers can ready up again once their games finish closing. If a guest leaves, the host can welcome another driver with the same event settings.
-- Direct checks the game configuration and career before a race. It accepts a known system-link configuration in the private copy, skips unrelated files beside your save and identifies missing or unreadable save records. Use **Check again** after correcting a problem. Every PC needs the same Experimental build.
+- In-game LAN (XLLN) can reuse the host port after a guest times out. Rehosting still needs live testing.
 
 ## 0.19.0 — 2026-12-12 — Stable
 

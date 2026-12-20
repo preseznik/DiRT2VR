@@ -40,7 +40,8 @@ void NativeInitialLoadAndActivateScopedV2(void* self,U32 container,U32 holder,U3
         // roster, settings and registrations. Activation has its own fresh native service/frame proof.
         if(ledger.phase==Phase::FinalizationBlocked && finalization_v2::state.phase==finalization_v2::Phase::RegisteredBlocked) {
             if(!NativeDriverSettingsReady(game)){loaded_ack_adapter_v2::Reject("selected-profile driving bindings changed");return;}
-            NativeLoadedAckTickV2();
+            if(cold_grid::prepared)cold_grid::Registered();
+            else NativeLoadedAckTickV2();
             NativeActivationTickV2();
             if(!scope.Valid(allocator) || Read(game+0x2250)!=frontend || Read(frontend+8)!=context || Read(frontend+0xC)!=allocator || Read(context+4*index)!=allocator)
                 loaded_ack_adapter_v2::Reject("allocation scope changed across acknowledgement/activation");

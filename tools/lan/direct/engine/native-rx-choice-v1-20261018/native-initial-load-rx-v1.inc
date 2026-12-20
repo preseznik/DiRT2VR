@@ -59,7 +59,7 @@ bool Owners(bool capture) {
     if(s.game!=loadOwner || s.network!=configuredNetwork || Read(s.game+0x2CF0)!=s.network || Read(s.network+0x2174)!=s.container ||
        Read(s.container+0x2450)!=s.holder || Read(s.holder)!=At(0x133549C) || Read(s.holder+0x18)!=s.session || Read(s.holder+0x24)!=s.transport ||
        Read(s.holder+8)!=(s.host?1u:2u) || !Flag(s.holder+0x800,0) || Read(s.transport)!=At(0x135CFC0) || Read(s.transport+8)!=(s.host?1u:2u) ||
-       Read(s.session)!=At(0x1335844) || Read(s.session+0x24)!=(s.host?0u:1u) || Read(s.session+0x1EC)!=s.data || Read(s.data)!=At(0x1336248) ||
+       Read(s.session)!=At(0x1335844) || !direct_grid::MatchesSlot(Read(s.session+0x24),s.host) || Read(s.session+0x1EC)!=s.data || Read(s.data)!=At(0x1336248) ||
        Read(s.data+0x64)!=Read(s.network+0x1004) || Read(s.data+0x68)!=s.network+0x1010 || Read(s.data+0x1024)!=s.tree || Read(s.tree)!=At(0x1335B88) || Read(s.data+0x1028)!=committedPlayer ||
        native_components::Find(Read,s.tree,At(0x14906B0))!=s.event || native_components::Find(Read,s.tree,At(0x1490868))!=s.roster ||
        Read(s.game+0x2DFC)!=s.setup || Read(s.setup)!=At(0x1324A2C) || Read(At(0x1482D8C))!=s.vehicles || Read(s.vehicles)!=At(0x1325688) ||
@@ -72,7 +72,7 @@ bool Owners(bool capture) {
     U32 frame{};if(!NativeFrame(s.allocator,frame) || frame!=s.tickFrame)return false;
     const U32 localState=Read(native_components::Find(Read,committedPlayer,At(0x1490690))+0x64);
     const U32 sessionState=Read(native_components::Find(Read,s.tree,At(0x1490690))+0x64);
-    if(!LocalLoadingState(Read(localState)-base+0x400000,Read(Read(localState))-base+0x400000,
+    if(!cold_grid::prepared && !LocalLoadingState(Read(localState)-base+0x400000,Read(Read(localState))-base+0x400000,
                           NativeStateDescriptor(committedPlayer)-base+0x400000,Read(localState+0x60)&0xffff) ||
        !NativeLoadedSessionState(s.tree,s.session,false) || Read(sessionState+0x58)!=s.session)return false;
     unsigned char modeFlag{};
@@ -91,7 +91,7 @@ bool Configuration(bool capture) {
     if(reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(s.manager),&service.ref,1)!=&service.ref || !service.Valid() || service.ref.pointer!=s.service)return false;
     if(reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(s.service),&config.ref)!=&config.ref || !config.Valid() || config.ref.pointer!=s.config)return false;
     const U32 begin=Read(s.config+0x20),end=Read(s.config+0x24);
-    if(!Ptr(begin,direct_grid::Bytes()) || end!=begin+direct_grid::Bytes() || Read(s.config+0x3C)!=s.database || Read(s.service+0x3C)!=static_cast<U32>(RxRequest().selected.model))return false;
+    if(!grid_spare::Valid(s.config) || !Ptr(begin,direct_grid::PhysicalBytes()) || end!=begin+direct_grid::PhysicalBytes() || Read(s.config+0x3C)!=s.database || Read(s.service+0x3C)!=static_cast<U32>(RxRequest().selected.model))return false;
     const U32 kind=Read(s.config+0x40),track=Read(s.config+0x78);int trackId{};
     if(!ConfigRowId(s.database,"track_model",track,trackId) || trackId!=RxRequest().selected.model)return false;
     if(capture){s.configKind=kind;s.trackRow=track;}else if(s.configKind!=kind || s.trackRow!=track)return false;
@@ -110,6 +110,11 @@ bool Configuration(bool capture) {
         if(capture){s.entries[i]=entry.ref.pointer;s.nativeIds[i]=id;s.liveries[i]=livery;s.identities[i]=players[p].identity;s.players[i]=players[p];}
         else if(s.entries[i]!=entry.ref.pointer || s.nativeIds[i]!=id || s.liveries[i]!=livery || s.identities[i]!=players[p].identity ||
                 s.players[i].root!=players[p].root || s.players[i].vehicle!=players[p].vehicle || s.players[i].record!=players[p].record)return false;
+    }
+    if(direct_grid::reserved){
+        const unsigned spareIndex=grid_spare::index;
+        if(capture){s.entries[spareIndex]=grid_spare::entry;s.nativeIds[spareIndex]=grid_spare::Target();s.liveries[spareIndex]=grid_spare::livery;}
+        if(s.entries[spareIndex]!=grid_spare::entry || s.nativeIds[spareIndex]!=grid_spare::Target() || s.liveries[spareIndex]!=grid_spare::livery)return false;
     }
     const U32 key=Read(At(0x147DE90)),shortKey=Read(At(0x147FC68)),round=s.event+0xA4;
     if(!(Read(At(0x147DE98))&1) || !(Read(At(0x147FC70))&1) || Read(s.event)!=At(0x13366EC) || Read(s.event+0x58)!=Read(s.data+0x64) || Read(s.event+0x5C)!=s.network+0x1010 || Read(s.event+0x1B4)!=key ||

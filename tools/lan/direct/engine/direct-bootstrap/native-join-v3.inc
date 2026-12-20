@@ -28,7 +28,13 @@ void NativeJoinTick(void* self) {
   unsigned long long localXuid{};U32 localInstance{};
   if(!NativeLocalIdentity(localXuid,localInstance) || localXuid==hostXuid || localInstance==native_peer_address::Instance(joinAddress) || !PeerIdentitySignatures()) {joinStopped=true;Log("JOIN REJECT self identity or loaded code\r\n");return;}
   native_join_guard::Selection selected{};
-  if(!native_join_guard::Select(Read,base,container,joinKeyLow,joinKeyHigh,joinAddress,selected) || selected.model!=searchModel) {joinStopped=true;Log("JOIN REJECT no consistent genuine native host identity\r\n");return;}
+  if(!native_join_guard::Select(Read,base,container,joinKeyLow,joinKeyHigh,joinAddress,selected) || selected.model!=searchModel) {
+   joinStopped=true;
+   char reason[96]{};
+   sprintf_s(reason,"JOIN REJECT no consistent genuine native host identity check=%s\r\n",selected.rejection ? selected.rejection : "model");
+   Log(reason);
+   return;
+  }
   const U32 allocator=Read(network+0x100C);NativeAllocationScope scope(allocator);if(!scope.Valid(allocator)) {joinStopped=true;Log("JOIN REJECT allocator\r\n");return;}
   static constexpr char name[]="Stage1Direct",empty[]="";joinBegan=GetTickCount64();
   char line[300]{};sprintf_s(line,"JOIN CALL native-record container=%08x model=%08x record=%08x aliases=%u thread=%lu menu_calls=0\r\n",container,selected.model,selected.record,selected.aliases,GetCurrentThreadId());Log(line);
@@ -42,7 +48,9 @@ void NativeJoinTick(void* self) {
  if(session)joinedSession=session;if(transport)joinedTransport=transport;
  const auto now=GetTickCount64();
  if(state!=joinedLastState || now-joinLogAt>5000) {char line[350]{};sprintf_s(line,"JOIN observe elapsed=%llu state=%d session=%08x transport=%08x transport_state=%u active=%u role=%u data=%08x cancel=%u\r\n",now-joinBegan,state,session,transport,Read(transport+8),Read(session+0x6C)&255,Read(session+0x24),data,Read(holder+0x800)&255);Log(line);joinedLastState=state;joinLogAt=now;}
- if(!joinObservedReady && state==2 && transport && Read(transport+8)==2 && session && (Read(session+0x6C)&255) && Read(session+0x24)==1 && Read(data)==At(0x1336248) && !(Read(holder+0x800)&255)) {joinObservedReady=true;Log("JOIN native client completion observed; race_start=0 current_race_admission=0\r\n");}
+ if(!joinObservedReady && state==2 && transport && Read(transport+8)==2 && session && (Read(session+0x6C)&255) && Read(data)==At(0x1336248) && !(Read(holder+0x800)&255)) {
+  if(!direct_grid::BindGuestSlot(Read(session+0x24))){joinStopped=true;Log("JOIN REJECT guest slot outside grid\r\n");return;}
+  joinObservedReady=true;Log("JOIN native client completion observed; race_start=0 current_race_admission=0\r\n");}
  if(state==0 || state==-16 || state==-11 || state==-10 || state==-9 || (Read(holder+0x800)&255)) {joinStopped=true;Log("JOIN native failure or teardown; no retry\r\n");}
  if(!joinObservedReady && now-joinBegan>45000) {joinStopped=true;Log("JOIN completion timeout; no synthetic completion\r\n");}
 }

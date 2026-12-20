@@ -4,9 +4,9 @@ using System.Text;
 
 namespace DiRT2VR.Multiplayer;
 
-public sealed record DiscoveredLobby(string Name, IPAddress Address, int Players, int Capacity)
+public sealed record DiscoveredLobby(string Name, IPAddress Address, int Players, int Capacity, bool Racing = false)
 {
-    public override string ToString() => $"{Players}/{Capacity} · {Name} ({Address})";
+    public override string ToString() => (Racing ? "Racing · " : "")+$"{Players}/{Capacity} · {Name} ({Address})";
 }
 
 public static class DirectDiscovery
@@ -14,7 +14,9 @@ public static class DirectDiscovery
     const int QuerySize = 24;
     static readonly byte[] Query = "D2VRDRQ2"u8.ToArray(), Reply = "D2VRDRH2"u8.ToArray();
 
-    internal static async Task AdvertiseAsync(string name, Func<Grid?> advertised, CancellationToken token)
+    internal sealed record Listing(int Players, int Capacity, bool Racing);
+
+    internal static async Task AdvertiseAsync(string name, Func<Listing?> advertised, CancellationToken token)
     {
         try
         {
@@ -29,7 +31,8 @@ public static class DirectDiscovery
                     !LobbyConnection.IsPrivate(request.RemoteEndPoint.Address)) continue;
                 if (advertised() is not { } grid) continue;
                 request.Buffer.AsSpan(8).CopyTo(response.AsSpan(8));
-                response[QuerySize]=(byte)grid.Drivers.Length;
+                // Old browsers discard counts above capacity.
+                response[QuerySize]=(byte)(grid.Players | (grid.Racing ? 0x80 : 0));
                 response[QuerySize+1]=(byte)grid.Capacity;
                 await socket.SendAsync(response.AsMemory(), request.RemoteEndPoint, token).ConfigureAwait(false);
             }
@@ -74,10 +77,10 @@ public static class DirectDiscovery
                 if (peer.Port != LobbyConnection.Port || !LobbyConnection.IsPrivate(peer.Address) ||
                     data.Length <= QuerySize+2 || data.Length > QuerySize + 128 || !data.AsSpan().StartsWith(Reply) ||
                     !data.AsSpan(8, 16).SequenceEqual(query.AsSpan(8))) continue;
-                int players=data[QuerySize], capacity=data[QuerySize+1];
+                int players=data[QuerySize]&0x7f, capacity=data[QuerySize+1];
                 if (players<1 || players>=capacity || capacity>Grid.Limit) continue;
                 var name = Encoding.UTF8.GetString(data, QuerySize+2, data.Length-QuerySize-2);
-                if (LobbyConnection.ValidText(name, 32)) found[peer.Address] = new(name,peer.Address,players,capacity);
+                if (LobbyConnection.ValidText(name, 32)) found[peer.Address] = new(name,peer.Address,players,capacity,(data[QuerySize]&0x80)!=0);
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }

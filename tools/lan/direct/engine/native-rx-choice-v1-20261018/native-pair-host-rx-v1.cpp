@@ -49,8 +49,8 @@ void Log(const char* text) {
     DWORD written{};char line[2048]{};
     const int size=_snprintf_s(line,sizeof(line),_TRUNCATE,"[tick=%llu thread=%lu] %s",GetTickCount64(),GetCurrentThreadId(),text);
     if(size<0)return;
+    // The launcher reads the shared file cache. Do not wait for a disk flush on the game thread.
     WriteFile(logFile,line,static_cast<DWORD>(size),&written,nullptr);
-    FlushFileBuffers(logFile);
 }
 LONG CALLBACK RecordFault(EXCEPTION_POINTERS* fault) {
     if (fault && fault->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
@@ -127,6 +127,7 @@ void NativeCarCommitTick(void* self);
 void NativeReadyTick(void* self);
 void NativeLobbyTick(void* self);
 void RoundCarTick(void* self);
+namespace grid_stage {void Observe(U32);}
 void InitialConfigTick(void* self);
 bool LobbySignatures();
 bool ReadySignatures();
@@ -220,7 +221,10 @@ void __fastcall BeforeUpdate(void* self, void*) {
 void RoundCarTick(void* self) {NativeRoundCarTick(self,hostContainer,hostHolder,hostSession,hostTransport,true);}
 #include "../direct-bootstrap/native-config-code-guards-v2.inc"
 #include "native-initial-config-rx-v1.inc"
-void InitialConfigTick(void* self){NativeInitialConfigTick(self,hostContainer,hostHolder,hostSession,hostTransport,true);}
+#include "../direct-bootstrap/native-selection-wait.inc"
+void InitialConfigTick(void* self){
+    grid_stage::Observe(hostSession);
+    NativeInitialConfigTick(self,hostContainer,hostHolder,hostSession,hostTransport,true);}
 #include "../direct-bootstrap/native-resource-observer-adapter-v1.inc"
 bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[direct_grid::Limit],bool afterAck);
 bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck);
@@ -235,6 +239,20 @@ bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck);
 #include "../combined-noop-scope-20261018/frame-combined-noop-v1.inc"
 #include "../nd2-buffer-observer-20261018/nd2-buffer-observer-v1.inc"
 #include "../direct-bootstrap/native-race-hud.inc"
+#include "../direct-bootstrap/live-entry/signatures.inc"
+#include "../direct-bootstrap/live-entry/stage.inc"
+#include "../direct-bootstrap/live-entry/record.inc"
+#include "../direct-bootstrap/live-entry/bind.inc"
+#include "../direct-bootstrap/live-entry/retire.inc"
+// Hosts never switch from a joining lobby into a running session.
+namespace cold_grid {
+bool Player(U32,U32){return false;}
+bool Waiting(U32,U32){return false;}
+bool Prior(U32,U32,U32,U32,ConfigRef&){return false;}
+bool Rebind(U32,U32,U32,U32,U32){return false;}
+void Registered(){}
+}
+
 void InitialLoadJob(void* self) {
     if(!armed || !initialConfigCommitted || holdFailed || !CoreInitializationReady())return;
     initial_load_v2::Permit permit{};
@@ -248,6 +266,10 @@ void InitialLoadJob(void* self) {
     permit.nativeQueuesAdvancing=coreReady!=0 && coreObserved==7 && holdCalls>1;
     NativeInitialLoadAndActivateScopedV2(self,hostContainer,hostHolder,hostSession,hostTransport,true,permit);
     direct_race_hud::Tick(self);
+    if(live_entry::channel){
+        grid_stage::Park();
+        grid_stage::Recycle();
+    }
     query_retirement_live::AfterNativeStartup();
     frame_observer::AfterNativeStartup();
     vehicle_processor_live::AfterNativeStartup();
@@ -298,11 +320,14 @@ extern "C" DWORD WINAPI StartBootstrap(void*) {
     char line[200]{};
     sprintf_s(line, "START pid=%lu setup_thread=%lu image=%08x menu_calls=0 race_calls=0\r\n", GetCurrentProcessId(), setupThread, base);
     Log(line);
-    sprintf_s(line,"RX_REQUEST race=1 class=1 rounds=1 track=%d location=%d laps=%d collision=0 defaulted=%u\r\n",RxRequest().selected.model,RxRequest().selected.location,RxLaps(),unsigned(RxRequest().defaulted));Log(line);
+    sprintf_s(line,"RX_REQUEST race=%d class=%d rounds=1 track=%d location=%d laps=%d collision=0 defaulted=%u\r\n",
+              RxRequest().race,RxRequest().vehicleClass,RxRequest().selected.model,RxRequest().selected.location,RxLaps(),unsigned(RxRequest().defaulted));Log(line);
     sprintf_s(line,"CHOICE immutable request vehicle=%d defaulted=%u\r\n",vehicleRequest.vehicle,unsigned(vehicleRequest.defaulted));Log(line);
     if (MH_Initialize() != MH_OK || MH_CreateHook(reinterpret_cast<void*>(At(0x737CB0)), reinterpret_cast<void*>(BeforeUpdate), reinterpret_cast<void**>(&original)) != MH_OK) return 18;
     // Never unload the library or trampoline while native callbacks can run.
+    if (!live_entry::Open(true) || !grid_lines::Install()) return 19;
     if (!direct_distance_rule::Install()) return 19;
+    if (!direct_selection::Install()) Log("DIRECT_SELECTION original window retained\r\n");
     if (MH_CreateHook(reinterpret_cast<void*>(At(0x577DE0)),reinterpret_cast<void*>(HoldFrontendUpdate),reinterpret_cast<void**>(&originalFrontendUpdate))!=MH_OK || !InstallSaveHooks() || !nd2_observer::Install() || MH_CreateHook(reinterpret_cast<void*>(At(0xC95FB0)),reinterpret_cast<void*>(ObserveBinding),reinterpret_cast<void**>(&originalBind))!=MH_OK || MH_EnableHook(MH_ALL_HOOKS) != MH_OK) return 19;
     InterlockedExchange(&armed, 1);
     return 0;

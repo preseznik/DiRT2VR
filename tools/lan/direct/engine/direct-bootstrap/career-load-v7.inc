@@ -44,6 +44,34 @@ bool CareerSignatures() {
         trace::ReadableEqual(reinterpret_cast<void*>(At(0x448340)),destroy,sizeof(destroy));
 }
 void Write(U32 p,U32 value) { *reinterpret_cast<U32*>(p)=value; }
+// The game allocates a fresh 0x160-byte handler and constructs it before
+// publishing it to the game owner. Its constructor leaves the request
+// context at +158 untouched. Initialise only that fresh, still private field.
+using CareerConstructor=void*(__thiscall*)(void*,U32,U32,U32,U32);
+CareerConstructor constructCareer{};
+void* __fastcall NewCareerHandler(void* self,void*,U32 allocator,U32 service,U32 a,U32 b) {
+    const U32 handler=reinterpret_cast<U32>(self);
+    const bool fresh=reinterpret_cast<U32>(_ReturnAddress())==At(0x764C62) && !a && !b && !careerPhase;
+    const U32 unused=fresh ? Read(handler+0x158) : 0;
+    void* result=constructCareer(self,allocator,service,a,b);
+    if(unused && result==self && Read(handler)==At(0x12F1320) &&
+       Read(handler+0x150)==At(0x1375B40) && !(Read(handler+0x15C)&0xffff) &&
+       Read(handler+0x158)==unused) {
+        Write(handler+0x158,0);
+        Log("CAREER initialized fresh context\r\n");
+    }
+    return result;
+}
+bool InstallCareerConstructor() {
+    constexpr unsigned char ctor[]{0x8B,0x44,0x24,0x10,0x8B,0x54,0x24,8,0x56,0x50};
+    constexpr unsigned char caller[]{0x6A,1,0x68,0x60,1,0,0,0x8B,0xCB,0xFF,0xD2,0x8B,0xE8,0x33,0xFF,
+                                    0x3B,0xEF,0x74,0x12,0x57,0x57,0xE8,0x27,0xF9,0x47,0,0x50,0x53,0x8B,0xCD,0xE8,0x2E,0xCB,0xCF,0xFF,0xEB,2,0x33,0xC0,
+                                    0x8D,0x8C,0x24,0xBC,1,0,0,0x89,0x86,0x8C,0x22,0,0};
+    return trace::ReadableEqual(reinterpret_cast<void*>(At(0x461790)),ctor,sizeof(ctor)) &&
+        trace::ReadableEqual(reinterpret_cast<void*>(At(0x764C3F)),caller,sizeof(caller)) &&
+        MH_CreateHook(reinterpret_cast<void*>(At(0x461790)),reinterpret_cast<void*>(NewCareerHandler),
+                      reinterpret_cast<void**>(&constructCareer))==MH_OK;
+}
 void Byte(U32 p,unsigned char value) { *reinterpret_cast<unsigned char*>(p)=value; }
 bool Text(U32 p,char* out,size_t size) {
     if(p<0x10000 || p>0x7fff0000) return false;
@@ -96,9 +124,23 @@ void CareerTick(void* self) {
         Log("CAREER REJECT thread allocator scope unavailable\r\n");InterlockedExchange(&careerPhase,3);return;
     }
     if(phase==1) {
-        char scopeLine[160]{};sprintf_s(scopeLine,"CAREER allocator_scope thread=%lu slot=%u previous=%08x owned_allocator=%08x\r\n",GetCurrentThreadId(),nativeScope.slot,nativeScope.previous,allocator);Log(scopeLine);
-        if(Read(sdu+0x54)!=0 || (Read(handler+0x158)!=0 && Read(handler+0x158)!=context)) {
-            Log("CAREER REJECT busy or handler already owned\r\n");InterlockedExchange(&careerPhase,3);return;
+        // Wait only before submitting our load. Do not pump another operation
+        // or take over another context. Every callback rechecks ownership.
+        static ULONGLONG busySince{};
+        if(!busySince) {
+            char scopeLine[160]{};sprintf_s(scopeLine,"CAREER allocator_scope thread=%lu slot=%u previous=%08x owned_allocator=%08x\r\n",GetCurrentThreadId(),nativeScope.slot,nativeScope.previous,allocator);Log(scopeLine);
+        }
+        const auto now=GetTickCount64();
+        const U32 bound=Read(handler+0x158);
+        if(bound && bound!=context) {
+            Log("CAREER REJECT handler already owned\r\n");InterlockedExchange(&careerPhase,3);return;
+        }
+        if(busySince && now-busySince>=2000) {
+            Log("CAREER REJECT busy timeout\r\n");InterlockedExchange(&careerPhase,3);return;
+        }
+        if(Read(sdu+0x54)!=0) {
+            if(!busySince){busySince=now;Log("CAREER wait busy\r\n");}
+            return;
         }
         loadHelper=helper;loadOwner=owner;loadSdu=sdu;loadProfile=profile;loadHandler=handler;loadControl=control;loadContext=context;
         ProfileIdentity("before");

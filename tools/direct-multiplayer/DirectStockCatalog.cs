@@ -11,6 +11,8 @@ public static class DirectStockCatalog
     public static IReadOnlyDictionary<int, RallycrossChoice> Tracks { get; }
     public static IReadOnlyDictionary<int, RallycrossChoice> Cars { get; }
     internal static IReadOnlySet<string> StockCarCodes { get; }
+    internal static IReadOnlyDictionary<int, string> CarCodes { get; }
+    internal static IReadOnlyDictionary<int, string> TrackFolders { get; }
     internal static IReadOnlyDictionary<string, string> CarDisciplines { get; }
 
     static DirectStockCatalog()
@@ -18,6 +20,7 @@ public static class DirectStockCatalog
         using var stream = typeof(DirectStockCatalog).Assembly.GetManifestResourceStream("RaceCatalog")!;
         using var catalog = JsonDocument.Parse(stream);
         var tracks = new Dictionary<int, RallycrossChoice>();
+        var folders = new Dictionary<int, string>();
         RallycrossChoice? prototype = null;
         foreach (var entry in catalog.RootElement.GetProperty("Tracks").EnumerateArray())
         {
@@ -30,11 +33,15 @@ public static class DirectStockCatalog
                 continue;
             }
             int id = int.Parse(key, NumberStyles.None, CultureInfo.InvariantCulture);
+            folders.Add(id, $"tracks/{entry.GetProperty("Country").GetString()}/{entry.GetProperty("Track").GetString()}/");
             tracks.Add(id, new(id, label, Circuit: circuit, Discipline: entry.GetProperty("Event").GetString()));
         }
         Prototype = prototype ?? throw new InvalidDataException("Missing prototype layout in the Race/Practice catalog.");
         Tracks = tracks;
+        TrackFolders = folders;
         var cars = catalog.RootElement.GetProperty("Cars");
+        CarCodes = cars.EnumerateArray().ToDictionary(entry => entry.GetProperty("VehicleId").GetInt32(),
+            entry => entry.GetProperty("Code").GetString()!);
         CarDisciplines = cars.EnumerateArray().ToDictionary(entry => entry.GetProperty("Code").GetString()!,
             entry => entry.GetProperty("Event").GetString()!, StringComparer.Ordinal);
         StockCarCodes = CarDisciplines.Keys.ToHashSet(StringComparer.Ordinal);

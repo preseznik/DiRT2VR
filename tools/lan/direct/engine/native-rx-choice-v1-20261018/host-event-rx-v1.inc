@@ -81,8 +81,11 @@ void NativeEventTick(void* self) {
  }
  using SetEvent=void(__thiscall*)(void*,int,bool);
  using SetRound=void(__thiscall*)(void*,int);
- const U32 eventMethods[]{0x854640,0x854680,0x8546C0,0x854700};const int eventValues[]{request.race,1,0,request.vehicleClass};
- for(unsigned i=0;i<4;++i) reinterpret_cast<SetEvent>(At(eventMethods[i]))(reinterpret_cast<void*>(event),eventValues[i],false);
+ const auto setEvent=[&](U32 method,int value){reinterpret_cast<SetEvent>(At(method))(reinterpret_cast<void*>(event),value,false);};
+ setEvent(native_event_contract::SetRoundCount,rx_choice_v1::Rounds);
+ setEvent(native_event_contract::SetEventRace,request.race);
+ setEvent(native_event_contract::SetTeams,rx_choice_v1::Teams);
+ setEvent(native_event_contract::SetVehicleClass,request.vehicleClass);
  const U32 roundMethods[]{0x5F94C0,0x5F94E0,0x5F9500,0x5F9520,0x5F9540};const int roundValues[]{request.race,request.selected.model,request.selected.location,RxLaps(),0};
  for(unsigned i=0;i<5;++i) reinterpret_cast<SetRound>(At(roundMethods[i]))(reinterpret_cast<void*>(round),roundValues[i]);
  if(integer(event+0x64)!=request.race || integer(event+0x68)!=1 || integer(event+0x6C)!=0 || integer(event+0x74)!=request.vehicleClass || integer(round+8)!=request.race ||

@@ -4,7 +4,7 @@
 #include "native-peer-address-v1.h"
 namespace native_join_guard {
 using U32=std::uint32_t;
-struct Selection {U32 model{},record{},count{},aliases{};};
+struct Selection {U32 model{},record{},count{},aliases{};const char* rejection{};};
 namespace detail {
 // C94AE0 copies each complete 24-byte property entry. Compare conservatively,
 // including opaque entry words; never reinterpret or invent missing properties.
@@ -47,38 +47,45 @@ template<class Reader> bool ReadPayload(Reader read,U32 record,Payload& p) {
 // Caller retains same-thread ownership, loaded-code guards and search lifetime.
 template<class Reader> bool Select(Reader read,U32 base,U32 container,U32 keyLow,U32 keyHigh,const native_peer_address::Token& target,Selection& out) {
  out={};const auto at=[&](U32 va){return base+va-0x400000;};
+ // Only expose the failed check. Never include a record or any of its values.
+ out.rejection="state";
+ const auto reject=[&](const char* reason){out.rejection=reason;return false;};
  if(!native_peer_address::Valid(target))return false;
  if(container<0x10000 || container>0x7fffd000 || !(keyLow|keyHigh) || read(container)!=at(0x13364EC))return false;
  const U32 searcher=container+0x2460,holder=read(container+0x2450),model=read(searcher+0x34),transport=read(searcher+0x2C);
  if(read(searcher)!=at(0x135D120) || read(searcher+0xC)!=0 || (read(searcher+0x10)&255) || (read(searcher+0x54)&255) || read(transport)!=at(0x135CFC0) || read(transport+8)!=0 || read(holder)!=at(0x133549C) || read(holder+8)!=0 || read(holder+0x18) || read(holder+0x24) || (read(holder+0x800)&255))return false;
  if(read(searcher+4)<0x10000 || read(searcher+8)<0x10000 || model<0x10000 || model>0x7fffff00 || read(model)!=container+0x1E20 || read(model+4)!=read(searcher+4) || read(model+8)!=read(searcher+8) || read(model+12)!=0 || read(model+0x70)!=model+0x80 || read(model+0x74)!=20)return false;
- const U32 count=read(model+0x78);if(!count || count>20)return false;
+ const U32 count=read(model+0x78);if(!count || count>20)return reject("count");
  U32 selected{},aliases{},seen[20]{};bool matched[20]{};
  detail::Payload selectedPayload{};
  for(U32 pass=0;pass<2;++pass) {
   U32 passAliases{};
   for(U32 i=0;i<count;++i) {
    const U32 record=read(model+0x80+i*4);
-   if(record<0x10000 || record>0x7ffff920 || read(record)!=at(0x13357C0) || read(record+0x10)!=0 || read(record+0x30)!=read(container+0x1E20))return false;
-   if(pass) {if(record!=seen[i])return false;}
-   else {for(U32 j=0;j<i;++j)if(seen[j]==record)return false;seen[i]=record;}
+   if(record<0x10000 || record>0x7ffff920 || read(record)!=at(0x13357C0) || read(record+0x10)!=0 || read(record+0x30)!=read(container+0x1E20))return reject("record");
+   if(pass) {if(record!=seen[i])return reject("changed");}
+   else {for(U32 j=0;j<i;++j)if(seen[j]==record)return reject("duplicate");seen[i]=record;}
    native_peer_address::Token address{};
-   if(!native_peer_address::ReadToken(read,record+0x668,address))return false;
+   if(!native_peer_address::ReadToken(read,record+0x668,address))return reject("peer");
    const bool matches=address==target;
    // Same routing identity with conflicting advertised XNADDR is not an alias.
-   if(!matches && native_peer_address::Instance(address)==native_peer_address::Instance(target) && address[36]==target[36] && address[37]==target[37])return false;
-   if(pass && matches!=matched[i])return false;
+   if(!matches && native_peer_address::Instance(address)==native_peer_address::Instance(target) && address[36]==target[36] && address[37]==target[37])return reject("conflict");
+   if(pass && matches!=matched[i])return reject("changed");
    if(!pass)matched[i]=matches;
    if(!matches)continue;
-   if(read(record+0x698)!=keyLow || read(record+0x69C)!=keyHigh)return false;
-   detail::Payload payload{};if(!detail::ReadPayload(read,record,payload))return false;
+   if(read(record+0x698)!=keyLow || read(record+0x69C)!=keyHigh)return reject("key");
+   detail::Payload payload{};if(!detail::ReadPayload(read,record,payload))return reject("payload");
    if(!selected){selected=record;selectedPayload=payload;}
-   else if(!(payload==selectedPayload))return false;
+   else if(!(payload==selectedPayload)) {
+    if(payload.slots!=selectedPayload.slots)return reject("slots");
+    if(payload.propertyCount!=selectedPayload.propertyCount || payload.properties!=selectedPayload.properties)return reject("properties");
+    return reject("identity");
+   }
    ++passAliases;
   }
-  if(!selected || !passAliases || (pass && passAliases!=aliases))return false;
+  if(!selected || !passAliases || (pass && passAliases!=aliases))return reject(pass ? "changed" : "missing");
   aliases=passAliases;
-  if(read(searcher+0x34)!=model || read(searcher+0xC)!=0 || read(model+0x78)!=count || read(container+0x2450)!=holder || read(holder+8)!=0 || read(holder+0x18) || read(holder+0x24) || (read(holder+0x800)&255))return false;
+  if(read(searcher+0x34)!=model || read(searcher+0xC)!=0 || read(model+0x78)!=count || read(container+0x2450)!=holder || read(holder+8)!=0 || read(holder+0x18) || read(holder+0x24) || (read(holder+0x800)&255))return reject("changed");
  }
  out={model,selected,count,aliases};return true;
 }

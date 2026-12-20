@@ -1,4 +1,5 @@
 #pragma once
+#include "../direct-bootstrap/direct-grid.h"
 #include <cstdint>
 #include <cstddef>
 #include "native-lan-session-mode-guards-v1.h"
@@ -106,12 +107,12 @@ template<class Read> Status Evaluate(Read source,const Context& c,Plan& out) {
  Snapshot<Read> memory(source);const auto read=[&](U32 p){return memory(p);};
  const auto find=[&](U32 root,U32 key){return native_components::Find(read,root,at(key));};
  const U32 container=read(c.network+0x2174),holder=read(container+0x2450),transport=read(holder+0x24);
- const U32 role=c.client?1u:0u,connected=c.client?2u:1u;
+ const U32 connected=c.client?2u:1u;
  if(read(c.updateTask+0x2CF0)!=c.network || read(c.network)!=at(0x1336604) ||
     read(container)!=at(0x13364EC) || read(holder)!=at(0x133549C) || read(holder+4)!=at(0x1335474) ||
     read(holder+0x18)!=c.session || read(c.session)!=at(0x1335844) ||
     read(c.session+4)!=at(0x1335808) || read(c.session+8)!=at(0x1335800) ||
-    read(c.session+0x24)!=role || read(c.session+0x1EC)!=c.data ||
+    !direct_grid::MatchesSlot(read(c.session+0x24),!c.client) || read(c.session+0x1EC)!=c.data ||
     read(transport)!=at(0x135CFC0) || read(c.data)!=at(0x1336248) ||
     read(c.data+0x1028)!=c.player || (read(holder+0x800)&255))return Status::Rejected;
  if(read(holder+8)!=connected || read(transport+8)!=connected || !(read(c.session+0x6C)&255))return Status::WaitForTransport;

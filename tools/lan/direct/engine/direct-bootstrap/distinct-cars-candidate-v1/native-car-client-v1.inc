@@ -24,7 +24,7 @@ void NativeCarTick(void* self) {
  const U32 owner=reinterpret_cast<U32>(self),network=Read(owner+0x2CF0),container=Read(network+0x2174),holder=Read(container+0x2450);
  const U32 session=Read(holder+0x18),transport=Read(holder+0x24),data=Read(session+0x1EC),tree=Read(data+0x1024);
  if(owner!=loadOwner || network!=configuredNetwork || container!=searchContainer || holder!=searchHolder || session!=joinedSession || transport!=joinedTransport ||
-    Read(holder+8)!=2 || Read(transport+8)!=2 || !(Read(session+0x6C)&0xff) || Read(session+0x24)!=1 ||
+    Read(holder+8)!=2 || Read(transport+8)!=2 || !(Read(session+0x6C)&0xff) || !direct_grid::MatchesSlot(Read(session+0x24),false) ||
     Read(data)!=At(0x1336248) || Read(tree)!=At(0x1335B88) || !SelectedCareerLoaded()) {Log("CAR REJECT completed client graph\r\n");return;}
  const U32 event=native_components::Find(Read,tree,At(0x14906B0));
  const U32 provider=Read(event+0x5C),key=Read(At(0x147DE90));

@@ -16,8 +16,11 @@ public class DirectRace
     private volatile string? exitReason;
     internal int LocalIndex { get; set; } = -1;
     internal string[] GuestAddresses { get; set; } = [];
+    internal int[] VacantIndices { get; set; } = [];
     internal DirectRaceProgress Progress { get; private set; } = new();
+    internal void InitializeProgress(Grid grid) => Progress = new(grid.RequiredLaps,grid.Drivers.Length);
     internal Action? LocalResultReady { get; set; }
+    internal Action<DirectLapProgress>? LapChanged { get; set; }
     internal Action<string>? SendChat { get; set; }
     readonly Queue<string> messages=new();
     internal void ShowChat(string line)
@@ -30,10 +33,49 @@ public class DirectRace
         }
     }
     internal bool RecordLapTelemetry { get; set; }
+    internal bool ShortNetworkWait { get; init; }
     internal Action<ProcessStartInfo,string>? ConfigureVr { get; set; }
     internal string? LayoutInstallRoot { get; set; }
     internal string? RunDirectory { get; set; }
     internal string GridReceipt { get; set; } = "";
+    internal DirectGridReceipt? InitialGrid { get; set; }
+    internal StartupExit Startup { get; set; }
+    internal string ExitChannel { get; } = Guid.NewGuid().ToString("N");
+    internal DirectEntryGate? EntryGate { get; set; }
+    internal bool CheckEntryRoster { get; set; }
+    internal bool LiveEntry { get; set; }
+
+    // The local game checks the original player identities and clock rows.
+    // Never reuse a previous attempt's signal or accept a different grid size.
+    internal async Task WaitForRosterAsync(int count,CancellationToken cancel)
+    {
+        if (!OperatingSystem.IsWindows() || !CheckEntryRoster || count is <2 or >Grid.Limit)
+            throw new IOException("This game cannot confirm its current drivers.");
+        using var clean=new EventWaitHandle(false,EventResetMode.ManualReset,
+            $@"Local\DiRT2VR-Roster-{ExitChannel}-{count}",out var created);
+        if (!created) throw new IOException("A previous driver check is still active.");
+        var elapsed=Stopwatch.StartNew();
+        while (!clean.WaitOne(0))
+        {
+            if (elapsed.Elapsed>=TimeSpan.FromSeconds(15))
+                throw new IOException("DiRT 2 could not confirm the original drivers in time.");
+            await Task.Delay(50,cancel);
+        }
+        cancel.ThrowIfCancellationRequested();
+    }
+
+    // The local provider owns these events for one game only. If it has
+    // already closed or is unavailable, the native disconnect still applies.
+    internal static bool SignalGameClosed(string channel,char ordinal)
+    {
+        if (!OperatingSystem.IsWindows() || !Guid.TryParseExact(channel,"N",out _) || ordinal is <'1' or >'8') return false;
+        try
+        {
+            if (!EventWaitHandle.TryOpenExisting($@"Local\DiRT2VR-Closed-{channel}-{ordinal}",out var signal)) return false;
+            using (signal) return signal.Set();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
     internal string? PreparedGrid { get; set; }
     internal bool ReturnRequested => returnRequested;
     internal void RequestExit(string reason)
@@ -73,22 +115,27 @@ public class DirectRace
             hashes.Add(hash);
         }
         // Lobby messages can change between builds that use the same native race libraries.
-        return $"D2DIRECT17-{typeof(DirectRoom).Module.ModuleVersionId:N}/" + string.Join("/",hashes);
+        return $"D2DIRECT21-{typeof(DirectRoom).Module.ModuleVersionId:N}/" + string.Join("/",hashes);
     }
 
     // A Windows mutex must be released on its acquiring thread. Keep it through
     // preparation, the launch barrier, and the owned game's entire lifetime.
     public virtual Task<int?> RunAsync(string gameRoot, string packageRoot, string userRoot, bool host, Grid grid, IPAddress peer,
                          Action<string> status, Action prepared, Action<string> ticketReady, CancellationToken cancel, Action? started = null)
-        => Task.Factory.StartNew(() => Run(gameRoot,packageRoot,userRoot,host,grid,peer,status,prepared,ticketReady,cancel,started),
-                                 cancel,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+    {
+        // Cancellation before launch leaves no game to close. Once the wrapper
+        // starts, only an observed clean shutdown can permit a smaller grid.
+        Startup=StartupExit.Interrupted;
+        return Task.Factory.StartNew(() => Run(gameRoot,packageRoot,userRoot,host,grid,peer,status,prepared,ticketReady,cancel,started),
+                                     cancel,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+    }
 
     private int? Run(string stockRoot, string packageRoot, string userRoot, bool host, Grid grid, IPAddress peer,
                      Action<string> status, Action prepared, Action<string> ticketReady, CancellationToken cancel, Action? started)
     {
         if (!grid.CanStart || !Grid.ValidLaps(grid.Laps) || !LobbyConnection.IsPrivate(peer))
             throw new IOException("The Direct starting grid is incomplete.");
-        Progress = new DirectRaceProgress(grid.RequiredLaps,grid.Drivers.Length);
+        InitializeProgress(grid);
         using var guard = new Mutex(false,@"Global\DiRT2VR.Session");
         bool held;
         try { held = guard.WaitOne(0); } catch (AbandonedMutexException) { held = true; }
@@ -120,7 +167,7 @@ public class DirectRace
             }
             finally { File.Delete(temp); }
             var config = Path.Combine(run,"xlln.ini");
-            var peers = BroadcastAddresses(host,peer,GuestAddresses,LocalIndex,grid.Drivers.Length);
+            var peers = BroadcastAddresses(host,peer,GuestAddresses,LocalIndex,grid.Drivers.Length,VacantIndices);
             File.WriteAllLines(config,["[XLLN-Config-Version:1.6.2.1]", "xlive_username_p1 = D2"+Guid.NewGuid().ToString("N")[..10],
                 "xlive_user_auto_login_p1 = 1","xlive_user_live_enabled_p1 = 0","xlive_user_online_enabled_p1 = 0",
                 "xlive_net_disable = 0","xlive_xhv_engine_enabled = 0","xlln_debug_log_level = 0x00000000",
@@ -135,6 +182,19 @@ public class DirectRace
             env["DIRT2VR_PROFILE_ROOT"]=Path.Combine(run,"career"); env["DIRT2VR_LAN_DOCUMENTS"]=Path.Combine(run,"Documents");
             env["DIRT2VR_OUTPUT"]=run; env["DIRT2VR_ENGINE_EXPECTED_NAME"]=profile; env["DIRT2VR_ENGINE_CAREER_LOG"]=log;
             PreparedGrid = ConfigureGrid(psi,grid,host,model,gameRoot,run,LocalIndex);
+            if (ShortNetworkWait)
+            {
+                env["DIRT2VR_ENGINE_SHORT_WAIT"]="1";
+                PreparedGrid+="/wait3000";
+            }
+            env["DIRT2VR_ENGINE_EXIT_CHANNEL"]=ExitChannel;
+            if (CheckEntryRoster) env["DIRT2VR_ENGINE_ENTRY_ROSTER"]="1";
+            if (LiveEntry)
+            {
+                env["DIRT2VR_ENGINE_LIVE_ENTRY"]=ExitChannel;
+                PreparedGrid+="/live";
+            }
+            if (!host && EntryGate!=null) env["DIRT2VR_ENGINE_ENTRY"]=EntryGate.Key;
             foreach (var key in new[]{"ACTIVATION_CANDIDATE","LOADED_ACK_CANDIDATE","FINALIZATION_CANDIDATE","INITIAL_LOAD","INITIAL_CONFIG","EVENT_PROBE","CAREER","BOOTSTRAP_HOLD"})
                 env["DIRT2VR_ENGINE_"+key]="1";
             using var chat=SendChat!=null ? new DirectChat() : null;
@@ -158,26 +218,12 @@ public class DirectRace
             status("Starting DiRT 2…");
             cancel.ThrowIfCancellationRequested();
             DateTime began = DateTime.UtcNow;
+            Startup=StartupExit.None;
             using var wrapper = Process.Start(psi) ?? throw new IOException("DiRT 2 did not start.");
             RunDirectory = run;
             // Resolve the launched game even if the lobby closes during wrapper startup.
             using var game = FindGame(exe,began) ?? throw new IOException("The private DiRT 2 game did not start. Logs: "+run);
-            try
-            {
-                Observe(game,run,host,ticketReady,cancel,grid.Drivers.Length);
-                started?.Invoke();
-                chat?.Activate();
-                return WaitForReturn(game,run,status,telemetry,chat);
-            }
-            finally
-            {
-                if (!game.HasExited)
-                {
-                    status("Close the Direct game window to return to the lobby.");
-                    if (!returnRequested || exitReason!=null) game.CloseMainWindow();
-                    game.WaitForExit();
-                }
-            }
+            return Supervise(game,run,host,ticketReady,cancel,grid.Drivers.Length,status,started,telemetry,chat);
         }
         finally
         {
@@ -200,7 +246,7 @@ public class DirectRace
     {
         if (!Grid.ValidLaps(grid.Laps) || !Grid.ValidSelection(grid.Track,grid.Layout) || (grid.Layout!=null && grid.Agreement!=LayoutAgreement.Matching))
             throw new IOException("All PCs must agree on the selected circuit before preparation.");
-        string root = PrivateGame.Prepare(stockRoot,cache,status,cancel);
+        string root = PrivateGame.Prepare(stockRoot,cache,grid,status,cancel);
         int model = grid.Track;
         if (grid.Layout!=null)
         {
@@ -238,8 +284,19 @@ public class DirectRace
             ? (CircuitCatalog.Discipline(DirectLayout.Pack(pack.Id).GetLayout(pack.Id), pack.ExternalCircuit.HasValue), grid.IsCircuit)
             : (null, false);
 
-    internal static string BroadcastAddresses(bool host, IPAddress peer, string[] guests, int index, int count)
+    internal static string BroadcastAddresses(bool host, IPAddress peer, string[] guests, int index, int count,
+        int[]? vacant=null)
     {
+        // The game keeps the original car indices. Only the list of connected
+        // peers is compacted, in grid order, with the local endpoint excluded.
+        if (vacant is { Length:>0 })
+        {
+            if (host || count>Grid.Limit || index<=0 || index>=count || guests.Length+vacant.Length!=count-1 ||
+                vacant.Any(i=>i<=0 || i>=count || i==index) || vacant.Distinct().Count()!=vacant.Length)
+                throw new IOException("Invalid vacant Direct positions.");
+            index-=vacant.Count(i=>i<index);
+            count-=vacant.Length;
+        }
         if (count==2 && guests.Length==0) return $"{peer}:{(host?39002:39001)}";
         if (guests.Length!=count-1 || index<0 || index>=count || host!=(index==0) ||
             guests.Any(a=>!IPAddress.TryParse(a,out var ip) || !LobbyConnection.IsPrivate(ip) || ip.ToString()!=a))
@@ -308,6 +365,8 @@ public class DirectRace
             { Write("Could not retain the process handle: "+ex.Message); }
             bool closeSent = false;
             bool resultSent = false;
+            bool earlyStopShown = false;
+            DirectLapProgress? lastLap=null;
             Stopwatch? finalClockWait=null;
             using var native = new DirectRaceProgress.Tail(Path.Combine(run,"direct.log"),Progress);
             while (!game.WaitForExit(150))
@@ -320,10 +379,21 @@ public class DirectRace
                 }
                 telemetry?.Poll(Write);
                 native.Poll();
+                if (Progress.LatestLap is { } lap && lap!=lastLap)
+                {
+                    lastLap=lap;
+                    LapChanged?.Invoke(lap);
+                }
                 if (Progress.LocalResultReady && !resultSent)
                 {
                     resultSent = true;
                     LocalResultReady?.Invoke();
+                }
+                if (!earlyStopShown && !returnRequested && Progress.Local.EarlyStop is string stopped)
+                {
+                    earlyStopShown = true;
+                    Write(stopped);
+                    status(stopped+" Choose Return to lobby when you're ready.");
                 }
                 if (!returnRequested || closeSent) continue;
                 // All timed laps can arrive just before the final clock update.
@@ -335,7 +405,8 @@ public class DirectRace
                 try { game.Refresh(); requested = game.CloseMainWindow(); }
                 catch (InvalidOperationException) when (game.HasExited) { }
                 catch (System.ComponentModel.Win32Exception ex) { Write("Window close failed: "+ex.Message); }
-                string reason = exitReason ?? (resultReturn ? "All drivers confirmed the result." : "All drivers requested return.");
+                string reason = exitReason ?? (resultReturn ? "All drivers reported results or exited." : "All drivers requested return.");
+                if (requested && exitReason!=null) Startup=StartupExit.Interrupted;
                 Write($"{reason} Window close sent: {requested}.");
                 status(reason+" If DiRT 2 stays open, close its window.");
             }
@@ -367,36 +438,206 @@ public class DirectRace
         return null;
     }
 
-    void Observe(Process game,string run,bool host,Action<string> ticketReady,CancellationToken cancel,int count)
+    // Keep native identifiers and addresses out of the launcher. Each marker
+    // describes the beginning of a phase, not its successful completion.
+    internal static string? LoadStatus(string line)
+    {
+        int at=line.IndexOf("] ",StringComparison.Ordinal);
+        if (at<0) return null;
+        var text=line.AsSpan(at+2);
+        if (text.StartsWith("SEARCH CALL ")) return "Searching for the LAN session…";
+        if (text.StartsWith("SEARCH retry empty")) return "No LAN session found yet. Searching again…";
+        if (text.StartsWith("JOIN CALL ")) return "Joining the LAN session…";
+        if (text.StartsWith("ROUND CAR committed ")) return "Confirming the selected cars…";
+        if (text.StartsWith("CONFIG entry ")) return "Setting up the starting grid…";
+        if (text.StartsWith("LOAD phase=7 ")) return "Preparing race audio…";
+        if (text.StartsWith("LOAD phase=1 ")) return "Preloading the race…";
+        if (text.StartsWith("LOAD phase=2 ")) return "Loading cars…";
+        if (text.StartsWith("LOAD phase=3 ")) return "Loading the track…";
+        if (text.StartsWith("LOAD phase=4 ")) return "Finalizing the race…";
+        if (text.StartsWith("ACT stage=")) return "Waiting for the start…";
+        return null;
+    }
+
+    // Only terminal provider records end startup. Never show raw native details.
+    internal sealed class StartupAbort(string message) : IOException(message);
+    internal sealed class StartupCrash(int code) : IOException($"DiRT 2 exited during startup with code 0x{code:X8}.")
+    {
+        internal int ExitCode => code;
+    }
+
+    internal static string? StartupFailure(string line,bool host)
+    {
+        int at=line.IndexOf("] ",StringComparison.Ordinal);
+        if (at<0 || !line.StartsWith("[tick=",StringComparison.Ordinal)) return null;
+        var text=line.AsSpan(at+2);
+        if (text.StartsWith("CAREER REJECT ") || text.StartsWith("HEADLESS REJECT "))
+            return "DiRT 2 could not load the private career. Check your profile before trying again.";
+        if (text.StartsWith("CONFIG REJECT ") || text.StartsWith("LOADED_ROSTER reject ") ||
+            text.StartsWith("LOAD phase=5 "))
+            return "DiRT 2 could not load the agreed starting grid. Check the cars and connections before retrying.";
+        if (text.StartsWith("ACT rejected stage="))
+            return "DiRT 2 could not start the race. Return to the lobby and try again.";
+        if (host)
+        {
+            if (text.StartsWith("HOST completion timeout;"))
+                return "DiRT 2 timed out opening the LAN session. Return to the lobby and try again.";
+            if (text.StartsWith("HOST REJECT ") || text.StartsWith("HOST initiation al=0 ") ||
+                text.StartsWith("HOST ended or failed;"))
+                return "DiRT 2 could not open the LAN session. Check the host connection and try again.";
+            return null;
+        }
+        if (text.StartsWith("SEARCH timeout;"))
+            return "DiRT 2 timed out searching for the host. Return to the lobby and try again.";
+        if (text.StartsWith("SEARCH complete ") && text.Contains(" count=0 ",StringComparison.Ordinal))
+            return "DiRT 2 could not find the host. Check private LAN access for UDP 39001/39002.";
+        if (text.StartsWith("JOIN REJECT no consistent genuine native host identity"))
+            return "DiRT 2 could not verify the host. Return to the lobby and try again.";
+        if (text.StartsWith("SEARCH REJECT ") || text.StartsWith("SEARCH native failure") ||
+            text.StartsWith("JOIN REJECT ") || text.StartsWith("JOIN native failure or teardown;") ||
+            text.StartsWith("JOIN completion timeout;"))
+            return "DiRT 2 could not join the LAN session. Check the host connection and try again.";
+        return null;
+    }
+
+    // Inspect the complete log after exit. A late activation or a different
+    // failure between the last poll and process shutdown vetoes a restart.
+    internal static StartupExit ClassifyStartup(IEnumerable<string> lines,bool host,bool cancelled)
+    {
+        bool joining=false,selected=false,agreed=false,lost=false,activated=false;
+        foreach (var line in lines)
+        {
+            int at=line.IndexOf("] ",StringComparison.Ordinal);
+            if (at<0 || !line.StartsWith("[tick=",StringComparison.Ordinal)) continue;
+            var text=line.AsSpan(at+2);
+            if (text.StartsWith("ACT ") || text.StartsWith("DIRECT_RACE "))
+            {
+                if (lost || !cancelled || StartupFailure(line,host)!=null) return StartupExit.None;
+                activated=true;
+            }
+            if (!host && text.StartsWith("JOIN CALL ")) joining=true;
+            if (text.StartsWith("ROUND CAR committed ")) selected=true;
+            if (text.StartsWith("DIRECT_SELECTION ") && text.EndsWith(" agreed=1",StringComparison.Ordinal)) agreed=true;
+            if (!selected)
+            {
+                // The native join can fail before the TCP disconnect is detected.
+                if (joining && text.StartsWith("JOIN native failure or teardown;")) lost=true;
+                else if (StartupFailure(line,host)!=null) return StartupExit.None;
+                continue;
+            }
+            if ((!host && text.StartsWith("JOIN native failure or teardown;")) ||
+                (host && agreed && text.SequenceEqual("CONFIG REJECT real roster/selected cars")) ||
+                text.StartsWith("LOADED_ROSTER reject gate=1 reason=owner check 11: ") ||
+                text.StartsWith("LOAD phase=5 reason=bound loader/session changed "))
+                lost=true;
+            else if (lost && text.StartsWith("LOAD phase=5 reason=configuration or metadata changed ")) continue;
+            else if (StartupFailure(line,host)!=null) return StartupExit.None;
+        }
+        if (activated || (lost && !selected)) return StartupExit.Interrupted;
+        if (lost) return StartupExit.SessionLost;
+        if (!cancelled) return StartupExit.None;
+        return selected ? StartupExit.Cancelled : StartupExit.Interrupted;
+    }
+
+    internal int? Supervise(Process game,string run,bool host,Action<string> ticketReady,CancellationToken cancel,
+        int count,Action<string> status,Action? started,LapTelemetry? telemetry=null,DirectChat? chat=null)
+    {
+        try
+        {
+            status(host ? "DiRT 2 is opening the LAN session…" : "DiRT 2 is connecting to the host…");
+            // Retain the actual child handle so its exit code survives a crash.
+            if (!host && count>2 && EntryGate==null) _=game.SafeHandle;
+            Observe(game,run,host,ticketReady,cancel,count,status);
+            started?.Invoke();
+            chat?.Activate();
+            return WaitForReturn(game,run,status,telemetry,chat);
+        }
+        finally
+        {
+            if (!game.HasExited)
+            {
+                status("Close the Direct game window to return to the lobby.");
+                bool canVote=count>2 && InitialGrid==null && EntryGate==null;
+                // The wrapper's child was found by PID. Retain its handle before
+                // asking it to close or the exit code can no longer be read.
+                if (canVote)
+                {
+                    try { _=game.SafeHandle; }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                    { canVote=false; }
+                }
+                // An early departure can cancel a child before it has a window.
+                if (canVote && cancel.IsCancellationRequested)
+                {
+                    var wait=Stopwatch.StartNew();
+                    while (!game.HasExited && game.MainWindowHandle==IntPtr.Zero && wait.Elapsed<TimeSpan.FromSeconds(15))
+                    {
+                        game.WaitForExit(100);
+                        game.Refresh();
+                    }
+                }
+                bool requested=(!returnRequested || exitReason!=null) && !game.HasExited && game.CloseMainWindow();
+                game.WaitForExit();
+                if (canVote && requested && game.ExitCode==0)
+                {
+                    try { Startup=ClassifyStartup(File.ReadLines(Path.Combine(run,"direct.log")),host,cancel.IsCancellationRequested); }
+                    catch (FileNotFoundException) when (cancel.IsCancellationRequested) { Startup=StartupExit.Interrupted; }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* No retry without proof. */ }
+                }
+            }
+        }
+    }
+
+    internal static bool StartupExpired(TimeSpan elapsed,TimeSpan lastProgress,bool groupStart) =>
+        elapsed>=TimeSpan.FromMinutes(groupStart ? 6 : 3) || elapsed-lastProgress>=TimeSpan.FromMinutes(3);
+
+    void Observe(Process game,string run,bool host,Action<string> ticketReady,CancellationToken cancel,int count,Action<string> status)
     {
         string path = Path.Combine(run,"direct.log");
         var limit = Stopwatch.StartNew();
         StreamReader? reader = null;
         var receipt=new DirectGridReceipt();
+        var shown=new HashSet<string>();
         bool sent = false;
         try
         {
-            while (limit.Elapsed < TimeSpan.FromMinutes(3))
+            // A slow host can spend most of three minutes waiting for seven
+            // guests. Give new loading phases time, without extending a hang.
+            var lastProgress=TimeSpan.Zero;
+            while (!StartupExpired(limit.Elapsed,lastProgress,count>2 && EntryGate==null))
             {
                 cancel.ThrowIfCancellationRequested();
                 if (reader == null && File.Exists(path)) reader = new StreamReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite));
                 while (reader?.ReadLine() is string line)
                 {
                     receipt.Observe(line);
+                    if (LoadStatus(line) is { } stage && shown.Add(stage))
+                    {
+                        lastProgress=limit.Elapsed;
+                        status(stage);
+                    }
+                    if (EntryGate!=null && (line.Contains("] HEADLESS REJECT ") || line.Contains("] CAREER REJECT ")))
+                        throw new IOException("DiRT 2 rejected the local career. You can wait in the lobby for the next race.");
                     int at = line.IndexOf("] DIRECT_HOST ",StringComparison.Ordinal);
                     if (host && !sent && at >= 0)
                     {
                         string value = line[(at+14)..];
                         if (!ValidTicket(value)) throw new IOException("Invalid native host ticket. Logs: "+run);
                         VerifyCareerMount(run);
+                        lastProgress=limit.Elapsed;
                         sent = true; ticketReady(value);
+                        status("LAN session open. Waiting for the other games to join…");
                     }
                     if (line.Contains("] ACT stage=4 status=3 ") && line.EndsWith(" green=1",StringComparison.Ordinal))
-                    { VerifyCareerMount(run); GridReceipt=receipt.Finish(count); return; }
-                    if (!host && line.Contains("] SEARCH complete ") && line.Contains(" count=0 "))
-                        throw new IOException("DiRT 2 could not find the host. Check private LAN access for UDP 39001/39002.");
+                    { VerifyCareerMount(run); InitialGrid=receipt; GridReceipt=receipt.Finish(count); return; }
+                    if (StartupFailure(line,host) is { } failure) throw new StartupAbort(failure);
                 }
-                if (game.HasExited) break;
+                if (game.HasExited)
+                {
+                    if (!host && count>2 && EntryGate==null && !returnRequested && !cancel.IsCancellationRequested &&
+                        game.ExitCode!=0) throw new StartupCrash(game.ExitCode);
+                    break;
+                }
                 Thread.Sleep(150);
             }
             throw new IOException("DiRT 2 did not reach the race start. Logs: "+run);

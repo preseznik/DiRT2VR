@@ -1,3 +1,4 @@
+#include "../direct-bootstrap/live-entry/grid-order.h"
 // Include after initial-load-v5 (or a version preserving its ledger contract),
 // before native-finalization-v4.inc. No entrypoint or native state mutation.
 #include "../loaded-ack-integration-v2-20261018/native-loaded-roster-lan-v3.h"
@@ -19,6 +20,19 @@ bool NativeLoadedRosterPlayers(ConfigPlayer (&out)[direct_grid::Limit],bool afte
  loaded_roster_v3::Progress progress{};
  const auto livery=[](U32 owner,int& value){return ReadStoredLivery(owner,value);};
  if(!CarCommitSignatures() || !PeerIdentitySignatures() || !loaded_adapter_guards_v1::Signatures(LoadedAdapterEqual,base) || !loaded_lan_mode_v1::Signatures(LoadedAdapterEqual,base)) {Log("LOADED_ROSTER reject signatures\r\n");return false;}
+ if(cold_grid::prepared) {
+  const auto& l=initial_load_v2::ledger;
+  ConfigPlayer live[direct_grid::Limit]{};
+  if(afterAck || !cold_grid::Waiting(l.tree,l.session) || !ConfigPlayers(l.data,l.roster,live)){
+   Log("DIRECT_COLD failed live roster\r\n");return false;
+  }
+  // The network player array is in join order. The loader retains players
+  // in configuration order. Compare actual identities before returning that order.
+  if(!grid_order::Revalidate(l.players,live,out,direct_grid::Count())){
+   Log("DIRECT_COLD failed configuration identities\r\n");return false;
+  }
+  return true;
+ }
  loaded_roster_v3::Diagnostic diagnostic{};
  const auto gate=loaded_roster_v3::Inspect(LoadedAdapterRead,livery,LoadedRosterBinding(),afterAck,progress,&diagnostic);
  if(gate!=loaded_roster_v3::Gate::Ready) {
@@ -32,6 +46,7 @@ bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck=false) {
  U32 descriptor{};
  if(!loaded_adapter_guards_v1::Signatures(LoadedAdapterEqual,base) || tree!=initial_load_v2::ledger.tree || session!=initial_load_v2::ledger.session ||
     !loaded_roster_v3::State(Read,base,tree,session,true,descriptor))return false;
+ if(cold_grid::prepared)return !afterAck && cold_grid::Waiting(tree,session);
  return descriptor==0x1490BBC || descriptor==0x1490BE0 || (afterAck && descriptor==0x1490BD0);
 }
 // Current owning service/config references and native DB identities. This
@@ -44,7 +59,7 @@ bool NativeLoadedConfiguration(bool afterAck=false) {
  if(reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(l.manager),&service.ref,1)!=&service.ref || !service.Valid() || service.ref.pointer!=l.service ||
     reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(l.service),&config.ref)!=&config.ref || !config.Valid() || config.ref.pointer!=l.config)return false;
  const U32 begin=Read(l.config+0x20);int trackId{};
- if(!Ptr(begin,direct_grid::Bytes()) || Read(l.config+0x24)!=begin+direct_grid::Bytes() || Read(l.config+0x3C)!=l.database || Read(l.service+0x38)!=l.database ||
+ if(!Ptr(begin,direct_grid::PhysicalBytes()) || Read(l.config+0x24)!=begin+direct_grid::PhysicalBytes() || Read(l.config+0x3C)!=l.database || Read(l.service+0x38)!=l.database ||
     Read(l.service+0x3C)!=static_cast<U32>(RxRequest().selected.model) || Read(l.config+0x40)!=l.configKind || Read(l.config+0x78)!=l.trackRow ||
     !ConfigRowId(l.database,"track_model",l.trackRow,trackId) || trackId!=RxRequest().selected.model)return false;
  // Preserve the fixed manifest's actual protected values/current round, not

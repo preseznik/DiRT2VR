@@ -36,7 +36,7 @@ bool WriteEvidence(const wchar_t*name,const void*bytes,DWORD size){
  DWORD written{};const bool ok=WriteFile(file,bytes,size,&written,nullptr)&&written==size&&FlushFileBuffers(file);CloseHandle(file);return ok;
 }
 void Drain(){
- if(GetCurrentThreadId()!=static_cast<DWORD>(holdThread))return;
+ if(!outputPrefix[0] || GetCurrentThreadId()!=static_cast<DWORD>(holdThread))return;
  const DWORD saved=GetLastError();
  for(U32 i=0;i<Capacity;++i){auto&r=records[i];if(InterlockedCompareExchange(&r.state,3,2)!=2)continue;
   wchar_t path[600]{};swprintf_s(path,L"%s-%02u.bin",outputPrefix,i);bool ok=WriteEvidence(path,r.bytes,r.size);
@@ -55,9 +55,12 @@ bool SourceSignatures(){
  return true;
 }
 bool Install(){
+ // Keep the compatibility check. The passive capture flushes two files per
+ // car from the game thread and isn't needed to load or validate a race.
+ if(!SourceSignatures())return false;
+ if(trace::Environment(L"DIRT2VR_ENGINE_CAPTURE_ND2")!=L"1")return true;
  const auto log=trace::Environment(L"DIRT2VR_ENGINE_CAREER_LOG");const auto slash=log.find_last_of(L"\\/");if(slash==std::wstring::npos||slash+12>=512)return false;
  if(wcsncpy_s(outputPrefix,log.c_str(),slash+1))return false;if(wcscat_s(outputPrefix,L"native-nd2"))return false;
- if(!SourceSignatures())return false;
  return MH_CreateHook(reinterpret_cast<void*>(At(0xD9F240)),reinterpret_cast<void*>(Observe),reinterpret_cast<void**>(&originalInsert))==MH_OK;
 }
 }

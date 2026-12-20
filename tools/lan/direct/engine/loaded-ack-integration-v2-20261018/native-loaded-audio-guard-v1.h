@@ -22,7 +22,7 @@ template<class Read> Gate Inspect(Read source,U32 imageBase,U32 game,
  if(inspect.fault!=graph::Gate::Ready || gate!=graph::Gate::Car)return Gate::Graph;
  const auto& s=out.graph;
  if(!graph::SameOwner(original,s))return Gate::Owner;
- if(s.stage!=4 || s.count!=direct_grid::Count() || s.infoEnabled!=1 || s.infoBound!=1 || s.race!=1 ||
+ if(s.stage!=4 || s.count!=direct_grid::PhysicalCount() || s.infoEnabled!=1 || s.infoBound!=1 || s.race!=1 ||
     s.active!=1 || s.initial!=1 || s.fe || s.engineStage || s.uninitMode!=1 ||
     s.setupLoaded!=1 || s.aiLoaded!=1 || s.mode!=3 || s.bankStage!=1 || s.bankMode!=2 || !graph::Idle(s))return Gate::Phase;
  for(U32 pending:s.pending)if(pending)return Gate::Phase;
@@ -30,17 +30,17 @@ template<class Read> Gate Inspect(Read source,U32 imageBase,U32 game,
  for(unsigned slot=0;slot<8;++slot) {
   const U32 record=memory(s.manager+0xA780+0x80+4*slot);
   if(!record)continue;
-  if(count==direct_grid::Count() || !graph::Ptr(record,0x3C) || (count && out.records[0]==record))return Gate::Record;
+  if(count==direct_grid::PhysicalCount() || !graph::Ptr(record,0x3C) || (count && out.records[0]==record))return Gate::Record;
   // Native audio car records are plain storage. The first DWORD is not a vtable.
   const U32 car=memory(record+0x2C),configuration=memory(record+0x38);
   if(!graph::Ptr(configuration,0x1E0))return Gate::Record;
-  unsigned found=direct_grid::Count();for(unsigned i=0;i<direct_grid::Count();++i)if(physical.car[i]==car)found=i;
-  if(found==direct_grid::Count() || (mask&(1u<<found)))return Gate::Vehicle;
+  unsigned found=direct_grid::PhysicalCount();for(unsigned i=0;i<direct_grid::PhysicalCount();++i)if(physical.car[i]==car)found=i;
+  if(found==direct_grid::PhysicalCount() || (mask&(1u<<found)))return Gate::Vehicle;
   mask|=1u<<found;
   if(memory(car+0x5588)==0){out.localCar=car;++locals;}
   out.records[count]=record;out.cars[count]=car;out.configuration[count]=configuration;++count;
  }
- if(count!=direct_grid::Count() || mask!=direct_grid::Mask() || locals!=1 || memory(s.manager+0x14C00)!=out.localCar)return Gate::Vehicle;
+ if(count!=direct_grid::PhysicalCount() || mask!=direct_grid::PhysicalMask() || locals!=1 || memory(s.manager+0x14C00)!=out.localCar)return Gate::Vehicle;
  return memory.Stable()?Gate::Ready:Gate::Changed;
 }
 }

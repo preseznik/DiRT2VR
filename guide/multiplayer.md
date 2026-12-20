@@ -6,20 +6,52 @@ LAN support is included in the launcher package. Use the supported game and the 
 
 ## Direct lobby (Super Experimental)
 
-Direct is available in Experimental builds. A room can hold **two to eight drivers**, including the host, up to the selected track’s starting grid limit. Use a separate PC for each driver. **Driving with more than two people and in-game chat still need live testing.** Everyone starts together. You can join between races.
+Direct is available in Experimental builds. A room can hold **two to eight drivers**, including the host, up to the selected track’s starting grid limit. Use a separate PC for each driver. **Races across more than two PCs, mid-race driving across separate PCs and in-game chat still need testing.** By default everyone starts together. You can join a running lobby to follow the race and drive in the next one.
 
 1. Select an existing career on **Profile**. Open **Multiplayer**, choose **Direct (Super Experimental)** and select **Open Direct lobby**. Enter a player name. If your original files are in another installation, choose **Stock game folder…** before connecting. Keep imported packs in your mod installation.
-2. On one PC choose **Host lobby**. Everyone else can select a room under **LAN hosts** or enter the host’s private IPv4 address and choose **Join lobby**. The browser shows occupied seats and capacity. **Refresh** searches again. Full rooms and races in progress disappear from the list. Use **+** and **−** to manage favorites. The launcher remembers the last address you joined.
+2. On one PC choose **Host lobby**. Everyone else can select a room under **LAN hosts** or enter the host’s private IPv4 address and choose **Join lobby**. The browser shows occupied seats and capacity. **Refresh** searches again. Full rooms disappear from the list. Use **+** and **−** to manage favorites. The launcher remembers the last address you joined.
 3. The host chooses the track and **Laps** (1–20 for circuits, one run for point-to-point). The counter includes the host. A two-position duel can only be selected with at most two drivers in the room. To free a seat before starting, the host can select a guest and choose **Remove driver**. **Leave lobby** returns a guest to the server list. **Close lobby** ends the room for everyone.
 4. Choose your own car and display mode. Desktop is the default. To use VR, connect your headset, start its runtime and select **Launch in VR on this PC**. Each PC uses its own saved rendering settings and recenter shortcut.
 5. Choose **Ready** on each PC, then **Start race** on the host. Driver, car, layout and distance changes clear ready marks. **Force start** skips the ready vote. Every PC must still pass setup and content checks and confirm any local administrator prompt. Cancelling leaves the room intact.
 6. Keep the launchers open. Quit DiRT 2 to return locally while others drive, or have the remaining drivers choose **Return to lobby**. The launchers request an automatic return once the remaining games confirm results. A driver disqualified for standing still can return once a finish is confirmed. If the games stay open, quit them locally. Once all games close you can change the grid and race again in the same room.
 
+If a guest’s game crashes before reaching green and their launcher stays connected, Direct can restart with the host and at least one other guest. The affected guest can follow progress and results in the lobby. Their game stays closed until they join the next race.
+
+If a guest disconnects during startup, keep the launchers open. With the host and at least one guest left, the lobby keeps everyone’s choices and continues with the smaller grid. Games already loading may close and reopen automatically. If a driver cancels or a game fails to close cleanly, check the lobby messages and start again from the same room.
+
+In a room with three or more drivers, leave the launchers open if the games lose contact during startup. The lobby can try once more with the same drivers and cars when everyone is still connected and every game has closed safely before the starting lights. If the retry fails, check each PC’s lobby message before starting again.
+
+### Joining while others race
+
+Select a room marked **Racing** and choose **Join lobby**. The host can choose **Allow** or **Decline** in the launcher. Requests expire after a minute. If the race is loading, a departure is still being confirmed or someone has requested a return, try again later.
+
+Once approved, you can chat, follow the drivers’ lap updates and see results. Your seat counts toward the track limit. When the current race ends, choose your car and ready up without reconnecting.
+
+#### Driving in the current race
+
+1. Before hosting or connecting, everyone who will start the race must select **Mid-race driving**. Choose a **two-lap stock Rallycross** event with stock cars, such as London – Battersea Bridge or Japan – Shibuya. Other events, including Landrush, start everyone together. Guests joining during those events wait for the next race.
+2. The incoming player also selects **Mid-race driving** before joining. Wait until everyone has crossed the start line. If a guest disconnected, the remaining games must first confirm that the car is free. At least two drivers must still be racing.
+3. The host chooses **Allow racing now**, **Next race only** or **Decline**. If only **Allow** and **Decline** appear, approval is for the next race. Keep the launcher open during loading and drive across the start line promptly.
+
+If the race started with eight drivers and two cars are free, the host can approve both replacements. Choose **Allow racing now** for the first guest and **Queue for this race** for the second while the first is joining. If you see **Queued for this race**, keep the launcher open. Your game will start automatically once the first request is resolved and the remaining games confirm a free car. Smaller grids support one vacant car at a time.
+
+A new driver gets a copy of the first guest’s car or takes a disconnected driver’s car. If a replacement disconnects after joining the race, wait for the remaining games to confirm that the same car is free again. The host can then offer it to another guest. Each new driver starts with zero laps. The race clock keeps running for everyone, so a late starter can run out of time.
+
+If the first replacement disconnects during registration, the queued guest can take that car without another approval. All six remaining games must confirm the car is free before the queued guest starts. If the queued guest also disconnects during registration, wait for the six games to confirm again. The host can then choose **Allow racing now** for a new guest. The other car stays empty.
+
+If a lap changes while the new game loads, the attempt can be cancelled. If the games cannot confirm a car is safe to reuse, the next driver waits for the next race. If the games cannot confirm that a partially registered car was removed, they may return to the lobby without results.
+
 ### Chat and race status
 
 Use the message box to chat in the lobby. To see and send messages while driving, select **In-game chat (Enter)** before starting. This is optional on each PC. On desktop it enables DirectX 11 in the private race copy only. After the race starts, press **Enter**, type up to 200 characters and press **Enter** again to send. **Esc** cancels. Keyboard driving input is suspended while typing. The launcher keeps the conversation between races.
 
-The roster shows each driver’s setup, readiness and race status. The launchers compare the cars, liveries and driver assignments loaded on each PC. Once all games close, chat can show the finish order if every game reported a matching grid and finish list. If the order is missing or unconfirmed, check the in-game results and save logs on each PC.
+The roster shows each driver’s setup, readiness and race status. **Back in lobby** means the driver closed the game and kept their seat. **Disconnected** means a guest left the room. Their seat normally opens after the race. With mid-race driving enabled, the host may be able to admit a replacement sooner.
+
+On multi-lap circuits, **Lap 2/3** means the driver completed one lap and is driving the second. The lobby shows **On track** until all games agree on the starting grid and that driver reports a crossing. Lap updates do not determine finishing positions.
+
+After a race, each driver's game sends its own time to the lobby. **Total** is the time at the finish. **Splits** are cumulative times at earlier crossings. **Final lap** is the difference between the total and the preceding split. A driver can have a confirmed finish even if the game provided no time. A disqualification for standing still is shown separately from a disconnection.
+
+The launchers compare the cars, liveries and driver assignments loaded on each PC. Once all games close, chat can show the finish order if the starting grids match and the games agree on who disconnected. If one game missed a finish or recorded a remote car’s previous lap as its finish, the lobby checks each driver’s own result against other games before awarding places. The lobby order can differ from the affected game’s results screen. A guest who drops out before finishing appears separately as **Disconnected (DNF)**. If the order is missing or unconfirmed, check the in-game results and save logs on each PC.
 
 ### Cars and layouts
 
@@ -31,17 +63,37 @@ Use **Manage** to install matching custom packs on every PC before opening the l
 
 ### Setup and troubleshooting
 
-Allow about 12 GB free per PC for the private game copy. After two weeks without a Direct race the launcher removes that copy and prepares it again at the next start. Direct uses a snapshot of the selected career. Progress stays in that copy. Allow the launcher and private game on Windows Private networks. Discovery uses UDP 39822, joining uses TCP 39822 and DiRT 2 uses UDP 39001 and 39002.
+Direct keeps a private cache on each PC so multiplayer changes leave your normal game intact. A first stock race at Battersea with two different cars used about 4 GB in testing. Space depends on the grid and track. Allow about 12 GB if you play many stock combinations, plus space for custom content. After two weeks without a Direct race the launcher removes the cache. Direct uses a snapshot of the selected career. Progress stays in that copy. Allow the launcher and private game on Windows Private networks. Discovery uses UDP 39822, joining uses TCP 39822 and DiRT 2 uses UDP 39001 and 39002.
+
+Direct checks shared files, the selected stock track folder and the car models and interiors needed by the grid. Custom circuits also keep stock scenery available. **Preparing game files** shows the percentage by data size and counts the files checked and copied. Changing the grid can add files. Later races reuse verified files and replace missing or changed ones. Existing full copies still work. Keep the original game drive connected and use the same installation path.
+
+The host waits for all PCs to finish preparation. Guests then wait for the host to open the LAN session before their games launch. During **Confirming the selected cars**, the host can end the game's 30-second selection window early if the full grid matches the lobby choices. All PCs still need to load the race before the countdown.
+
+If the first in-game search finds no sessions, Direct searches once more automatically. If the game cannot verify the host, let the private game windows close and ready up again. If this keeps happening, save the race logs on the host and the affected guest.
 
 A failed configuration or career check blocks the start. Read the local message on the affected PC, back up your saves and restore missing or damaged files from your own backup. Choose **Check again**. To select a different career, close the lobby and open **Profile**. After a failed start, let the private games close and ready up again. A guest who disconnects can rejoin when a seat is available.
 
 Direct allows two minutes to confirm a start and up to 12 minutes for everyone to load. After a cancelled start, a guest whose game has not closed within a minute may need to rejoin. There is no time limit on driving.
 
-After 30 seconds without a response, Direct treats a PC as disconnected. Losing a guest during loading cancels the start. Once everyone is driving, the remaining drivers can continue. If the host disconnects, the other launchers ask their games to close. Quit DiRT 2 locally if it stays open.
+After 30 seconds without a response, Direct treats a PC as disconnected. If a guest drops out while loading, wait for the lobby to confirm the smaller grid. Once everyone is driving, the remaining drivers can continue. If all guests leave, the host can keep racing to the selected distance or choose **Return to lobby**. If the host disconnects, the other launchers ask their games to close. Quit DiRT 2 locally if it stays open.
 
-Two PCs previously raced together on Battersea Air and started another race in the same room. Larger races, headset driving, the race HUD, custom circuits and automatic return still need live checks with this build.
+If Direct reports that DiRT 2 stopped the clock early, the lap count shows how far you got. A partial race earns no finish time. Choose **Return to lobby** and save the race logs before restarting.
 
-For a grid warning, missing race HUD or early AI takeover, quit DiRT 2 and choose **Save race logs…** on each PC before the next start. Include each ZIP, the affected PC and car, and where the problem occurred. The logs include lap reports, results and a starting grid comparison when available. **Record lap telemetry** redirects the game’s motion output away from an external dashboard or rig for that race. Leave it off to keep your usual motion feed.
+If another driver has finished and the game records that you missed the finish before the clock stopped, the lobby shows **Did not finish before the race clock stopped**. You can still return automatically. Crossing the line afterward does not earn a place or time.
+
+When a guest quits mid-race, Direct removes their car from the track. If the launcher cannot report the exit, the car may keep moving for several seconds until DiRT 2 detects the disconnect. If a car stays on track or drivers see different cars, choose **Return to lobby** and save the race logs before restarting.
+
+The lobby can still receive lap times after the games lose contact. If a game misses another car crossing the finish line, the lobby can recover the order from the drivers’ own official finish times. Each time needs confirmation from another game. The games must agree on who disconnected, who did not finish and the relative order of the cars they saw finish. If two drivers finished within 350 ms of each other, the lobby needs two games that saw both crossings in the same order to recover those places. A driver who ran out of time or was disqualified gets no place or finish time.
+
+If the results conflict or there isn’t enough evidence, the lobby keeps individual times and leaves the finish order unconfirmed. A warning such as **different numbers of finishers (3–4)** means one game listed three finishers and another listed four. Save the race logs on each PC before starting another race. They include long gaps between game updates, changes in the number of finishers and when a car was removed. Cars are identified by their driver number for that race.
+
+If you lose your connection to the host while driving, your launcher asks DiRT 2 to close. Wait for the race to end, then join the same room again if a seat is available. Check your car and mark yourself ready again. The host can keep the lobby open.
+
+Two PCs previously raced together on Battersea Air. Automated tests on one PC covered a late join at Shibuya and a three-buggy Landrush race at Baja – Ensenada Sprint. At Battersea Bridge, two replacements disconnected while joining. All six remaining drivers and a new guest finished, then eight drivers completed the next race in the same lobby.
+
+Mid-race driving, larger grids and automatic return across separate PCs still need live checks with this build. Headset driving, the race HUD and custom circuits also need testing.
+
+For a failed replacement, grid warning, missing race HUD or early AI takeover, quit DiRT 2 and choose **Save race logs…** on each PC before the next start. Include each ZIP, the affected PC and car, and where the problem occurred. The logs include lap reports, results, car registration and removal events, and a starting grid comparison when available. **Record lap telemetry** redirects the game’s motion output away from an external dashboard or rig for that race. Leave it off to keep your usual motion feed.
 
 ## XLLN (In-game LAN)
 

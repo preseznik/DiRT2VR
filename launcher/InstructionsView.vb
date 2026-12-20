@@ -179,9 +179,11 @@ JOIN
 Select an available host and choose Desktop or VR. Finish joining in the game's Multiplayer / LAN menu.
 
 Direct (Experimental builds only)
-Select an existing career on Profile and allow about 12 GB per PC for a private game copy. Open Direct lobby, then host on one PC and join from LAN hosts or by private IPv4 address. The selected grid allows up to eight drivers, including the host. Everyone starts together. Drivers can choose the same model or mix car classes. Use matching custom packs and the same build on every PC. Each driver can select Launch in VR on this PC.
+Select an existing career on Profile. Direct caches shared files and adds tracks and cars as needed. Allow about 12 GB per PC for the full stock catalog. Open Direct lobby, then host on one PC and join from LAN hosts or by private IPv4 address. The selected grid allows up to eight drivers, including the host. Drivers can choose the same model or mix car classes. Use matching custom packs and the same build on every PC. Each driver can select Launch in VR on this PC.
 
-Mark everyone ready and choose Start race. Enable In-game chat before starting to use Enter to type and Enter to send. Esc cancels. Quit the game to return to the same lobby. Earlier builds were driven on two PCs. Larger races, in-game chat, VR and automatic return still need live checks.
+Everyone starts together by default. To try a late join or replacement, select Mid-race driving on every PC before hosting or joining. Use a two-lap stock Rallycross event and stock cars. The host can allow a guest to drive now or wait for the next race. If an eight-driver race has two vacant cars, choose Queue for this race for the second guest while the first is joining. If a replacement disconnects after joining, the host can offer that car again once all remaining games confirm it is free. Each new driver starts with zero laps while the race clock keeps running.
+
+Mark everyone ready and choose Start race. Enable In-game chat before starting to use Enter to type and Enter to send. Esc cancels. Quit the game to return to the same lobby. Earlier builds were driven on two PCs. Mid-race driving, larger grids and automatic return have been tested on one PC. They still need testing across separate PCs. In-game chat and VR also need live checks.
 
 Network and career
 All PCs need the same local network. Allow DiRT 2 on the Windows Private network if prompted. LAN uses the career selected on Profile. Current game career uses your normal save; no import is needed. Graphics settings stay shared.

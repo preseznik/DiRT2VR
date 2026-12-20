@@ -1,14 +1,14 @@
-// Stationary disqualifications can leave the
-// other driver racing alone. Award that driver's win at the set distance.
+// Opponents can disconnect or be disqualified for standing still.
+// Let the last driver reach the selected distance before awarding a win.
 #include "direct-laps.h"
 namespace direct_distance_rule {
 using namespace direct_race_progress;
 using LastDriverWin=bool(__thiscall*)(void*);
 LastDriverWin originalLastDriverWin{};
 
-bool BeforeFinishLine(int target,const Crossing& clock,int local,int driverFlag,int peerFlag,int peerReason) {
+bool BeforeFinishLine(int target,const Crossing& clock,int local,int driverFlag) {
     return direct_laps::Valid(target) && clock.mode==1 && clock.stopped==0 && clock.listed[local]==0 &&
-        clock.laps[local]>0 && clock.laps[local]<target && driverFlag==0 && peerFlag==1 && peerReason==1;
+        clock.laps[local]>0 && clock.laps[local]<target && driverFlag==0;
 }
 
 bool __fastcall LastDriverWinAtDistance(void* playerState,void*) {
@@ -18,12 +18,14 @@ bool __fastcall LastDriverWinAtDistance(void* playerState,void*) {
     const U32 session=verifiedDrivingSession.load(std::memory_order_acquire);
     if(!session || Read(state+0x58)!=session || Read(state)!=At(0x1337120))return award;
     const auto& l=initial_load_v2::ledger;
-    if(l.session!=session || !BoundRoster(l) || ConfigLaps(l)!=RxLaps())return award;
-    const U32 root=Read(state+0x68),fsm=native_components::Find(Read,root,At(0x1490690));
-    if(Read(fsm)!=At(0x1335C88) || Read(fsm+0x64)!=state)return award;
+    unsigned departed{};
+    if(l.session!=session || !BoundRoster(l,&departed) || ConfigLaps(l)!=RxLaps())return award;
+    const U32 root=Read(state+0x68);
     unsigned index{};
     while(index<direct_grid::Count() && l.players[index].root!=root)++index;
-    if(index==direct_grid::Count())return award;
+    if(index==direct_grid::Count() || (departed&(1u<<index)))return award;
+    const U32 fsm=native_components::Find(Read,root,At(0x1490690));
+    if(Read(fsm)!=At(0x1335C88) || Read(fsm+0x64)!=state)return award;
 
     const U32 clock=RaceClock(l);
     U32 key{};
@@ -33,12 +35,16 @@ bool __fastcall LastDriverWinAtDistance(void* playerState,void*) {
     const int local=static_cast<int>(ReportIndex(l,index));
     if(local>=static_cast<int>(direct_grid::Count()))return award;
     const Crossing crossing=ClockCrossing(l,clock,key);
-    int driverFlag=-1,driverReason=-1,peerFlag=-1,peerReason=-1;
+    int driverFlag=-1,driverReason=-1;
     Policy(root,driverFlag,driverReason);
+    if(!BeforeFinishLine(target,crossing,local,driverFlag))return award;
     for(unsigned i=0;i<direct_grid::Count();++i)if(i!=index) {
-        peerFlag=peerReason=-1;
+        // BoundRoster verified detached records and status 7/2. Their old
+        // player objects no longer own a policy component we can consult.
+        if(departed&(1u<<i))continue;
+        int peerFlag=-1,peerReason=-1;
         Policy(l.players[i].root,peerFlag,peerReason);
-        if(!BeforeFinishLine(target,crossing,local,driverFlag,peerFlag,peerReason))return award;
+        if(peerFlag!=1 || peerReason!=1)return award;
     }
 
     char line[128]{};

@@ -19,10 +19,12 @@ public sealed record DirectCustomCar(string Code, string Digest)
     internal bool Matches(string install, string stockRoot, CancellationToken cancel)
         => Resolve(install, stockRoot, cancel) != null;
 
+    internal string? Donor() => Code == CarPack.Code ? "prc" : TrackPacks.External.FirstOrDefault(p => p.Ready &&
+            p.Kind == "car" && p.ManifestHash == Digest && p.Manifest?.Car?.Code == Code)?.Manifest?.Car?.Donor;
+
     internal string? Discipline()
     {
-        string? donor = Code == CarPack.Code ? "prc" : TrackPacks.External.FirstOrDefault(p => p.Ready &&
-            p.Kind == "car" && p.ManifestHash == Digest && p.Manifest?.Car?.Code == Code)?.Manifest?.Car?.Donor;
+        string? donor = Donor();
         return donor == null ? null : DirectStockCatalog.CarDisciplines.GetValueOrDefault(donor);
     }
 

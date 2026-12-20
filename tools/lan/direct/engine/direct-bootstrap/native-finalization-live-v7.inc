@@ -125,14 +125,14 @@ bool BoundOwners(bool registered,bool afterAck=false) {
        Read(s.roster+0x60)!=8 || !Ptr(Read(s.roster+0x5C),direct_grid::Bytes()) || !EventIdentity() || !SelectedCareerLoaded())return false;
     const U32 local=Read(native_components::Find(Read,committedPlayer,At(0x1490690))+0x64);
     const U32 sessionState=Read(native_components::Find(Read,s.tree,At(0x1490690))+0x64);
-    if((!afterAck && !initial_load_v2::LocalLoadingState(Read(local)-base+0x400000,Read(Read(local))-base+0x400000,
+    if((!afterAck && !cold_grid::prepared && !initial_load_v2::LocalLoadingState(Read(local)-base+0x400000,Read(Read(local))-base+0x400000,
         NativeStateDescriptor(committedPlayer)-base+0x400000,Read(local+0x60)&0xffff)) || Read(local+0x58)!=s.session ||
         !NativeLoadedSessionState(s.tree,s.session,afterAck) || Read(sessionState+0x58)!=s.session)return false;
     ConfigRef service(0x132AC70),config(0x132A450);
     if(reinterpret_cast<config_abi::AcquireKind>(At(0x734A70))(reinterpret_cast<void*>(l.manager),&service.ref,1)!=&service.ref || !service.Valid() || service.ref.pointer!=s.service ||
        reinterpret_cast<config_abi::AcquireConfig>(At(0x733D30))(reinterpret_cast<void*>(s.service),&config.ref)!=&config.ref || !config.Valid() || config.ref.pointer!=s.config)return false;
     const U32 begin=Read(s.config+0x20);
-    if(!Ptr(begin,direct_grid::Bytes()) || Read(s.config+0x24)!=begin+direct_grid::Bytes())return false;
+    if(!Ptr(begin,direct_grid::PhysicalBytes()) || Read(s.config+0x24)!=begin+direct_grid::PhysicalBytes())return false;
     for(unsigned i=0;i<direct_grid::Count();++i)if(Read(begin+4*i)!=s.entry[i] || Read(Read(s.roster+0x5C)+4*i)!=s.id[i] ||
         (Read(s.entry[i]+0xC0)&255)!=s.id[i] || Read(Read(s.entry[i]+0x40)+4)!=s.livery[i])return false;
     if(Read(At(0x147DE90))!=s.protectedKey || Read(At(0x147FC68))!=s.protectedShortKey)return false;
@@ -224,7 +224,7 @@ void TickBody(const Permit& permit) {
         for(unsigned i=0;i<13;++i)s.eventSnapshot[i]=Read(s.event+EventFields[i]);
         s.protectedKey=Read(At(0x147DE90));s.protectedShortKey=Read(At(0x147FC68));
         s.taskManager=Read(s.game+0x1054);s.routeOwner=Read(s.game+0x22FC);s.pluginOwner=Read(s.game+0x2278);s.eventHandle=Read(s.game+0x2E7C);
-        for(unsigned i=0;i<direct_grid::Count();++i){s.entry[i]=l.entries[i];s.id[i]=l.nativeIds[i];s.livery[i]=l.liveries[i];}
+        for(unsigned i=0;i<direct_grid::PhysicalCount();++i){s.entry[i]=l.entries[i];s.id[i]=l.nativeIds[i];s.livery[i]=l.liveries[i];}
         s.thread=permit.load.thread;s.began=now;
         if(!Ptr(s.taskManager,0x64) || !Ptr(s.pluginOwner,0x14C08) || !EventIdentity() || !BoundOwners(false) || !Flag(s.game+0x2DB5,0)) {Fail("finalization baseline/owner");return;}
         s.phase=Phase::AwaitTrackPulse;Note("await owned track pulse");

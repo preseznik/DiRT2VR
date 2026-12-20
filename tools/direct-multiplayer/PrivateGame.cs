@@ -61,15 +61,8 @@ internal static class PrivateGame
         ReadCareer(userRoot, null);
     }
 
-    internal static string Prepare(string install, string cache, Action<string> status, CancellationToken cancel)
+    internal static List<Asset> RequiredAssets(string install)
     {
-        var root = Path.Combine(cache, "game");
-        PlainPath(root);
-        Directory.CreateDirectory(root);
-        PrivateVrRenderer.Recover(cache);
-        PrivateClasses.Recover(cache);
-        PrivateCars.Recover(cache);
-        PrivateCircuit.Recover(cache);
         var assets = StockAssets();
         int wrapperIndex = assets.FindIndex(a => a.path == "dirt2.exe");
         var wrapper = Path.Combine(install, "dirt2.exe");
@@ -83,8 +76,58 @@ internal static class PrivateGame
         }
         else if (!string.Equals(wrapperHash, assets[wrapperIndex].sha256, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Unsupported dirt2.exe for Direct. SHA-256 " + wrapperHash);
+        return assets;
+    }
 
-        var allowed = assets.Select(a => Path.GetFullPath(Path.Combine(root,a.path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    // Exclude only catalogued, race-specific content. Cars share physics and
+    // setup files, and several routes can share one physical track folder.
+    internal static List<Asset> RaceAssets(List<Asset> stock, Grid grid)
+    {
+        var cars = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var driver in grid.Drivers)
+        {
+            string? code = driver.CustomCar is { } custom ? custom.Donor() : DirectStockCatalog.CarCodes.GetValueOrDefault(driver.Car);
+            if (code == null || !DirectStockCatalog.StockCarCodes.Contains(code))
+                throw new IOException("Missing stock car or custom car donor for Direct.");
+            cars.Add(code);
+        }
+
+        // Custom circuits may reference stock scenery outside their own folder.
+        var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (grid.Layout == null && DirectStockCatalog.TrackFolders.TryGetValue(grid.Track, out var selected))
+        {
+            skip.UnionWith(DirectStockCatalog.TrackFolders.Values);
+            skip.Remove(selected);
+        }
+        return stock.Where(a =>
+        {
+            string path = a.path;
+            if (path.StartsWith("tracks/", StringComparison.Ordinal))
+                return !skip.Any(folder => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase));
+            if (path.EndsWith(".pssg", StringComparison.OrdinalIgnoreCase) &&
+                (path.StartsWith("cars/", StringComparison.Ordinal) || path.StartsWith("interiors/", StringComparison.Ordinal)))
+            {
+                string code = path.Split('/')[1];
+                return !DirectStockCatalog.StockCarCodes.Contains(code) || cars.Contains(code);
+            }
+            return true;
+        }).ToList();
+    }
+
+    internal static string Prepare(string install, string cache, Grid grid, Action<string> status, CancellationToken cancel)
+    {
+        var root = Path.Combine(cache, "game");
+        PlainPath(root);
+        Directory.CreateDirectory(root);
+        PrivateVrRenderer.Recover(cache);
+        PrivateClasses.Recover(cache);
+        PrivateCars.Recover(cache);
+        PrivateCircuit.Recover(cache);
+        var stock = RequiredAssets(install);
+        var assets = RaceAssets(stock, grid);
+        // Keep verified files from previous grids, including old full caches.
+        // They are checked again when a race needs them.
+        var allowed = stock.Select(a => Path.GetFullPath(Path.Combine(root,a.path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         allowed.Add(Path.Combine(root,"xlive.dll"));
         var dirs = new Stack<DirectoryInfo>();
         dirs.Push(new DirectoryInfo(root));
@@ -104,13 +147,21 @@ internal static class PrivateGame
         }
 
         var staging = Path.Combine(cache, Guid.NewGuid().ToString("N") + ".tmp");
+        long total = assets.Sum(a => a.size), done = 0, lastUpdate = 0;
+        int copied = 0;
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             for (int i = 0; i < assets.Count; i++)
             {
                 cancel.ThrowIfCancellationRequested();
                 var a = assets[i];
-                if (i % 250 == 0) status($"Preparing game files ({i:N0} / {assets.Count:N0})…");
+                if (i == 0 || elapsed.ElapsedMilliseconds - lastUpdate >= 1000)
+                {
+                    status($"Preparing game files… {done * 100 / total}% ({i:N0} checked, {copied:N0} copied)");
+                    lastUpdate = elapsed.ElapsedMilliseconds;
+                }
+                done += a.size;
                 string to = Path.Combine(root,a.path), from = Path.Combine(install,a.path);
                 // A previously verified private copy is independently hash-checked on reuse.
                 if (File.Exists(to) && new FileInfo(to).Length == a.size && Hash(to).Equals(a.sha256,StringComparison.OrdinalIgnoreCase)) continue;
@@ -132,9 +183,11 @@ internal static class PrivateGame
                 if (new FileInfo(staging).Length != a.size || !Hash(staging).Equals(a.sha256,StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Direct needs the stock game file " + a.path + ". Found SHA-256 " + Hash(from));
                 File.Move(staging,to,true);
+                copied++;
             }
         }
         finally { File.Delete(staging); }
+        status($"Verified {assets.Count:N0} files, copied {copied:N0} in {elapsed.Elapsed.TotalSeconds:N1} s. Preparing the race…");
         return root;
     }
 

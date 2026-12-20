@@ -6,11 +6,11 @@ void NativeRoundCarTick(void* self,U32 container,U32 holder,U32 session,U32 tran
  if(roundCarAttempted || !lobbyAcknowledged || !carCommitted)return;
  const U32 owner=reinterpret_cast<U32>(self),network=Read(owner+0x2CF0),data=Read(session+0x1EC);
  const auto reject=[](const char* reason){roundCarAttempted=true;Log(reason);};
- const U32 wantedHolder=host?1u:2u,wantedRole=host?0u:1u;
+ const U32 wantedHolder=host?1u:2u;
  if(owner!=loadOwner || network!=configuredNetwork || Read(network+0x2174)!=container || Read(container)!=At(0x13364EC) ||
     Read(container+0x2450)!=holder || Read(holder)!=At(0x133549C) ||
     Read(holder+0x18)!=session || Read(holder+0x24)!=transport || (Read(holder+0x800)&0xff) ||
-    Read(session)!=At(0x1335844) || Read(session+0x24)!=wantedRole || !(Read(session+0x6C)&0xff) ||
+    Read(session)!=At(0x1335844) || !direct_grid::MatchesSlot(Read(session+0x24),host) || !(Read(session+0x6C)&0xff) ||
     Read(transport)!=At(0x135CFC0) || Read(transport+8)!=wantedHolder || Read(data)!=At(0x1336248) ||
     Read(data+0x1028)!=committedPlayer || !SelectedCareerLoaded()) {
   reject("ROUND CAR REJECT owned native session\r\n");return;

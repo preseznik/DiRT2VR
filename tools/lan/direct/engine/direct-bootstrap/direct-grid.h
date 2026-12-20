@@ -8,11 +8,28 @@ inline constexpr unsigned Limit=8;
 struct Plan {
     unsigned count{2};
     int cars[Limit]{};
+    unsigned guestSlot{};
 };
 inline Plan active;
+inline bool reserved{};
+inline unsigned physicalSize{};
+inline unsigned PhysicalCount(){return reserved?physicalSize:active.count;}
+inline unsigned PhysicalBytes(){return PhysicalCount()*4;}
+inline unsigned PhysicalMask(){return (1u<<PhysicalCount())-1u;}
 inline unsigned Count(){return active.count;}
 inline unsigned Bytes(){return Count()*4;}
 inline unsigned Mask(){return (1u<<Count())-1u;}
+
+// The host reports zero at session +0x24. Guests can share a nonzero value.
+// Pin it locally for this join. Only the native player ID identifies a driver.
+inline bool BindGuestSlot(unsigned slot) {
+    if(!slot || slot>=Count() || (active.guestSlot && active.guestSlot!=slot))return false;
+    active.guestSlot=slot;
+    return true;
+}
+inline bool MatchesSlot(unsigned slot,bool host) {
+    return host ? slot==0 : slot!=0 && slot==active.guestSlot && slot<Count();
+}
 
 // A legacy pair can omit the list. An explicit list must include this PC's
 // selection and the opposite selection from the role-specific request.

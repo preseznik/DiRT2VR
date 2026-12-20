@@ -1,26 +1,24 @@
-DiRT2VR 0.19.0 — Stable
+DiRT2VR 0.19.3 — Experimental
 
-HIGHLIGHTS SINCE 0.18.0 STABLE
+LATEST CHANGES (since 0.19.0 Stable)
 
-- Watch replays in 3D from the cockpit, hood, bumper or trackside. Follow other cars and use Photo Mode in replays. Browse your stereo photos in the launcher.
-- Adjust VR render scale with one slider, see FPS and GPU usage, zoom in on your car in the paddock and turn on dust and water splashes.
-- Save driving presets, set wheel rotation and transmission, and keep separate desktop and VR seat positions.
-- Choose your next event from the pause or finish menu, track best times and select liveries. External packs can offer more lighting and weather choices.
+- In Multiplayer, choose Direct (Super Experimental) to host or join a LAN lobby for up to eight drivers, within the track's grid limit. Use the same build on every PC. Select a career on Profile before joining.
+- Follow laps, chat and see results while a race is in progress. Stay in the lobby for the next race. If a guest disconnects, the others can keep racing.
+- To try a late join or a replacement, select Mid-race driving on every PC before connecting. Use a two-lap stock Rallycross event and stock cars. The host can allow a guest to drive now or wait for the next race. Other events, including Landrush, start everyone together.
+- If two drivers leave an eight-player race, the host can queue a second replacement. Keep the launcher open while the games confirm each car is free. New drivers start with zero laps and share the running race clock.
+- Direct prepares track and car files as needed, shows loading progress and checks the grid and results across games.
+- Match the cockpit wheel to your wheel's full rotation in driving controls. Single-player driving pauses while you adjust the seat.
 
-Use HOST and JOIN for in-game LAN. The Direct multiplayer lobby is exclusive to Experimental builds.
-
-LATEST CHANGES (since 0.18.55 Experimental)
-
-- Find the VR camera, replay, menu, paddock zoom and performance options together under Advanced → VR graphics.
-- The driving controls editor reminds you when Pause is assigned without Menu Start Button on the same device. If the title screen ignores the button, press Enter.
-- If the title screen blurs in 3D menus, use Toggle VR (F9 by default) to read the Autosaving prompt. Choose OK, then toggle back.
-- Updated help explains how to select the driver, hood and bumper replay views in 3D and when to enable cinematic replays.
-- If you run into a problem, please report it as a GitHub issue (github.com/preseznik/DiRT2VR/issues), with diagnostic logs attached if possible: turn on Settings → Enable diagnostic logging, play until it happens again, then attach that session's folder from Open logs.
+Direct still needs testing with more than two PCs and with mid-race joins across PCs. See the multiplayer guide for limits. If something goes wrong, choose Save race logs on each PC before the next start. Attach the ZIPs to a report at github.com/preseznik/DiRT2VR/issues.
 
 ============================================================
 EARLIER RELEASES
-Highlights only; the latest changes are listed above.
+Highlights from previous versions
 ============================================================
+
+0.19.0 — Stable
+
+- Added stereo replays and photos, new VR graphics options, driving presets and easier event selection. Grouped advanced VR camera, replay and menu options and improved controller setup help.
 
 0.18.55 — Experimental (changes since 0.18.54)
 

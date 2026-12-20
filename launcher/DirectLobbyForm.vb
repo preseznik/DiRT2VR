@@ -26,6 +26,11 @@ Public Class DirectLobbyForm
     Private ReadOnly capacity As New Label With {.Name = "DirectCapacity", .AutoSize = True}
     Private ReadOnly guests As New ComboBox With {.Name = "DirectGuests", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 160}
     Private ReadOnly removeGuest As New Button With {.Name = "DirectRemoveGuest", .Text = "Remove driver", .AutoSize = True}
+    Private ReadOnly applicant As New Label With {.Name = "DirectApplicant", .AutoSize = True, .UseMnemonic = False, .Margin = New Padding(3, 8, 4, 3)}
+    Private ReadOnly allowJoin As New Button With {.Name = "DirectAllowJoin", .Text = "Allow", .AutoSize = True}
+    Private ReadOnly driveNow As New Button With {.Name = "DirectDriveNow", .Text = "Allow racing now", .AutoSize = True}
+    Private ReadOnly liveEntry As New CheckBox With {.Name = "DirectLiveEntry", .Text = "Mid-race driving (2-lap stock Rallycross)", .AutoSize = True}
+    Private ReadOnly declineJoin As New Button With {.Name = "DirectDeclineJoin", .Text = "Decline", .AutoSize = True}
     Private ReadOnly ready As New Button With {.Name = "DirectReady", .Text = "Ready", .AutoSize = True}
     Private ReadOnly start As New Button With {.Name = "DirectStart", .Text = "Start race", .AutoSize = True}
     Private ReadOnly force As New Button With {.Name = "DirectForce", .Text = "Force start", .AutoSize = True}
@@ -71,12 +76,14 @@ Public Class DirectLobbyForm
         NewFeatures.MarkIfNew(trackRow, laps)
         trackRow.Controls.Add(lapLog)
         NewFeatures.MarkIfNew(trackRow, lapLog)
+        trackRow.Controls.Add(liveEntry)
+        NewFeatures.MarkIfNew(trackRow, liveEntry)
         layout.Controls.Add(trackRow, 0, 3)
         Dim playerRow = Row(Caption("Your car"), car, stockFolder, vr)
         NewFeatures.MarkIfNew(playerRow, vr)
         layout.Controls.Add(playerRow, 0, 4)
         layout.Controls.Add(roster, 0, 5)
-        layout.Controls.Add(Row(ready, start, force, retrySetup, returnButton, saveLogs, guests, removeGuest), 0, 6)
+        layout.Controls.Add(Row(ready, start, force, retrySetup, returnButton, saveLogs, guests, removeGuest, applicant, driveNow, allowJoin, declineJoin), 0, 6)
         layout.Controls.Add(log, 0, 7)
         Dim chatRow = Row(message, send, chatOverlay)
         NewFeatures.MarkIfNew(chatRow, chatOverlay)
@@ -88,8 +95,11 @@ Public Class DirectLobbyForm
         AddHandler Shown, Async Sub() Await servers.SearchAsync()
         AddHandler host.Click, Async Sub() Await OpenRoom(True)
         AddHandler join.Click, Async Sub() Await OpenRoom(False)
+        AddHandler allowJoin.Click, Sub() room?.AnswerJoin(True)
+        AddHandler driveNow.Click, Sub() room?.InviteToRace()
+        AddHandler declineJoin.Click, Sub() room?.AnswerJoin(False)
         AddHandler leaveRoom.Click, Sub()
-                                        If room Is Nothing OrElse room.Starting Then Return
+                                        If room Is Nothing OrElse (room.Starting AndAlso Not room.WaitingForNextRace) Then Return
                                         status.Text = If(room.IsHost, "Lobby closed.", "Left the lobby.")
                                         leaveRoom.Enabled = False
                                         room.Dispose()
@@ -191,7 +201,7 @@ Public Class DirectLobbyForm
             host.Enabled = room Is Nothing : join.Enabled = host.Enabled
             servers.Enabled = host.Enabled
             leaveRoom.Visible = room IsNot Nothing
-            leaveRoom.Enabled = room IsNot Nothing AndAlso Not room.Starting
+            leaveRoom.Enabled = room IsNot Nothing AndAlso (Not room.Starting OrElse room.WaitingForNextRace)
             leaveRoom.Text = If(room IsNot Nothing AndAlso room.IsHost, "Close lobby", "Leave lobby")
             If connected AndAlso Not room.IsHost AndAlso Not joinedHostSaved Then
                 joinedHostSaved = True
@@ -200,9 +210,10 @@ Public Class DirectLobbyForm
             playerName.Enabled = host.Enabled : address.Enabled = host.Enabled
             stockFolder.Enabled = host.Enabled
             ready.Enabled = layoutReady : car.Enabled = editable AndAlso Not checking
-            returnButton.Visible = connected AndAlso room.Starting
-            returnButton.Enabled = connected AndAlso room.CanRequestReturn
+            returnButton.Visible = room IsNot Nothing AndAlso room.Starting AndAlso Not room.WaitingForNextRace AndAlso (room.IsHost OrElse connected)
+            returnButton.Enabled = room IsNot Nothing AndAlso room.CanRequestReturn
             lapLog.Enabled = room Is Nothing OrElse editable
+            liveEntry.Enabled = room Is Nothing
             chatOverlay.Enabled = room Is Nothing OrElse Not room.Starting
             vr.Enabled = room Is Nothing OrElse Not room.Starting
             track.Enabled = editable AndAlso room.IsHost
@@ -210,13 +221,23 @@ Public Class DirectLobbyForm
             message.Enabled = connected : send.Enabled = connected
             start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.AllReady
             force.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.CanStart AndAlso Not room.Grid.AllReady
-            capacity.Text = If(room IsNot Nothing AndAlso (room.IsHost OrElse connected), $"{room.Grid.Drivers.Length} / {room.Grid.Capacity} drivers", "")
+            capacity.Text = If(room IsNot Nothing AndAlso (room.IsHost OrElse connected), $"{room.OccupiedSeats} / {room.Grid.Capacity} drivers", "")
+            Dim pending = room?.PendingDriver
+            applicant.Visible = pending IsNot Nothing
+            allowJoin.Visible = pending IsNot Nothing
+            driveNow.Visible = pending IsNot Nothing AndAlso room.CanInviteToRace
+            driveNow.Text = If(driveNow.Visible AndAlso room.JoiningSeat.HasValue, "Queue for this race", "Allow racing now")
+            allowJoin.Text = If(driveNow.Visible, "Next race only", "Allow")
+            declineJoin.Visible = pending IsNot Nothing
+            applicant.Text = If(pending Is Nothing, "", If(driveNow.Visible, $"{pending} wants to drive", $"{pending} wants to join for the next race"))
             guests.Visible = connected AndAlso room.CanConfigure
             removeGuest.Visible = guests.Visible
             If room Is Nothing Then
-                If status.Text = "" Then status.Text = "Up to eight drivers on a private LAN. Allow 12 GB for the first game copy."
+                If status.Text = "" Then status.Text = "Up to eight drivers on a private LAN. Direct caches files as you race."
             Else
-                status.Text = room.Status
+                status.Text = If(room.WaitingForNextRace AndAlso room.QueuedSeat = room.LocalSeat,
+                                 "Queued for this race. Keep the launcher open while the games confirm a free car.",
+                                 room.Status)
                 If connected OrElse room.IsHost Then
                     Dim grid = room.Grid
                     If Not checking Then
@@ -233,6 +254,11 @@ Public Class DirectLobbyForm
                     car.SelectedItem = CarChoice(LocalPlayer())
                     laps.Value = grid.RequiredLaps
                     roster.Text = String.Join(vbCrLf, grid.Drivers.Select(Function(p) PlayerLine(p)))
+                    For Each driver In room.Waiting
+                        Dim activity = If(room.JoiningSeat.GetValueOrDefault(-1) = driver.Seat, "Joining race…",
+                                          If(room.QueuedSeat = driver.Seat, "Queued for this race", "Waiting for next race"))
+                        roster.Text &= vbCrLf & $"{driver.Seat} · {driver.Name}   ·   {activity}"
+                    Next
                     If grid.Drivers.Length = 1 Then roster.Text &= vbCrLf & "Waiting for a player…"
                     If room.IsHost AndAlso connected AndAlso Not room.Starting Then
                         Dim prior = guests.SelectedValue
@@ -301,7 +327,8 @@ Public Class DirectLobbyForm
         networkClosed = False
         Try
             room = New DirectRoom(asHost, stockRoot, context.UserRoot, playerName.Text.Trim(), packageRoot,
-                                  AddressOf ConfirmRoundAsync, context.GameRoot)
+                                  AddressOf ConfirmRoundAsync, context.GameRoot) With {
+                                      .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.Checked}
             log.Items.Clear()
             message.Clear()
             room.RecordLapTelemetry = lapLog.Checked

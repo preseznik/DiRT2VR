@@ -1,4 +1,5 @@
 #pragma once
+#include "../direct-bootstrap/direct-grid.h"
 #include <cstdint>
 // Read-only current owner links. Cached retired graphs are not authority.
 namespace finalization_live_v3 {
@@ -23,7 +24,7 @@ template<class Read> Gate Inspect(Read read,U32 base,const SessionBinding& b,boo
     if(read(b.holder)!=at(0x133549C) || read(b.holder+0x18)!=b.session ||
        read(b.holder+0x24)!=b.transport || read(b.holder+8)!=lifecycle || Byte(read,b.holder+0x800)!=0)return Gate::Holder;
     if(read(b.transport)!=at(0x135CFC0) || read(b.transport+8)!=lifecycle)return Gate::Transport;
-    if(read(b.session)!=at(0x1335844) || read(b.session+0x24)!=(b.host?0u:1u) ||
+    if(read(b.session)!=at(0x1335844) || !direct_grid::MatchesSlot(read(b.session+0x24),b.host) ||
        Byte(read,b.session+0x6C)!=1 || read(b.session+0x1EC)!=b.data)return Gate::Session;
     if(read(b.data)!=at(0x1336248) || read(b.data+0x64)!=read(b.network+0x1004) ||
        read(b.data+0x68)!=b.network+0x1010 || read(b.data+0x1024)!=b.tree ||
