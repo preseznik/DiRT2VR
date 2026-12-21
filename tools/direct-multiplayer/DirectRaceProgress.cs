@@ -28,7 +28,7 @@ internal sealed class DirectRaceProgress
 
     // Optional evidence for a remote car that skipped the finish line. The
     // times follow the reported order. Slots and physical rows vary by game.
-    internal DirectFinishReport FinishReport(string receipt,DirectGridReceipt? grid)
+    internal DirectFinishReport FinishReport(string receipt,DirectGridReceipt? grid,int offsetMs=0)
     {
         string order=ConfirmedOrder(receipt);
         string absent=Departures;
@@ -49,7 +49,11 @@ internal sealed class DirectRaceProgress
                 if (driver.StationaryDnf || driver.MissedFinish) dnfs+=ordinal;
                 else if (ordinal==receipt[0] || !driver.UnlistedFinalLap) return native;
             }
-            else if (driver.TotalMs is int total) times[position]=total;
+            else if (driver.TotalMs is int total)
+            {
+                if (total+offsetMs is <=0 or >=86400000) return native;
+                times[position]=total+offsetMs;
+            }
             else if (driver.FinishAtPreviousSplit)
             {
                 // A duplicated start-line crossing can freeze a remote clock at
@@ -188,11 +192,12 @@ internal sealed class DirectRaceProgress
 
         static string Time(int ms) => $"{ms/60000}:{ms/1000%60:00}.{ms%1000:000}";
 
-        internal string Summary(string name)
+        internal string Summary(string name,int offsetMs=0)
         {
             if (MissedFinish) return $"{name} — Did not finish before the race clock stopped.";
             if (EarlyStop is string stopped) return $"{name} — {stopped}";
-            string total = TotalMs is int ms ? $"Total {Time(ms)}." : "Finish time unavailable.";
+            string total = TotalMs is int ms && ms+offsetMs is >0 and <86400000
+                ? $"Total {Time(ms+offsetMs)}." : "Finish time unavailable.";
             if (requiredLaps == 1)
             {
                 if (ClockFinish) return $"{name} — Run finished. {total}";
@@ -202,7 +207,7 @@ internal sealed class DirectRaceProgress
             if (ClockFinish)
             {
                 string final = FinalLapMs is int lap ? $" Final lap {Time(lap)}." : "";
-                string splits = string.Join(" / ", times.Take(requiredLaps-1).TakeWhile(t=>t>0).Select(Time));
+                string splits = string.Join(" / ", times.Take(requiredLaps-1).TakeWhile(t=>t>0).Select(t=>Time(t+offsetMs)));
                 string recorded = splits.Length>0 ? $" Splits {splits}." : "";
                 return $"{name} — Finished. {requiredLaps} of {requiredLaps} laps recorded. {total}{final}{recorded}";
             }

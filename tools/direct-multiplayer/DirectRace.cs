@@ -447,6 +447,7 @@ public class DirectRace
         var text=line.AsSpan(at+2);
         if (text.StartsWith("SEARCH CALL ")) return "Searching for the LAN session…";
         if (text.StartsWith("SEARCH retry empty")) return "No LAN session found yet. Searching again…";
+        if (text.SequenceEqual("SEARCH retry slots")) return "The number of open slots changed. Searching again…";
         if (text.StartsWith("JOIN CALL ")) return "Joining the LAN session…";
         if (text.StartsWith("ROUND CAR committed ")) return "Confirming the selected cars…";
         if (text.StartsWith("CONFIG entry ")) return "Setting up the starting grid…";

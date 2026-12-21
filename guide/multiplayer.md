@@ -69,7 +69,7 @@ Direct checks shared files, the selected stock track folder and the car models a
 
 The host waits for all PCs to finish preparation. Guests then wait for the host to open the LAN session before their games launch. During **Confirming the selected cars**, the host can end the game's 30-second selection window early if the full grid matches the lobby choices. All PCs still need to load the race before the countdown.
 
-If the first in-game search finds no sessions, Direct searches once more automatically. If the game cannot verify the host, let the private game windows close and ready up again. If this keeps happening, save the race logs on the host and the affected guest.
+Direct retries the in-game search once if it finds no sessions or the number of open seats changes during the search. If the game cannot verify the host, let the private game windows close and ready up again. If this keeps happening, save the race logs on the host and the affected guest.
 
 A failed configuration or career check blocks the start. Read the local message on the affected PC, back up your saves and restore missing or damaged files from your own backup. Choose **Check again**. To select a different career, close the lobby and open **Profile**. After a failed start, let the private games close and ready up again. A guest who disconnects can rejoin when a seat is available.
 
@@ -83,17 +83,32 @@ If another driver has finished and the game records that you missed the finish b
 
 When a guest quits mid-race, Direct removes their car from the track. If the launcher cannot report the exit, the car may keep moving for several seconds until DiRT 2 detects the disconnect. If a car stays on track or drivers see different cars, choose **Return to lobby** and save the race logs before restarting.
 
-The lobby can still receive lap times after the games lose contact. If a game misses another car crossing the finish line, the lobby can recover the order from the drivers’ own official finish times. Each time needs confirmation from another game. The games must agree on who disconnected, who did not finish and the relative order of the cars they saw finish. If two drivers finished within 350 ms of each other, the lobby needs two games that saw both crossings in the same order to recover those places. A driver who ran out of time or was disqualified gets no place or finish time.
+On multi-lap circuits, the lobby measures each driver’s total and cumulative splits from the host’s start when both games report their start times. If your game started its timer late, your lobby total may be longer than the time on your own screen. Your final lap takes the same amount of time either way.
+
+On Rally and Trailblazer stages, drivers can start at different times. The lobby ranks finishers by the elapsed time on each driver's own game clock. If a game misses a remote finish, another game must confirm that driver crossed the line. The games must agree on all disconnects and DNFs. If a driver's own finish time is missing or two times tie to the millisecond, the lobby leaves the order unconfirmed.
+
+On circuits, if a game misses another car crossing the finish line, the lobby can recover the order from the drivers’ own official finish times. Each time needs confirmation from another game. The games must agree on who disconnected, who did not finish and the relative order of the cars they saw finish. If two drivers finished within 350 ms of each other, the lobby needs two games that saw both crossings in the same order to recover those places. A driver who ran out of time or was disqualified gets no place or finish time.
 
 If the results conflict or there isn’t enough evidence, the lobby keeps individual times and leaves the finish order unconfirmed. A warning such as **different numbers of finishers (3–4)** means one game listed three finishers and another listed four. Save the race logs on each PC before starting another race. They include long gaps between game updates, changes in the number of finishers and when a car was removed. Cars are identified by their driver number for that race.
 
 If you lose your connection to the host while driving, your launcher asks DiRT 2 to close. Wait for the race to end, then join the same room again if a seat is available. Check your car and mark yourself ready again. The host can keep the lobby open.
 
-Two PCs previously raced together on Battersea Air. Automated tests on one PC covered a late join at Shibuya and a three-buggy Landrush race at Baja – Ensenada Sprint. At Battersea Bridge, two replacements disconnected while joining. All six remaining drivers and a new guest finished, then eight drivers completed the next race in the same lobby.
+### Testing Direct on separate PCs
 
-Mid-race driving, larger grids and automatic return across separate PCs still need live checks with this build. Headset driving, the race HUD and custom circuits also need testing.
+Start on desktop with the same Experimental build on each PC. Use the [Direct lobby setup](#direct-lobby-super-experimental) above. Keep the host lobby open between races. Two PCs are enough for the first two checks.
 
-For a failed replacement, grid warning, missing race HUD or early AI takeover, quit DiRT 2 and choose **Save race logs…** on each PC before the next start. Include each ZIP, the affected PC and car, and where the problem occurred. The logs include lap reports, results, car registration and removal events, and a starting grid comparison when available. **Record lap telemetry** redirects the game’s motion output away from an external dashboard or rig for that race. Leave it off to keep your usual motion feed.
+1. **Finish a full race.** Leave **Mid-race driving** off. Use stock cars at Shibuya or Battersea Bridge, with **Laps** set to **3**. Check that everyone sees the same cars moving. Finish all three laps and wait for the games to return. Compare the order, totals, splits and final laps in each launcher's chat.
+2. **Change events in the same room.** Try Rally or Trailblazer. With staggered starts, compare elapsed times even if someone crossed the line first. Try another circuit and check that the previous results do not carry over. For custom tracks, install matching packs on every PC first.
+3. **With three or more PCs**, have one guest quit DiRT 2 after the start. Keep the launchers open. Check that the car disappears and the others finish without awarding that guest a place. Once back in the lobby, have the guest ready up again. If their launcher lost contact, have them rejoin the same room first.
+4. **Try a late join separately.** Close the room and enable **Mid-race driving** on every PC before reconnecting. Start a **two-lap stock Rallycross** race with at least two drivers and a free seat. Have another guest request entry just after everyone crosses the start line. Follow [Driving in the current race](#driving-in-the-current-race). Check that the newcomer starts with zero laps and everyone else's clock and progress continue.
+
+To test a replacement, start with three or more drivers. Once a guest quits and the remaining games confirm the vacancy, have a new player request that car. Check that the replacement starts with zero laps and the original drivers keep their progress.
+
+Earlier builds raced on two PCs. Eight games on one PC completed a five-race test with guest departures and returns. Please also check automatic return, custom tracks, in-game chat and VR on separate PCs.
+
+**If something goes wrong**, quit DiRT 2 and choose **Save race logs…** on each PC **before starting another race**. Include each ZIP in a [report](https://github.com/preseznik/DiRT2VR/issues) with the build number, host and guest names, track, cars, lap count and what each driver saw. For slow starts, note whether the delay was during **Preparing game files** or after the game opened. The logs include lap reports, results, car registration and removal events, and a starting grid comparison when available.
+
+Leave **Record lap telemetry** off to keep your usual motion feed. Enabling it redirects the game's motion output away from an external dashboard or rig for that race.
 
 ## XLLN (In-game LAN)
 

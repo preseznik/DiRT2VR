@@ -29,6 +29,17 @@ void NativeJoinTick(void* self) {
   if(!NativeLocalIdentity(localXuid,localInstance) || localXuid==hostXuid || localInstance==native_peer_address::Instance(joinAddress) || !PeerIdentitySignatures()) {joinStopped=true;Log("JOIN REJECT self identity or loaded code\r\n");return;}
   native_join_guard::Selection selected{};
   if(!native_join_guard::Select(Read,base,container,joinKeyLow,joinKeyHigh,joinAddress,selected) || selected.model!=searchModel) {
+   // Another guest may have joined during enumeration. Discard the whole
+   // batch. The next frame must pass native preflight and select afresh.
+   if(selected.rejection && !strcmp(selected.rejection,"slots") && !repeatedSearch && GetTickCount64()-searchBegan<27000) {
+    searchCompleted=false;
+    repeatedSearch=true;
+    searchStopped=false;
+    InterlockedExchange(&joinAttempted,0);
+    InterlockedExchange(&searchAttempted,0);
+    Log("SEARCH retry slots\r\n");
+    return;
+   }
    joinStopped=true;
    char reason[96]{};
    sprintf_s(reason,"JOIN REJECT no consistent genuine native host identity check=%s\r\n",selected.rejection ? selected.rejection : "model");

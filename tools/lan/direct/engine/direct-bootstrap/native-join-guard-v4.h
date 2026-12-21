@@ -15,8 +15,8 @@ struct Payload {
  std::array<U32,2> key{};
  std::array<U32,4> secret{},name{};
  std::array<U32,2> extension{};
- bool operator==(const Payload& x)const {
-  return slots==x.slots && schema==x.schema && propertyCount==x.propertyCount && ranked==x.ranked && properties==x.properties && key==x.key && secret==x.secret && name==x.name && extension==x.extension;
+ bool SameSession(const Payload& x)const {
+  return schema==x.schema && propertyCount==x.propertyCount && ranked==x.ranked && properties==x.properties && key==x.key && secret==x.secret && name==x.name && extension==x.extension;
  }
 };
 template<class Reader> bool ReadPayload(Reader read,U32 record,Payload& p) {
@@ -58,6 +58,7 @@ template<class Reader> bool Select(Reader read,U32 base,U32 container,U32 keyLow
  const U32 count=read(model+0x78);if(!count || count>20)return reject("count");
  U32 selected{},aliases{},seen[20]{};bool matched[20]{};
  detail::Payload selectedPayload{};
+ bool slotsChanged=false;
  for(U32 pass=0;pass<2;++pass) {
   U32 passAliases{};
   for(U32 i=0;i<count;++i) {
@@ -76,17 +77,19 @@ template<class Reader> bool Select(Reader read,U32 base,U32 container,U32 keyLow
    if(read(record+0x698)!=keyLow || read(record+0x69C)!=keyHigh)return reject("key");
    detail::Payload payload{};if(!detail::ReadPayload(read,record,payload))return reject("payload");
    if(!selected){selected=record;selectedPayload=payload;}
-   else if(!(payload==selectedPayload)) {
-    if(payload.slots!=selectedPayload.slots)return reject("slots");
+   else if(!payload.SameSession(selectedPayload)) {
     if(payload.propertyCount!=selectedPayload.propertyCount || payload.properties!=selectedPayload.properties)return reject("properties");
     return reject("identity");
    }
+   // Finish both passes so a changing slot count cannot mask an identity error.
+   if(payload.slots!=selectedPayload.slots)slotsChanged=true;
    ++passAliases;
   }
   if(!selected || !passAliases || (pass && passAliases!=aliases))return reject(pass ? "changed" : "missing");
   aliases=passAliases;
   if(read(searcher+0x34)!=model || read(searcher+0xC)!=0 || read(model+0x78)!=count || read(container+0x2450)!=holder || read(holder+8)!=0 || read(holder+0x18) || read(holder+0x24) || (read(holder+0x800)&255))return reject("changed");
  }
+ if(slotsChanged)return reject("slots");
  out={model,selected,count,aliases};return true;
 }
 }

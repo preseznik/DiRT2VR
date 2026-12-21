@@ -6,9 +6,9 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
-## 0.19.3 — 2026-12-20 — Experimental
+## 0.19.4 — 2026-12-21 — Experimental
 
-[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.3)
+[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.4)
 
 ### Direct multiplayer (Experimental)
 
@@ -21,10 +21,12 @@ Version headings identify distribution builds; published packages include a GitH
 - During startup, the lobby can continue with fewer drivers after a disconnect or game crash. Games already loading may restart. A failed start keeps the lobby, chat and event settings open for another attempt.
 - Direct checks your configuration and career before launch. It recognizes a supported system-link configuration, skips unrelated files beside your save and identifies missing or unreadable records. Choose **Check again** after correcting a problem.
 - Direct prepares shared files, the selected stock track and the grid’s cars on demand. A first two-car Battersea race needs about 4 GB of stock files. Existing caches are reused. The launcher shows file and loading progress.
-- Guests retry an empty LAN search once. Larger groups get more time while loading progresses. The host can shorten car selection when the grid matches. Car loading and logging avoid unnecessary disk writes.
+- Guests retry the LAN search once if it comes back empty or the number of open seats changes while joining. Larger groups get more time while loading progresses. The host can shorten car selection when the grid matches. Car loading and logging avoid unnecessary disk writes.
+- Rally and Trailblazer standings use each driver's elapsed time, even when staggered starts change the order across the line. If one game misses a crossing, another can confirm the finish alongside the driver's own time.
+- Multi-lap circuit totals and splits use the host's start when both games report their start times. A delayed green no longer makes a guest's race look shorter. Fixed an extra lap being counted when a remote car rolled across the line and snapped back to the grid.
 - The lobby compares grids and reports laps, final laps, totals and finish order. Disconnected drivers and DNFs receive no place. If a game misses a crossing, independent timing evidence can still confirm the order. Conflicting results stay unconfirmed.
 - **Save race logs…** now includes startup and timing problems, car registrations, withdrawals and finish records. See the [multiplayer guide](guide/multiplayer.md) for limitations and reporting instructions.
-- Testing with more than two physical PCs, mid-race driving across PCs, in-game chat and headset driving is still pending.
+- The [separate-PC checklist](guide/multiplayer.md#testing-direct-on-separate-pcs) covers repeat races, guest departures and late joins. Larger grids and mid-race driving across PCs, in-game chat and headset driving still need testing.
 
 ### Other changes
 

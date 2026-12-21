@@ -7,6 +7,36 @@ internal sealed record DirectFinishReport(string Order,string Departures,int[]? 
 {
     internal const int ToleranceMs=350;
 
+    // On staggered starts the clock lists crossings in road order. Only
+    // the driver's own clock excludes their wait at the start gate.
+    internal static string? StageOrder(IReadOnlyDictionary<char,DirectFinishReport> views)
+    {
+        if (views.Count is <1 or >Grid.Limit) return null;
+        var first=views.Values.First();
+        string dnfs=first.Dnfs;
+        if (dnfs.Length>=views.Count || dnfs.Distinct().Count()!=dnfs.Length ||
+            !dnfs.All(views.ContainsKey) || first.Departures.Any(views.ContainsKey)) return null;
+        var owners=new Dictionary<char,int>();
+        var witnessed=new HashSet<char>();
+        foreach (var (id,report) in views)
+        {
+            if (report.Departures!=first.Departures || report.Dnfs!=dnfs || report.Order.Length==0 ||
+                report.Order.Length>views.Count || report.Order.Distinct().Count()!=report.Order.Length ||
+                report.Order.Any(c=>!views.ContainsKey(c) || dnfs.Contains(c)) || report.TimesMs is not { } times ||
+                times.Length!=report.Order.Length || times.Any(t=>t is <=0 or >=86400000)) return null;
+            // A remote line can be missed. Never fill in a driver's own
+            // finish or use a remote time that includes the staggered start.
+            foreach (char driver in report.Order) if (driver!=id) witnessed.Add(driver);
+            if (dnfs.Contains(id)) continue;
+            int local=report.Order.IndexOf(id);
+            if (local<0) return null;
+            owners.Add(id,times[local]);
+        }
+        if (views.Count>1 && !owners.Keys.All(witnessed.Contains)) return null;
+        if (owners.Values.Distinct().Count()!=owners.Count) return null;
+        return string.Concat(owners.Keys.OrderBy(id=>owners[id]));
+    }
+
     internal static string? Reconcile(IReadOnlyDictionary<char,DirectFinishReport> views)
     {
         if (views.Count is <2 or >Grid.Limit) return null;

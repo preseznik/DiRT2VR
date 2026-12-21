@@ -49,14 +49,14 @@ void Tick(U32 p) {
     }
     if(!needed){armed.store(0);Log("DIRECT_LINE complete\r\n");}
 }
-// A position correction can take a remote model backwards over the line,
-// then forwards again. A repeated start or first lap in the same second
-// must not advance the remote car. The caller skips classification on false.
+// A late green can let a remote car coast across the line, snap back onto
+// the grid, then start again several seconds later. Only extend the repeat
+// window for the opening seconds of the race, never for a completed lap.
 struct Crossing {
     U32 row{},car{},time{},completed{};
     bool Repeat(U32 current,U32 vehicle,U32 now,U32 laps,U32 line) const {
         return time && row==current && car==vehicle && completed<=1 && laps==completed && line==completed &&
-               now>=time && now-time<1000000;
+               now>=time && (now-time<1000000 || (!completed && now<8000000));
     }
 };
 using CrossLine=bool(__thiscall*)(void*,ULONGLONG,U32);
@@ -66,7 +66,7 @@ bool __fastcall Cross(void* self,void*,ULONGLONG offset,U32 flags) {
     const U32 row=reinterpret_cast<U32>(self),p=Read(heldOwner+0x223C)+0xF8;
     const U32 delta=row-(p+0x68),key=Read(At(0x147DE90)),car=Read(row+0x84);
     if(delta>=8*0xC18 || delta%0xC18 || Read(p)!=At(0x1360454) || Read(p+0x60)!=direct_grid::PhysicalCount() ||
-       (Read(p+0x14)^key)!=2 || Read(row)!=At(0x1360470) || Read(car+0x5588)!=1 ||
+       (Read(p+0x14)^key)!=static_cast<U32>(RxLaps()) || Read(row)!=At(0x1360470) || Read(car+0x5588)!=1 ||
        (Read(row+0xC10)&255) || Read(row+0x34) || !Read(row+0x30))return cross(self,offset,flags);
     const U32 now=Read(row+0x30);
     auto& last=recent[delta/0xC18];
@@ -187,11 +187,13 @@ void __fastcall Observe(void* self,void*,const double* dt) {
     AfterTick(reinterpret_cast<U32>(self)+0xF8);
 }
 bool Install() {
-    if(!live_entry::channel)return true;
+    // Both stock and custom circuits need the crossing guard even when
+    // nobody can join mid-race. Stage starts use different timing rules.
+    if(RxRequest().race!=1 && RxRequest().race!=3)return true;
     constexpr unsigned char site[]={0x6a,0xff,0x8d,0x4e,0x1c,0xe8,0xc5,0x28,0x83,0xff};
     constexpr unsigned char tick[]={86,139,241,139,70,4,139,80,4,87,139,124};
-    if(!trace::ReadableEqual(reinterpret_cast<void*>(At(0xCF3BC1)),site,sizeof(site)))return false;
-    {
+    if(live_entry::channel) {
+        if(!trace::ReadableEqual(reinterpret_cast<void*>(At(0xCF3BC1)),site,sizeof(site)))return false;
         constexpr unsigned char init[]={0x56,0x8b,0xf1,0xe8,0xf8,0xfd,0xff,0xff,0x8b,0x44,0x24,0x08};
         constexpr unsigned char clear[]={0x83,0xec,8,0x53,0x55,0x56,0x8b,0xf1,0x57,0x33,0xdb,0x53};
         if(!trace::ReadableEqual(reinterpret_cast<void*>(At(0xCF3BB0)),init,sizeof(init)) ||
@@ -203,7 +205,7 @@ bool Install() {
     if(!trace::ReadableEqual(target,crossing,sizeof(crossing)) ||
        !trace::ReadableEqual(reinterpret_cast<void*>(At(0xCF6239)),caller,sizeof(caller)) ||
        MH_CreateHook(target,reinterpret_cast<void*>(&Cross),reinterpret_cast<void**>(&cross))!=MH_OK)return false;
-    if(live_entry::Incoming())return true; // use the existing clock callback in the late game
+    if(!live_entry::channel || live_entry::Incoming())return true; // no extra clock callback
     auto fn=reinterpret_cast<void*>(At(0xCF8F30));
     return Read(At(0x1360930))==At(0xCF8F30) && trace::ReadableEqual(fn,tick,sizeof(tick)) &&
         MH_CreateHook(fn,reinterpret_cast<void*>(&Observe),reinterpret_cast<void**>(&original))==MH_OK;

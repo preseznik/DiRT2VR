@@ -14,7 +14,7 @@ public static class DirectRaceLogs
     static readonly Regex HostRejection = new(
         @"^\[tick=[0-9]{1,20} thread=[0-9]{1,10}\] JOIN REJECT no consistent genuine native host identity check=(?:state|count|record|changed|duplicate|peer|conflict|key|payload|slots|properties|identity|missing|model)\z");
     static readonly Regex StartupObservation = new(
-        @"^\[tick=[0-9]{1,20} thread=[0-9]{1,10}\] (?:SEARCH retry empty|SEARCH timeout; no retry or synthetic completion|CAREER initialized fresh context|CAREER wait busy|CAREER REJECT (?:busy timeout|handler already owned))\z");
+        @"^\[tick=[0-9]{1,20} thread=[0-9]{1,10}\] (?:SEARCH retry (?:empty|slots)|SEARCH timeout; no retry or synthetic completion|CAREER initialized fresh context|CAREER wait busy|CAREER REJECT (?:busy timeout|handler already owned))\z");
     static readonly Regex LoadMeasurement = new(@"(?:^| )(phase=[0-7]|vehicles_complete=[01])(?= |$)");
     static readonly Regex StartMeasurement = new(@"(?:^| )(stage=[0-9]|green=[01]|network_wait_ms=3000|gap_ms=[0-9]{1,6}|tick_called=[01]|tick_result=[0-9]{1,2})(?= |$)");
     static readonly Regex RaceObservation = new(

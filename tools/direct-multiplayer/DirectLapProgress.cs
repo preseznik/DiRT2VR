@@ -20,6 +20,16 @@ public sealed record DirectLapProgress(int Ordinal, int Target, long OriginUs, l
         return new((int)n[0],(int)n[1],n[2],n[3],n[4],(int)n[5],(int)n[6],(int)n[7],(int)n[8]);
     }
 
+    // Both origins use the native network session timer. A late green
+    // shortens every cumulative time in that game by the same amount.
+    internal int OffsetMs(long? hostOriginUs)
+    {
+        if (hostOriginUs is not >0 || Target<2) return 0;
+        long offset=(OriginUs-hostOriginUs.Value)/1000;
+        if (Math.Abs(offset)>8000 || FirstUs+offset*1000<=0) return 0;
+        return (int)offset;
+    }
+
     internal bool Advances(DirectLapProgress? prior, int ordinal, int target)
     {
         if (Ordinal!=ordinal || Target!=target || target is <2 or >20 || Completed<0 || Completed>=target ||

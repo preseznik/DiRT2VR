@@ -20,6 +20,7 @@ public sealed partial class DirectRoom : IDisposable
     readonly HashSet<int> accepted = [], returned = [], results = [], closed = [];
     readonly Dictionary<int,string> prepared = new(), driving = new();
     readonly Dictionary<int,DirectLapProgress> progress = new();
+    long? hostOriginUs;
     DirectLapProgress? pendingLap;
     bool gridConfirmed;
     readonly Dictionary<int,StartupExit> restartVotes=[];
@@ -699,6 +700,8 @@ public sealed partial class DirectRoom : IDisposable
         if (IsHost && entry!=null) WithdrawEntry();
         if (roundError!=null) return Task.CompletedTask;
         progress[seat]=lap;
+        // Keep the shared start even if the host closes its game first.
+        if (seat==0) hostOriginUs=lap.OriginUs;
         live?.Update(lap);
         var sent=IsHost ? Broadcast(ProgressMessage(seat,lap)) : Task.CompletedTask;
         BeginNextEntry();
@@ -812,12 +815,12 @@ public sealed partial class DirectRoom : IDisposable
         }
         bool accounted=DirectGridReceipt.Matches(driving.Values,count) && Grid.Drivers.All(AccountedFor) &&
             reports.All(r=>r.Departures==departures);
-        if (accounted && reports.Any(r=>r.Order!=order))
+        if (accounted && (!Grid.IsCircuit || reports.Any(r=>r.Order!=order)))
         {
             var active=finishOrders.Where(p=>p.Value.Order.Length>0).ToArray();
-            order=active.All(p=>results.Contains(p.Key))
-                ? DirectFinishReport.Reconcile(active.ToDictionary(p=>driving[p.Key][0],p=>p.Value)) ?? ""
-                : "";
+            var views=active.ToDictionary(p=>driving[p.Key][0],p=>p.Value);
+            order=!Grid.IsCircuit ? DirectFinishReport.StageOrder(views) ?? ""
+                : active.All(p=>results.Contains(p.Key)) ? DirectFinishReport.Reconcile(views) ?? "" : "";
         }
         string ids=order+departures;
         if (!accounted || order.Length==0 ||
@@ -868,6 +871,7 @@ public sealed partial class DirectRoom : IDisposable
     DirectRace BindWorker(DirectRace? attached=null)
     {
         var current=race=attached ?? CreateRace();
+        hostOriginUs=LapFor(0)?.OriginUs; // incoming drivers already have a snapshot
         if (attached==null) live?.Attach(current,Grid);
         current.CheckEntryRoster=EntryProvider?.LaunchClient==true;
         current.LayoutInstallRoot=layoutRoot;
@@ -968,10 +972,10 @@ public sealed partial class DirectRoom : IDisposable
         if (!IsHost && entry?.Withdrawn!=null) CancelEntry();
         if (current.RunDirectory!=null || roundError==null) LocalGameClosed?.Invoke();
         if (roundError==null) SetStatus("Game closed. Waiting for the other drivers…");
-        // Even in a pair, use the driver's own clock. Each game estimates
-        // remote crossings a few milliseconds differently.
-        var summary=current.Progress.SawSample ? current.Progress.Local.Summary("").Trim() : "";
-        var finish=current.Progress.FinishReport(current.GridReceipt,current.InitialGrid);
+        // Keep each driver's own crossings, measured from the same circuit green.
+        int offset=Grid.IsCircuit && gridConfirmed ? LapFor(LocalSeat)?.OffsetMs(hostOriginUs) ?? 0 : 0;
+        var summary=current.Progress.SawSample ? current.Progress.Local.Summary("",offset).Trim() : "";
+        var finish=current.Progress.FinishReport(current.GridReceipt,current.InitialGrid,offset);
         await Report(new("closed",summary,ExitCode:exitCode,Order:finish.Order,
             Departures:finish.Departures,FinishTimesMs:finish.TimesMs,FinishDnfs:finish.Dnfs,Startup:startup));
     }

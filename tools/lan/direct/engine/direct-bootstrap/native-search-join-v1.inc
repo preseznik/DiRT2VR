@@ -1,4 +1,4 @@
-// One extra native LAN search is allowed after a verified empty response.
+// Empty results and changing slot counts share one retry and deadline.
 // This probe does not join any discovered server or forge enumeration records.
 volatile LONG searchAttempted{};
 bool searchCompleted{};
