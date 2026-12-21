@@ -8,7 +8,7 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.8 — 2026-12-21 — Experimental
 
-[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.8)
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.8)
 
 - In Modern, Windows accessibility controls now open the selected tab and update vehicle setup, the multiplayer mode, Internet options and the VR launch choice.
 
