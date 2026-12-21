@@ -2,17 +2,21 @@
 
 [← Back to README](../README.md)
 
-This guide covers the **Settings** and **Advanced** tabs and **? → Help / About**. Graphics options under Advanced are in [Graphics](graphics.md#advanced-graphics-options).
+This guide covers **Settings → General**, **Settings → Advanced** and **Help** in Modern. Classic has separate **Settings** and **Advanced** tabs. Graphics options under Advanced are in [Graphics](graphics.md#advanced-graphics-options).
 
 ## Launcher settings
 
-The launcher matches the Windows app light/dark setting when opened. Reopen it after changing that setting. Native dark mode requires Windows 11; Windows 10 and Windows contrast themes retain the standard accessible system appearance.
+Modern uses a charcoal and lime theme. Classic follows the Windows app light or dark setting on Windows 11. Reopen the launcher after changing that setting. Windows 10 uses the standard system appearance in Classic.
 
-**Launcher** selects how to start. **Settings** contains the game location, **VR runtime** and setup instructions. Choose **Ask every time**, **OpenXR (system default)** or **SteamVR** under VR runtime; changes apply on the next launch. System OpenXR uses the registered 32-bit runtime and can also resolve to SteamVR. VDXR headset rendering and gameplay validation remain pending. **Graphics** and **Controls** hold the settings described in [Graphics](graphics.md) and [Controls](controls.md). Choose **Save settings**; changes apply to the next session, including quick launch. Existing shortcuts and graphics preferences are preserved when upgrading.
+**Drive → Quick drive** selects how to start. **Settings → General** contains the game location, **VR runtime** and setup instructions. Choose **Ask every time**, **OpenXR (system default)** or **SteamVR** under VR runtime; changes apply on the next launch. System OpenXR uses the registered 32-bit runtime and can also resolve to SteamVR. VDXR headset rendering and gameplay validation remain pending. **Graphics** and **Controls** hold the settings described in [Graphics](graphics.md) and [Controls](controls.md). Choose **Save settings**; changes apply to the next session, including quick launch. Existing shortcuts and graphics preferences are preserved when upgrading.
 
 The launcher remembers its window size and maximized state when closed. It adapts to your current screen and display scaling when reopened. Closing the window does not save uncommitted game-setting edits; use **Save settings** for those.
 
-**Settings → Appearance → Modern interface** previews the compact modern look immediately; turn it off for Classic. Select **Save settings** to keep your choice. Existing installations start in Classic; fresh installations start in Modern. Both follow Windows light/dark appearance. In Modern Controls, click a binding cell to change it, **+** to add another controller assignment and **×** to remove one. Hover shortened cells for full device details.
+**Modern** is the default, including on upgrade. Use **Drive** for Quick drive, Race setup, Multiplayer and Profile. **Media** contains Replays and Photos. Use **Graphics → Filters** to create or edit a preset and **Controls → Driving → Configure driving controls** to bind and calibrate a wheel or pedals. Select **Apply** to return from calibration, then **Save driving controls** to keep your changes. The same saved settings and bindings work in Classic.
+
+To use the previous Modern layout, choose **Settings → General → Launcher interface → Classic**. To switch back, turn on **Settings → Appearance → Launcher interface** in Classic. Select **Save settings** and reopen the launcher. The original Classic interface is retired. Windows high contrast uses the Windows Forms layout with system colours.
+
+In either interface, click a controller binding cell to replace it, **+** to add another assignment or **×** to remove one. Hover over shortened cells for full device details.
 
 **Settings → Enable diagnostic logging** is off by default, including when upgrading older settings. Enable it and save before a troubleshooting run to collect preflight details and game-side logs in **Open logs**. Turn it off afterward to stop generating session logs, frame CSVs and diagnostic captures. The launcher removes old logs by itself: it keeps the five newest sessions and removes sessions older than 30 days, or older than a day once the logs pass about 2 GB. Folders left behind by other or removed DiRT 2 installations are cleaned the same way. Settings, the latest session/refresh-rate/resolution summaries and recovery journals remain available with logging off so the launcher can restore your game files safely.
 

@@ -9,7 +9,18 @@ function listing(input) {
       !Number.isInteger(Players) || !Number.isInteger(Capacity) || Players < 1 ||
       Capacity < 2 || Capacity > 8 || Players >= Capacity ||
       typeof Racing !== "boolean" || typeof Live !== "boolean") return null;
-  return {Name, Track, Build, Certificate, Players, Capacity, Racing, Live};
+  const result = {Name, Track, Build, Certificate, Players, Capacity, Racing, Live};
+  if (input.CodeId !== undefined || input.Locked !== undefined) {
+    if (!hash(input.CodeId) || typeof input.Locked !== "boolean") return null;
+    result.Locked = input.Locked;
+    result.CodeId = input.CodeId;
+  }
+  return result;
+}
+
+function publicRoom(advert) {
+  const {CodeId, ...room} = JSON.parse(advert);
+  return room;
 }
 
 export default {
@@ -17,7 +28,8 @@ export default {
     const {pathname, search, protocol} = new URL(request.url);
     const method = request.method;
     const join = pathname.match(/^\/v1\/rooms\/([0-9a-f]{32})$/);
-    if (protocol !== "https:" || search || !(join ? method === "GET" :
+    const code = pathname.match(/^\/v1\/rooms\/code\/([A-F0-9]{64})$/);
+    if (protocol !== "https:" || search || !(join || code ? method === "GET" :
         pathname === "/v1/session" ? method === "POST" :
         pathname === "/v1/rooms" && ["GET","PUT","DELETE"].includes(method)))
       return reply(404,{error:"Unknown route"});
@@ -31,6 +43,13 @@ export default {
     const body = updating ? await request.text() : "";
     const denied = await authorize(request,env,ip,pathname,body,now);
     if (denied) return denied;
+    if (code) {
+      // Separate from the paged browser. A lookup never grants admission.
+      const {results} = await env.DB.prepare(
+        "SELECT advert FROM rooms WHERE json_extract(advert,'$.CodeId')=? AND expires>? LIMIT 2")
+        .bind(code[1],now).all();
+      return results.length === 1 ? reply(200,publicRoom(results[0].advert)) : reply(404,{error:"Room unavailable"});
+    }
     if (join) {
       const row = await env.DB.prepare(
         "SELECT ip, json_extract(advert,'$.Certificate') AS pin FROM rooms WHERE json_extract(advert,'$.Id')=? AND expires>?")
@@ -40,7 +59,7 @@ export default {
     if (method === "GET") {
       const {results} = await env.DB.prepare(
         "SELECT advert FROM rooms WHERE expires>? ORDER BY expires DESC LIMIT 128").bind(now).all();
-      return reply(200,results.map(row => JSON.parse(row.advert)));
+      return reply(200,results.map(row => publicRoom(row.advert)));
     }
     if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip) || ip.split(".").some(x=>Number(x)>255 || String(Number(x))!==x) ||
         /^(?:0|10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])|2(?:2[4-9]|[3-5]\d))\./.test(ip))

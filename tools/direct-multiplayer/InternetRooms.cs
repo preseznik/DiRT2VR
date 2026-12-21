@@ -7,7 +7,8 @@ using System.Text.Json;
 namespace DiRT2VR.Multiplayer;
 
 public sealed record InternetListing(string Id, string Name, string Track, string Build, string Certificate,
-    int Players, int Capacity, bool Racing, bool Live, string? Region = null, int? EdgePing = null)
+    int Players, int Capacity, bool Racing, bool Live, string? Region = null, int? EdgePing = null,
+    bool Locked = false, string? CodeId = null)
 {
     internal static bool ValidName(string? s,int limit) => LobbyConnection.ValidText(s,limit) &&
         !s!.Contains('<') && !s.Contains('>') && !System.Text.RegularExpressions.Regex.IsMatch(s,@"\p{C}");
@@ -16,7 +17,7 @@ public sealed record InternetListing(string Id, string Name, string Track, strin
         ValidName(Name,32) && ValidName(Track,96) && Capacity is >=2 and <=Grid.Limit && Players>=1 && Players<Capacity &&
         (Region==null || Region is "EU" or "US" or "NA" or "SA" or "AS" or "AF" or "OC" or "AN");
     public override string ToString() => $"{Players}/{Capacity} · {Name} · {Track}" +
-        (Racing ? " · Racing" : "") + (Live ? " · Mid-race" : "") + (Region==null ? "" : $" · {Region}");
+        (Locked ? " · Password" : "") + (Racing ? " · Racing" : "") + (Live ? " · Mid-race" : "") + (Region==null ? "" : $" · {Region}");
 }
 
 // The only public endpoint is resolved on Join. Hosts choose Internet mode separately
@@ -37,7 +38,23 @@ public static class InternetRooms
     }) { BaseAddress=new Uri("https://dirt2vr-directory.preseznik.workers.dev"), Timeout=TimeSpan.FromSeconds(8),
         MaxResponseContentBufferSize=512*1024 };
     internal static readonly DirectorySession Shared=new(Http);
-    internal static string Build(string identity) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+    // Keep the old mandatory-invite handshake out of the new browser even in development builds.
+    internal static string Build(string identity) => Digest("direct/2/" + identity);
+    static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    internal static string CodeId(string code) => Digest("directory/" + code);
+
+    internal static async Task<InternetListing> ByCode(DirectorySession session,string build,string code,CancellationToken cancel)
+    {
+        try {
+            var data=await session.Send(HttpMethod.Get,$"{Rooms}/code/{CodeId(code)}",cancel);
+            var room=JsonSerializer.Deserialize<InternetListing>(data);
+            if (room is not { Valid:true } || room.Build!=build) throw new IOException("This room needs a different launcher build.");
+            return room;
+        }
+        catch (HttpRequestException e) when (e.StatusCode==HttpStatusCode.NotFound) {
+            throw new IOException("Check the room code. The lobby may be closed or full.",e);
+        }
+    }
 
     public static Task<InternetListing[]> BrowseAsync(string packageRoot,CancellationToken cancel) =>
         Browse(Shared,Build(DirectRace.PackageIdentity(packageRoot)),cancel);

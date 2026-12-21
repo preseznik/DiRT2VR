@@ -1,13 +1,13 @@
-DiRT2VR 0.19.5 — Experimental
+DiRT2VR 0.19.6 — Experimental
 
 LATEST CHANGES (since 0.19.4 Experimental)
 
-- Direct multiplayer now has an Internet browser. For LAN races, leave Internet off.
-- Use this same build on every PC. Select a career on Profile, open the Direct lobby and select Internet. Choose a nickname you are happy to share.
-- Hosts need a public IPv4 address and TCP port 39823 forwarded to their PC. Choose Host lobby and share the room code privately. Only play with people you trust. Players can request your public IP before entering the code.
-- Guests choose Refresh, select the room, enter its code and choose Join lobby. Confirm the race on your own PC.
+- The new Modern launcher opens on Quick drive. Use Drive → Race setup for custom content and Controls for wheel, keyboard and replay bindings. To use the previous layout, select Classic under Settings → General, save settings and reopen the launcher.
+- Direct multiplayer now opens inside Drive → Multiplayer. Use the same build on every PC. Select a career under Drive → Profile first. Leave Internet off for LAN races.
+- To play online, choose JOIN and enable Internet to browse rooms. Open rooms need no code. For a protected room, enter its password. A private invitation code lets you join directly without the password.
+- To host online, choose HOST and enable Internet. Hosting needs a reachable public IPv4 address and TCP port 39823 forwarded to your PC. Only share the code with people you trust. Players can request your public IP before joining.
 
-Racing across separate networks still needs testing. Try three laps at Shibuya with stock cars on desktop first. If anything goes wrong, quit the game and choose Save race logs on every PC before the next start. See the multiplayer guide for details.
+Racing across separate networks still needs testing. Try three laps at Shibuya with stock cars on desktop first. Confirm the race on each PC. If anything goes wrong, quit the game and choose Save race logs on every PC before the next start. See the multiplayer guide for details.
 
 ============================================================
 EARLIER RELEASES

@@ -96,6 +96,9 @@ Public Class FilterPanel
             Return If(lighting.SelectedIndex = 1, draft.Night, draft.Day)
         End Get
     End Property
+    Friend Function EditorHint(item As Control) As String
+        Return tips.GetToolTip(item)
+    End Function
     Private Sub AddTip(control As Control, description As String)
         tips.SetToolTip(control, description)
         For Each child As Control In control.Controls
@@ -212,7 +215,7 @@ Public Class FilterPanel
             actions.Controls.Add(cancel) : actions.Controls.Add(ok) : dialog.Controls.Add(actions) : dialog.Controls.Add(nameBox)
             dialog.Padding = New Padding(12) : dialog.AcceptButton = ok : dialog.CancelButton = cancel
             LauncherAppearance.Apply(dialog)
-            If dialog.ShowDialog(Me) <> DialogResult.OK Then Return Nothing
+            If dialog.ShowEditor(Me) <> DialogResult.OK Then Return Nothing
             Dim name = nameBox.Text.Trim()
             If name.Length = 0 Then Throw New IOException("Enter a preset name.")
             Return name

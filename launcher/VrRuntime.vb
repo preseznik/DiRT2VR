@@ -94,7 +94,7 @@ Public Module VrRuntime
         Dim mode = settings.RuntimeMode
         If mode = "ask" Then
             Using dialog As New VrRuntimeForm()
-                If dialog.ShowDialog() <> DialogResult.OK Then Return Nothing
+                If dialog.ShowEditor() <> DialogResult.OK Then Return Nothing
                 mode = dialog.SelectedMode
                 Dim selected = Resolve(mode, settings.Runtime)
                 If dialog.RememberChoice Then Remember(context, mode)

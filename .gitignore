@@ -70,6 +70,8 @@ tests/launcher/obj/
 /tools/profiles/obj/
 /tools/direct-multiplayer/bin/
 /tools/direct-multiplayer/obj/
+/tools/launcher-ui/bin/
+/tools/launcher-ui/obj/
 /tools/aspen-port/TerrainBatching.cs
 /tools/nordschleife-converter/bin/
 /tools/nordschleife-converter/obj/

@@ -141,7 +141,7 @@ Hold the right stick pressed in (R3) to look behind the car with Free look enabl
 Enable General → Chase camera → Free look, save settings and relaunch. Choose Hold left, Hold right (default) or Always on with the mouse-icon buttons, or use an Xbox-compatible controller's right stick. Always on needs no mouse button held. The camera stays at the chosen angle while stopped; when moving it returns behind the car after mouse/stick movement stops. Enable Keep camera angle beside Free look to retain your chosen angle relative to the car while driving and in chase replays, then save settings and relaunch. This option starts off; R3 look back still returns to the normal chase angle when released. Input is suspended in menus, pause and when another window has focus. Mouse and right-stick sensitivity are independent. Invert vertical reverses up/down for both. Desktop requires DX11. VR driving requires Advanced → VR graphics → 3D beyond the cockpit; replay 3D uses the separate 3D chase replays switch. Only genuine chase views are affected. Desktop controls and VR chase-replay orbit/zoom have passed player checks.
 
 VR shortcuts
-Click a keyboard binding, then press a key with optional Ctrl, Alt or Shift. In Modern, click a controller cell to replace it, + to add another, or × to remove it. In Classic, use Bind and Remove selected. Assign one button or a two-button combination on the same device. Release the buttons to finish. Escape cancels. Multiple devices may be assigned.
+Click a keyboard binding, then press a key with optional Ctrl, Alt or Shift. Click a controller cell to replace it, + to add another, or × to remove it. Assign one button or a two-button combination on the same device. Release the buttons to finish. Escape cancels. Multiple devices may be assigned.
 
 Button conflicts
 Controller buttons still reach DiRT 2. Avoid combinations that also trigger driving or menu actions. Disconnected assignments are kept; Xbox slot changes may require selecting the controller again.
@@ -179,9 +179,11 @@ JOIN
 Select an available host and choose Desktop or VR. Finish joining in the game's Multiplayer / LAN menu.
 
 Direct (Experimental builds only)
-Select an existing career on Profile. Direct caches shared files and adds tracks and cars as needed. Allow about 12 GB per PC for the full stock catalog. Open Direct lobby, then host on one PC and join from LAN hosts or by private IPv4 address. The selected grid allows up to eight drivers, including the host. Drivers can choose the same model or mix car classes. Use matching custom packs and the same build on every PC. Each driver can select Launch in VR on this PC.
+Select an existing career on Profile. Direct caches shared files and adds tracks and cars as needed. Allow about 12 GB per PC for the full stock catalog. Open Drive → Multiplayer → Direct, or Multiplayer → Direct in Classic. The lobby is inline. For LAN, choose HOST on one PC. On the other PCs choose JOIN, then select a host or enter its private IPv4 address. The selected grid allows up to eight drivers, including the host. Drivers can choose the same model or mix car classes. Use matching custom packs and the same build on every PC. Each driver can select Launch in VR on this PC.
 
-For Internet play, select Internet before hosting or joining. The host needs a public IPv4 address and TCP 39823 forwarded to this PC. Choose a public nickname and share your room code privately. Guests choose Refresh, select the room, enter the code and choose Join lobby. Only play with trusted drivers. The host carries the race traffic. Internet racing across separate networks still needs testing.
+For Internet play, hosts select HOST and Internet. The host needs a public IPv4 address and TCP 39823 forwarded to this PC. Choose a public nickname and leave the password blank for an open lobby. Use a unique game password to restrict browser access.
+
+On JOIN, select Internet and Refresh. Choose a room, enter the password only if asked and choose Join lobby. Alternatively, paste the private room code on JOIN and choose Join by code. The code finds the room and admits you without the password. Keep codes private. Only play with trusted drivers. The host carries the race traffic. Internet racing across separate networks still needs testing.
 
 Everyone starts together by default. To try a late join or replacement, select Mid-race driving on every PC before hosting or joining. Use a two-lap stock Rallycross event and stock cars. The host can allow a guest to drive now or wait for the next race. If an eight-driver race has two vacant cars, choose Queue for this race for the second guest while the first is joining. If a replacement disconnects after joining, the host can offer that car again once all remaining games confirm it is free. Each new driver starts with zero laps while the race clock keeps running.
 
@@ -336,13 +338,13 @@ Installed tracks work offline without the source game. Keep the source installat
 Manage and recover
 Manage offers file verification, rebuilding from source and uninstalling the selected pack. Unsupported source files are named: choose the correct folder or verify original files in Steam. The green status message shows checking and building progress. Stop build cancels these steps safely and keeps installed tracks. Stop is disabled during final installation; wait for it to finish. External edits are preserved; move them aside before retrying. After an interrupted session, close DiRT 2 and choose Restore original files.",
         "Modern interface
-Settings → Appearance → Modern interface previews the modern compact layout immediately. Off restores Classic. Save settings keeps your choice. Existing settings start in Classic; fresh installations start in Modern. Both follow Windows light/dark appearance and high-contrast colours.
+Modern is the default. Drive includes Quick drive, Race setup, Multiplayer and Profile. Media includes Replays and Photos. Edit vehicle settings in Drive, filter presets in Graphics → Filters and wheel bindings in Controls → Driving. Choose Settings → General → Launcher interface → Classic to use the previous Modern layout. In Classic, turn on Launcher interface under Settings → Appearance to switch back. Save settings and restart the launcher.
 
 Window size
 The launcher remembers its size and maximized state when closed, without saving other settings edits. It fits within the current screen and adapts to display scaling when reopened.
 
 Controls
-Click a keyboard cell to change it. In Modern, click a controller cell to replace that assignment, + to add another, or × to remove one. Hover a shortened cell to read the full device and button names, including disconnected devices. Classic keeps its Bind and Remove selected buttons. Assignments work the same in either layout.
+Click a keyboard cell to change it. Click a controller cell to replace that assignment, + to add another, or × to remove one. Hover a shortened cell to read the full device and button names, including disconnected devices. Assignments work the same in either layout.
 
 Seat adjustment
 Open seat adjustment is recommended instead of six separate movement bindings. Expand Individual seat bindings (optional) for all six directions and Panel sideways modifier, Panel save and Panel cancel. Fixed panel keyboard shortcuts are read-only. Collapsing that section or changing appearance cancels active binding capture.",

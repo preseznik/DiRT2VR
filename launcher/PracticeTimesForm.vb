@@ -96,7 +96,7 @@ Public Class PracticeTimesForm
                 rows.Items.Add(New ListViewItem(cells.ToArray()) With {.Tag = lap})
             Next
         Finally
-            rows.EndUpdate()
+            rows.EndUpdate() : Modern.Shell.Refresh(rows)
         End Try
         status.Text = If(visible.Length = 0, "No saved results match these filters. ", visible.Length & " saved result(s). ") &
             If(selectedTrack = "", "Best per car, grade and track version, saved on this PC.", "Personal-best improvement history saved on this PC.")

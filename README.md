@@ -34,7 +34,7 @@ Start the launcher normally, **not with Run as administrator**. In protected gam
 
 ## Play
 
-**Launch** starts regular desktop play; **Launch VR** starts headset play. Both use the selected Normal Launch, Direct practice or Race mode. Regular Launch needs no SteamVR or headset and uses your desktop graphics preferences.
+**Launch desktop** (**Launch** in Classic) starts regular desktop play. **Launch VR** starts headset play. Both use the selected Normal Launch, Direct practice or Race mode. Regular Launch needs no SteamVR or headset and uses your desktop graphics preferences.
 
 1. Start your headset software and connect your headset. For VDXR, select VDXR as the OpenXR runtime in Virtual Desktop Streamer.
 2. Open **DiRT2VR.exe**, choose **Normal Launch** on **Launcher**, and select **Launch VR**. On your first VR launch, choose **OpenXR — system default** or **SteamVR**. The prompt shows the detected system runtime. Check **Remember my choice** to skip the prompt next time.

@@ -56,6 +56,7 @@ public sealed partial class DirectRoom : IDisposable
     public bool IsHost { get; }
     public bool Internet { get; init; }
     public InternetListing? SelectedRoom { get; init; }
+    public string Password { private get; init; } = "";
     public string? RoomCode => IsHost ? internet?.Code : null;
     public string DirectoryStatus { get; private set; } = "";
     InternetTransport? internet;
@@ -104,11 +105,11 @@ public sealed partial class DirectRoom : IDisposable
             {
                 if (Internet) {
                     if (!InternetListing.ValidName(name,32)) throw new IOException("Enter a public player name without special formatting or angle brackets.");
-                    internet=new InternetTransport();
+                    internet=new InternetTransport(password:Password);
                 }
                 listener=new(IPAddress.Any,Internet ? InternetRooms.Port : LobbyConnection.Port);
                 listener.Start(Grid.Limit);
-                SetStatus(Internet ? "Hosting on TCP 39823. Share your room code privately." :
+                SetStatus(Internet ? (Password.Length==0 ? "Open Internet lobby." : "Password-protected Internet lobby.") :
                     "Waiting for players. Host IP: "+string.Join(", ",Dns.GetHostAddresses(Dns.GetHostName()).Where(LobbyConnection.IsPrivate)));
                 Advertise();
                 if (internet!=null) {
@@ -117,7 +118,8 @@ public sealed partial class DirectRoom : IDisposable
                         if (advertised is not { } ad || ad.Players>=ad.Capacity) return null;
                         var track=Grid.Layout!=null ? "Custom circuit" : DirectStockCatalog.Tracks.GetValueOrDefault(Grid.Track)?.Name;
                         return new("",name,InternetListing.ValidName(track,96) ? track! : "Direct",build,internet.Pin,
-                            ad.Players,ad.Capacity,ad.Racing,LiveEntryEnabled && DirectLiveEntry.Supports(Grid));
+                            ad.Players,ad.Capacity,ad.Racing,LiveEntryEnabled && DirectLiveEntry.Supports(Grid),
+                            Locked:Password.Length!=0,CodeId:InternetRooms.CodeId(internet.Code));
                     },s=>{DirectoryStatus=s; Changed?.Invoke();},stop.Token);
                 } else _=DirectDiscovery.AdvertiseAsync(name,()=>advertised,stop.Token);
                 _=CheckSetupAsync();
@@ -131,10 +133,13 @@ public sealed partial class DirectRoom : IDisposable
             {
                 IPAddress? ip;
                 if (Internet) {
-                    if (SelectedRoom is not {Valid:true} room || room.Build!=InternetRooms.Build(identity))
-                        throw new IOException("Select a compatible Internet lobby.");
-                    internet=new InternetTransport(room.Certificate,address);
-                    SetStatus("Looking up the selected Internet lobby…");
+                    var build=InternetRooms.Build(identity);
+                    var code=address.Length==0 ? null : InternetTransport.NormalizeCode(address);
+                    SetStatus(code==null ? "Looking up the selected Internet lobby…" : "Looking up room code…");
+                    var room=code==null ? SelectedRoom : await InternetRooms.ByCode(InternetRooms.Shared,build,code,stop.Token);
+                    if (room is not {Valid:true} || room.Build!=build) throw new IOException("Select a compatible Internet lobby.");
+                    if (code==null && room.Locked && Password.Length==0) throw new IOException("Enter the lobby password.");
+                    internet=new InternetTransport(room.Certificate,code,password:room.Locked ? Password : "");
                     ip=await InternetRooms.Resolve(InternetRooms.Shared,room,stop.Token);
                 } else if (!IPAddress.TryParse(address,out ip) || !LobbyConnection.IsPrivate(ip))
                     throw new IOException("Enter the host PC’s private LAN IPv4 address.");
@@ -275,7 +280,7 @@ public sealed partial class DirectRoom : IDisposable
                 }
             }
             else if (!disposed && !launching && !Connected && failure!=null && !(IsHost && Internet))
-                SetStatus(Internet && failure=="Connection closed." ? "Host closed the connection. Check the room code and refresh the list." : failure);
+                SetStatus(Internet && failure=="Connection closed." ? "Host closed the connection. Refresh the list." : failure);
         }
     }
 

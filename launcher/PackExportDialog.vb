@@ -11,7 +11,7 @@ Public Class PackExportDialog
             .FileName = "DiRT2VR-" & id.Replace("/", "-") & ".zip"}
             If picker.ShowDialog(owner) <> DialogResult.OK Then Return
             Using dialog As New PackExportDialog(context, kind, id, packName, picker.FileName)
-                dialog.ShowDialog(owner)
+                dialog.ShowEditor(owner)
             End Using
         End Using
     End Sub
@@ -47,7 +47,7 @@ Public Class PackExportDialog
                               Try
                                   Dim progress As New Progress(Of TrackProgress)(Sub(p)
                                                                                    If Not IsDisposed AndAlso Not cancellation.IsCancellationRequested Then
-                                                                                       status.Text = p.Message : bar.Value = p.Percent
+                                                                                       status.Text = p.Message : bar.Value = p.Percent : Modern.Shell.Refresh(bar)
                                                                                    End If
                                                                                End Sub)
                                   Await Task.Run(Sub() CustomTrackService.WithSessionLock(Sub()

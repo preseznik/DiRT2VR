@@ -15,7 +15,7 @@ Public Class ProfilePanel
     Private selectedId As String
     Private reloading As Boolean
 
-    Private Class DetailRow
+    Friend Class DetailRow
         Inherits Panel
         Private ReadOnly caption As Label
         Private ReadOnly value As Label
@@ -56,6 +56,13 @@ Public Class ProfilePanel
         context = value : service = New ProfileService(context)
         Name = "Profiles" : Margin = New Padding(0)
         Controls.Add(selectedLabel)
+        If LauncherAppearance.UseWpf Then
+            careers.FormattingEnabled = True
+            AddHandler careers.Format, Sub(sender, args)
+                Dim item = TryCast(args.ListItem, CareerItem)
+                If item IsNot Nothing Then args.Value = item.Caption & If(item.Id = selectedId, " — Active", "")
+            End Sub
+        End If
         Controls.Add(careers)
         careers.ItemHeight = TextRenderer.MeasureText("Ag", careers.Font).Height + Px(careers, 8)
         AddHandler careers.FontChanged, Sub() careers.ItemHeight = TextRenderer.MeasureText("Ag", careers.Font).Height + Px(careers, 8)
@@ -156,7 +163,7 @@ Public Class ProfilePanel
             message.Text = "Could not refresh profiles. " & ex.Message
             useButton.Enabled = False
         Finally
-            reloading = False : careers.EndUpdate() : careers.Invalidate()
+            reloading = False : careers.EndUpdate() : careers.Invalidate() : Modern.Shell.Refresh(careers)
         End Try
     End Sub
 
@@ -212,7 +219,7 @@ Public Class ProfilePanel
 
     Private Sub CreateCareer()
         Using dialog As New CreateProfileForm(service)
-            If dialog.ShowDialog(FindForm()) = DialogResult.OK Then
+            If dialog.ShowEditor(FindForm()) = DialogResult.OK Then
                 Reload(dialog.CreatedId)
                 message.Text = "Profile created and active for your next launch."
             End If
@@ -266,6 +273,6 @@ Public Class CreateProfileForm
                                          UseWaitCursor = False
                                      End Try
                                  End Sub
-        AddHandler content.SizeChanged, Sub() ClientSize = New Size(ClientSize.Width, Math.Max(Px(Me, 300), content.Height))
+        If Not LauncherAppearance.UseWpf Then AddHandler content.SizeChanged, Sub() ClientSize = New Size(ClientSize.Width, Math.Max(Px(Me, 300), content.Height))
     End Sub
 End Class

@@ -302,7 +302,7 @@ Public Class CustomCarSelection
             bar.Value = 0 : bar.Visible = True : stopBuild.Visible = True : stopBuild.Enabled = True
             Dim progress As New Progress(Of CarProgress)(Sub(value)
                                                             If IsDisposed Then Return
-                                                            bar.Value = Math.Clamp(value.Percent, 0, 100) : status.Text = value.Message
+                                                            bar.Value = Math.Clamp(value.Percent, 0, 100) : Modern.Shell.Refresh(bar) : status.Text = value.Message
                                                             stopBuild.Enabled = value.CanCancel
                                                         End Sub)
             Await CustomCarService.InstallAsync(context, source, progress, cancellation.Token)
@@ -365,6 +365,6 @@ Public Class CustomCarSelection
                 MessageBox.Show(Me, ex.Message, "External cars", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
         End Sub)
-        menu.Show(manage, New Drawing.Point(0, manage.Height))
+        Modern.Shell.Menu(manage, menu)
     End Sub
 End Class

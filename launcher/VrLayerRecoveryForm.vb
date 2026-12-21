@@ -44,7 +44,7 @@ Public Class VrLayerRecoveryForm
     End Sub
     Public Shared Function Confirm(request As VrLayerRecoveryRequest) As VrLayerRecoveryChoice
         Using dialog As New VrLayerRecoveryForm(request)
-            Return New VrLayerRecoveryChoice With {.Retry = dialog.ShowDialog() = DialogResult.OK, .Remember = dialog.RememberChoice}
+            Return New VrLayerRecoveryChoice With {.Retry = dialog.ShowEditor() = DialogResult.OK, .Remember = dialog.RememberChoice}
         End Using
     End Function
 End Class
@@ -92,6 +92,7 @@ Public Class VrCompatibilityForm
     Private Sub RefreshLayers()
         layers.Items.Clear()
         layers.Items.AddRange(VrLayerPreferences.Load(context).Bypasses.Cast(Of Object)().ToArray())
+        Modern.Shell.Refresh(layers)
         summary.Text = If(layers.Items.Count = 0, "No OpenXR layers are disabled by remembered choices.", "Remembered OpenXR layer bypasses for this installation:")
         reenable.Enabled = False
         If layers.Items.Count > 0 Then layers.SelectedIndex = 0

@@ -16,7 +16,9 @@ internal sealed class InternetTransport : IDisposable
     readonly UdpClient?[] proxies=new UdpClient?[Grid.Limit];
     readonly int firstPort;
     readonly X509Certificate2? certificate;
+    const string Alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     readonly string pin, code;
+    readonly byte[] browserAccess;
     readonly CancellationTokenSource stop=new();
     int pending;
     int slot=-1;
@@ -27,8 +29,17 @@ internal sealed class InternetTransport : IDisposable
     internal string Pin => pin;
     internal string Code => code;
 
-    internal InternetTransport(string? fingerprint=null,string? invite=null,int firstPort=39001)
+    internal static string NormalizeCode(string input)
     {
+        var result=input.Replace("-","").Replace(" ","").Trim().ToUpperInvariant();
+        if (result.Length!=12 || !result.All(c=>Alphabet.Contains(c)))
+            throw new IOException("Enter the host’s 12-character room code.");
+        return result;
+    }
+
+    internal InternetTransport(string? fingerprint=null,string? invite=null,int firstPort=39001,string password="")
+    {
+        if (password.Length>64 || password.Any(char.IsControl)) throw new IOException("Choose a password of up to 64 characters.");
         this.firstPort=firstPort;
         if (fingerprint==null) {
             using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -39,15 +50,20 @@ internal sealed class InternetTransport : IDisposable
             try { certificate=X509CertificateLoader.LoadPkcs12(pfx,null,X509KeyStorageFlags.UserKeySet); }
             finally { CryptographicOperations.ZeroMemory(pfx); }
             pin=certificate.GetCertHashString(HashAlgorithmName.SHA256);
-            code=Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
+            code=RandomNumberGenerator.GetString(Alphabet,12);
             try { Bind(0); }
             catch { Dispose(); throw; }
         } else {
             pin=fingerprint;
-            code=invite?.Trim().ToUpperInvariant() ?? "";
-            if (code.Length!=12 || !code.All(char.IsAsciiHexDigit)) throw new IOException("Enter the host’s 12-character room code.");
+            code=invite==null ? "" : NormalizeCode(invite);
         }
+        browserAccess=Credential("browser",password);
     }
+
+    // Only the pinned TLS connection carries credentials. A directory lookup digest
+    // is never a credential, and a password cannot be interpreted as a room code.
+    byte[] Credential(string method,string secret) =>
+        SHA256.HashData(Encoding.UTF8.GetBytes($"DiRT2VR/{pin}/{method}/{secret}"));
 
     void Bind(int local)
     {
@@ -73,10 +89,14 @@ internal sealed class InternetTransport : IDisposable
             int remote=0;
             if (certificate!=null) {
                 await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions {ServerCertificate=certificate},cancel);
-                var input=new byte[12];
+                var input=new byte[32];
                 await ssl.ReadExactlyAsync(input,cancel);
-                if (!CryptographicOperations.FixedTimeEquals(input,Encoding.ASCII.GetBytes(code)))
-                    throw new IOException("Room code refused.");
+                if (!CryptographicOperations.FixedTimeEquals(input,browserAccess) &&
+                    !CryptographicOperations.FixedTimeEquals(input,Credential("invite",code))) {
+                    await Task.Delay(750,cancel);
+                    await ssl.WriteAsync(new byte[]{0},cancel);
+                    throw new IOException("Lobby access refused.");
+                }
                 remote=Array.FindIndex(links,1,l=>l==null);
                 if (remote<1) throw new IOException("No free Internet slots.");
             } else {
@@ -84,10 +104,10 @@ internal sealed class InternetTransport : IDisposable
                     TargetHost="dirt2vr-direct", AllowTlsResume=false,
                     RemoteCertificateValidationCallback=(_,cert,_,_)=>cert?.GetCertHashString(HashAlgorithmName.SHA256)==pin
                 },cancel);
-                await ssl.WriteAsync(Encoding.ASCII.GetBytes(code),cancel);
+                await ssl.WriteAsync(code.Length==0 ? browserAccess : Credential("invite",code),cancel);
                 var index=new byte[1];
                 await ssl.ReadExactlyAsync(index,cancel);
-                if (index[0]==0) throw new IOException("Invalid Internet driver slot.");
+                if (index[0]==0) throw new IOException(code.Length==0 ? "Incorrect lobby password." : "Room code refused.");
                 Bind(index[0]);
             }
             cancel.ThrowIfCancellationRequested();

@@ -630,7 +630,7 @@ Public Class Session
         preflight.Bypasses.AddRange(vrLayerBypasses)
         Dim confirm As Func(Of VrLayerRecoveryRequest, VrLayerRecoveryChoice) = Nothing
         If Not Environment.GetCommandLineArgs().Contains("--quiet") AndAlso Environment.UserInteractive Then
-            LauncherAppearance.Modern = settings.ModernInterface
+            LauncherAppearance.UseWpf = settings.ModernInterface AndAlso Not SystemInformation.HighContrast
             confirm = Function(request)
                           Progress("Review the VR compatibility prompt to continue…")
                           Return VrLayerRecoveryForm.Confirm(request)

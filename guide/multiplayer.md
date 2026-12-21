@@ -8,8 +8,8 @@ Use the supported game and the same launcher build on every PC. For LAN, connect
 
 Direct is available in Experimental builds. A room can hold **two to eight drivers**, including the host, up to the selected track’s starting grid limit. Use a separate PC for each driver. **Races across more than two PCs, mid-race driving across separate PCs and in-game chat still need testing.** By default everyone starts together. You can join a running lobby to follow the race and drive in the next one. For friends on different networks, see [Internet lobbies](#internet-lobbies-experimental).
 
-1. Select an existing career on **Profile**. Open **Multiplayer**, choose **Direct (Super Experimental)** and select **Open Direct lobby**. Enter a player name. If your original files are in another installation, choose **Stock game folder…** before connecting. Keep imported packs in your mod installation.
-2. On one PC choose **Host lobby**. Everyone else can select a room under **LAN hosts** or enter the host’s private IPv4 address and choose **Join lobby**. The browser shows occupied seats and capacity. **Refresh** searches again. Full rooms disappear from the list. Use **+** and **−** to manage favorites. The launcher remembers the last address you joined.
+1. In Modern, select a career under **Drive → Profile**, then open **Drive → Multiplayer → Direct**. In Classic, use **Profile** and **Multiplayer → Direct (Super Experimental)**. The lobby opens inside the launcher. Enter a player name. If your original files are in another installation, choose **Stock game folder…** before connecting. Keep imported packs in your mod installation.
+2. For LAN, leave **Internet** off. On one PC choose **HOST → Host lobby**. On every other PC choose **JOIN**, select a LAN host or enter its private IPv4 address and choose **Join lobby**. The browser shows occupied seats and capacity. **Refresh** searches again. Full rooms disappear from the list. Use **+** and **−** to manage favorites. The launcher remembers the last address you joined.
 3. The host chooses the track and **Laps** (1–20 for circuits, one run for point-to-point). The counter includes the host. A two-position duel can only be selected with at most two drivers in the room. To free a seat before starting, the host can select a guest and choose **Remove driver**. **Leave lobby** returns a guest to the server list. **Close lobby** ends the room for everyone.
 4. Choose your own car and display mode. Desktop is the default. To use VR, connect your headset, start its runtime and select **Launch in VR on this PC**. Each PC uses its own saved rendering settings and recenter shortcut.
 5. Choose **Ready** on each PC, then **Start race** on the host. Driver, car, layout and distance changes clear ready marks. **Force start** skips the ready vote. Every PC must still pass setup and content checks and confirm any local administrator prompt. Cancelling leaves the room intact.
@@ -23,17 +23,24 @@ In a room with three or more drivers, leave the launchers open if the games lose
 
 ### Internet lobbies (Experimental)
 
-Internet lobbies are available starting with **0.19.5 Experimental**. Install the same build on each PC. On the same private network, leave **Internet** off and follow the LAN steps above.
+Use the same Experimental build on every PC. The previous 0.19.5 test build used a different sign-in method and cannot join these rooms. For private LAN play, leave **Internet** off.
 
-1. **Host** — You need a reachable public IPv4 address. Allow the launcher through your firewall and forward **TCP 39823** on your router to the host PC only. Leave the game’s UDP ports and TCP 39822 private. Hosting may be unavailable behind carrier-grade NAT.
-2. **Everyone** — Open the Direct lobby and select **Internet** before connecting. Change **Player** to a nickname you are happy to share. Use the same game content as for LAN.
-3. **Host** — Choose **Host lobby**, check what will be listed and confirm. When you see **Listed on Internet**, privately share the 12-character **Room code** with trusted drivers. Closing the room invalidates the code.
-4. **Guests** — Choose **Refresh**, select the room, enter its code and choose **Join lobby**. No guest port forwarding is required. Check the grid and confirm each race on your PC. If the code is refused, ask the host for the current one. If the connection times out, check the host's public IPv4 and forwarding.
-5. **First test** — Try stock cars on desktop at Shibuya. Drive three laps, compare lobby results, then start a second event in the same room. Save **race logs** on each PC before the next start if anything goes wrong.
+#### Host
 
-Cloudflare lists compatible open rooms. It receives the host's public address, player name, track label, driver count, capacity, race state and build and certificate fingerprints. Browsing uses a Windows signing key for this installation. The public list hides IP addresses. Anyone using a compatible client can request a host address before entering a code. The host sees guest addresses. Only play with people you trust.
+1. You need a reachable public IPv4 address. Allow the launcher through your firewall and forward **TCP 39823** on your router to the host PC only. Leave the game’s UDP ports and TCP 39822 private. Hosting may be unavailable behind carrier-grade NAT.
+2. Select **HOST** and **Internet**. Choose a public nickname. Leave the password blank for an open lobby. To restrict browser access, enter a unique game password.
+3. Choose **Host lobby** and review the public listing. Once listed, you can use **Copy code** to invite someone privately. **The code admits its holder even when a password is set.** Share it only with trusted players. Closing the room invalidates the code.
 
-The host launcher carries chat and race traffic over encrypted connections. The directory receives neither the code nor gameplay. A listing does not prove that the host is reachable. Rooms can disappear when full, loading or unable to admit another guest. A stale listing expires after three minutes. If the directory goes offline, keep existing connections open. Internet racing between separate networks is still unverified. Host upload speed and connection delays can affect all drivers.
+#### Join
+
+- **From the browser** — Select **JOIN**, enable **Internet** and choose **Refresh**. Select a room. Enter a password only if requested, then choose **Join lobby**. Open rooms need no credentials.
+- **By invitation** — On **JOIN**, paste the 12-character room code and choose **Join by code**, or press Enter. There is no need to change the network switch, find the listing or enter a password. Spaces and hyphens are accepted. If a valid code stops working, the room may be full, loading or closed.
+
+Guests do not need port forwarding. Check the grid and confirm each race on your PC. Try stock cars on desktop at Shibuya first. Drive three laps, compare lobby results, then start a second event in the same room. Save **race logs** on each PC before the next start if anything goes wrong.
+
+Cloudflare receives the host's public address, player name, track label, driver count, capacity, race state, password requirement, build and certificate fingerprints and a one-way lookup value for the invitation. Browsing uses a Windows signing key for this installation. The public list hides IP addresses. A compatible client can request a host address before admission. The host sees guest addresses. Only play with people you trust.
+
+The host launcher carries chat and race traffic over encrypted connections. The directory receives no password, room code or gameplay. A listing does not prove that the host is reachable. Rooms can disappear when full, loading or unable to admit another guest. A stale listing expires after three minutes. If the directory goes offline, keep existing connections open. Internet racing between separate networks is still unverified. Host upload speed and connection delays can affect all drivers.
 
 ### Joining while others race
 

@@ -2,7 +2,7 @@ Imports System.Windows.Forms
 Imports System.Drawing
 Imports System.Threading.Tasks
 
-Public Class MainForm
+Public Partial Class MainForm
     Inherits LauncherForm
     Private ReadOnly cacheTimer As New System.Windows.Forms.Timer With {.Interval = 3600000}
     Private ReadOnly settingsTips As New ToolTip With {.InitialDelay = 450, .ReshowDelay = 150, .AutoPopDelay = 15000, .ShowAlways = True}
@@ -13,7 +13,8 @@ Public Class MainForm
     Private replays As ReplayPanel
     Private windowReady As Boolean
     Private lastWindowState As FormWindowState = FormWindowState.Normal
-    Private ReadOnly modernInterface As New AppearanceSwitch()
+    Private ReadOnly modernInterface As New AppearanceSwitch("Modern  ·  WPF", "Classic  ·  Windows Forms")
+    Private shell As Modern.Shell
     Private ReadOnly bindingCells(SeatActions.Names.Length - 1) As ControllerBindingCell
     Private replacementBinding As ControllerBinding
     Private ReadOnly runtimeBox As New TextBox With {.Dock = DockStyle.Fill}
@@ -40,7 +41,7 @@ Public Class MainForm
     Private ReadOnly joinButton As New Button With {.Name = "JoinLAN", .Text = "JOIN", .AutoSize = True, .Enabled = False}
     Private ReadOnly refreshServers As New Button With {.Name = "RefreshLAN", .Text = "Refresh", .AutoSize = True}
     Private ReadOnly multiplayerMode As ComboBox = Choice("MultiplayerMode")
-    Private ReadOnly directLobby As New Button With {.Name = "DirectLobby", .Text = "Open Direct lobby…", .AutoSize = True}
+    Private directLobby As DirectLobbyForm
     Private ReadOnly browserStatus As New Label With {.AutoSize = True, .MaximumSize = New Size(710, 0), .Text = "Open Multiplayer to find LAN hosts."}
     Private scanning As Boolean
     Private nextScan As DateTime
@@ -123,10 +124,10 @@ Public Class MainForm
     Private launchEndedMessage As String = ""
     Private ReadOnly toggleButton As New Button With {.AutoSize = True}
     Private ReadOnly recenterButton As New Button With {.AutoSize = True}
-    Private ReadOnly desktopButton As New Button With {.Text = "Launch", .AutoSize = True, .Name = "LaunchDesktop"}
-    Private ReadOnly launchButton As New Button With {.Text = "Launch VR", .AutoSize = True, .Name = "LaunchVR"}
-    Private ReadOnly saveButton As New Button With {.Text = "Save settings", .AutoSize = True, .Name = "SaveSettings"}
-    Private ReadOnly recoverButton As New Button With {.Text = "Restore original files", .AutoSize = True}
+    Private ReadOnly desktopButton As New LauncherCommand With {.Text = "Launch", .AutoSize = True, .Name = "LaunchDesktop"}
+    Private ReadOnly launchButton As New LauncherCommand With {.Text = "Launch VR", .AutoSize = True, .Name = "LaunchVR"}
+    Private ReadOnly saveButton As New LauncherCommand With {.Text = "Save settings", .AutoSize = True, .Name = "SaveSettings"}
+    Private ReadOnly recoverButton As New LauncherCommand With {.Text = "Restore original files", .AutoSize = True}
     Private ReadOnly input As ControllerInput
     Private ReadOnly timer As New System.Windows.Forms.Timer With {.Interval = 100}
     Private ReadOnly inputTimer As New System.Windows.Forms.Timer With {.Interval = 20}
@@ -149,7 +150,8 @@ Public Class MainForm
         input = New ControllerInput(context)
         checkForUpdate = If(releaseCheck, AddressOf CheckReleaseAsync)
         settings = VrSettings.Load(context)
-        LauncherAppearance.Modern = settings.ModernInterface
+        LauncherAppearance.UseWpf = settings.ModernInterface AndAlso Not SystemInformation.HighContrast
+        If LauncherAppearance.UseWpf Then shell = New Modern.Shell(tabs, AddressOf NewFeatures.IsNew)
         Text = "DiRT2VR" & If(BuildInfo.Channel = "Experimental", " — Experimental", "")
         Using stream = GetType(MainForm).Assembly.GetManifestResourceStream("DiRT2VR.ico"), appIcon As New Icon(stream)
             Icon = DirectCast(appIcon.Clone(), Icon)
@@ -195,7 +197,7 @@ Public Class MainForm
                                                   RefreshBindings()
                                                   RefreshLaunchButtons()
                                               End Sub
-        Dim logs As New Button With {.Text = "Open logs", .AutoSize = True, .Name = "OpenLogs"}
+        Dim logs As New LauncherCommand With {.Text = "Open logs", .AutoSize = True, .Name = "OpenLogs"}
         Dim commands As New LauncherFooter(desktopButton, launchButton, saveButton, recoverButton, logs)
         AddHandler desktopButton.Click, Sub() SafeAction(Sub()
                                                             SaveSettings()
@@ -215,6 +217,7 @@ Public Class MainForm
         layout.Controls.Add(commands)
         Controls.Add(layout)
         ConfigureTooltips()
+        If LauncherAppearance.UseWpf Then InstallModern(layout, header, commands, logs)
         launchTips = New LaunchButtonTips(Me, settingsTips)
         AddHandler Disposed, Sub() settingsTips.Dispose()
         AddHandler SizeChanged, Sub() stateLabel.MaximumSize = New Size(Math.Max(1, ClientSize.Width - layout.Padding.Horizontal), 0)
@@ -227,6 +230,7 @@ Public Class MainForm
         AddHandler timer.Tick, Sub()
                                   RefreshStatus()
                                   launchTips.Poll()
+                                  RefreshNavigation()
                                   If tabs.SelectedIndex = 1 AndAlso Not busy AndAlso Not scanning AndAlso DateTime.UtcNow >= nextScan Then RefreshServerList()
                               End Sub
         AddHandler FormClosed, Sub()
@@ -236,6 +240,7 @@ Public Class MainForm
                                   Icon.Dispose()
                               End Sub
         AddHandler FormClosing, Sub(sender, e)
+                                    If Not e.Cancel Then directLobby?.RequestClose(e)
                                     If customTracks.IsWorking Then
                                         customTracks.CancelOperation()
                                         e.Cancel = True
@@ -376,14 +381,18 @@ Public Class MainForm
     Private Sub FitInitialWindow()
         Dim work = Screen.FromControl(Me).WorkingArea
         Dim saved = WindowPreferences.Load(context)
-        MinimumSize = New Size(Math.Min(Px(Me, 560), work.Width), Math.Min(Px(Me, 540), work.Height))
-        Size = saved.Fit(work.Size, DeviceDpi, Size)
+        MinimumSize = New Size(Math.Min(Px(Me, If(shell Is Nothing, 560, 880)), work.Width), Math.Min(Px(Me, 540), work.Height))
+        Size = saved.Fit(work.Size, DeviceDpi, If(shell Is Nothing, Size, New Size(Px(Me, 1180), Px(Me, 780))))
         Location = New Point(work.Left + (work.Width - Width) \ 2, work.Top + (work.Height - Height) \ 2)
         windowReady = True
         If saved.Maximized Then WindowState = FormWindowState.Maximized
     End Sub
+    Private Sub RefreshNavigation()
+        shell?.Status(stateLabel.Text, If(availableUpdate Is Nothing, "", updateNotice.Text), tabs.Enabled AndAlso Not If(directLobby?.ActiveRoom, False))
+    End Sub
     Private Sub BuildMultiplayerTab()
         Dim content = TabLayout("Multiplayer")
+        Dim page = DirectCast(content.Parent, TabPage)
         Dim heading As New Label With {.Text = "LAN servers", .AutoSize = True, .Font = New Font(Font, FontStyle.Bold)}
         Dim experimental = BuildInfo.Channel = "Experimental"
         If experimental Then
@@ -395,6 +404,12 @@ Public Class MainForm
             modes.Controls.Add(multiplayerMode)
             NewFeatures.MarkIfNew(modes, multiplayerMode)
             content.Controls.Add(modes)
+            If shell IsNot Nothing Then
+                content.Exclude(modes, True)
+                Dim protocol = shell.Protocol(multiplayerMode, Sub() ShowAbout("Multiplayer"))
+                protocol.Height = Px(Me, 38)
+                content.Controls.Add(protocol)
+            End If
         End If
         content.Controls.Add(heading)
         serverList.Columns.Add("Host", 240) : serverList.Columns.Add("Address", 170)
@@ -404,25 +419,53 @@ Public Class MainForm
         Dim buttons As New FlowLayoutPanel With {.Dock = DockStyle.Top, .AutoSize = True}
         buttons.Controls.AddRange({hostButton, joinButton, refreshServers}) : content.Controls.Add(buttons)
         content.Controls.Add(browserStatus)
+        Dim lanRows As Control() = {heading, serverList, buttons, browserStatus}
+        If shell IsNot Nothing Then
+            Dim lan As New Panel()
+            lan.Controls.AddRange(lanRows)
+            shell.Editor(lan, "Lan", AddressOf DescribeEditor, AddressOf EditorHint)
+            content.Controls.Add(lan)
+            lanRows = {lan}
+            Dim fit As Action = Sub() lan.Height = Math.Max(Px(Me, 280), page.ClientSize.Height - Px(Me, 85))
+            AddHandler page.SizeChanged, Sub() fit()
+            fit()
+        End If
         If experimental Then
-            content.Controls.Add(directLobby)
-            content.Exclude(directLobby, True)
             AddHandler multiplayerMode.SelectedIndexChanged, Sub()
                 Dim direct = multiplayerMode.SelectedIndex = 1
-                For Each control As Control In {DirectCast(heading, Control), serverList, buttons, browserStatus}
+                If direct AndAlso directLobby Is Nothing Then
+                    directLobby = New DirectLobbyForm(context) With {
+                        .TopLevel = False, .FormBorderStyle = FormBorderStyle.None, .MinimumSize = Size.Empty}
+                    AddHandler directLobby.BeforeConnect, AddressOf SaveSettings
+                    content.Controls.Add(directLobby)
+                    Dim resizeLobby As Action = Sub() directLobby.Height = Math.Max(Px(Me, 420), page.ClientSize.Height - Px(Me, If(shell Is Nothing, 120, 75)))
+                    AddHandler page.SizeChanged, Sub() resizeLobby()
+                    resizeLobby()
+                    AddHandler directLobby.ActivityChanged, Sub()
+                        multiplayerMode.Enabled = Not directLobby.ActiveRoom
+                        RefreshNavigation()
+                        RefreshLaunchAvailability()
+                    End Sub
+                    AddHandler tabs.Selecting, Sub(sender, args)
+                        If directLobby.ActiveRoom AndAlso args.TabPage IsNot page Then args.Cancel = True
+                    End Sub
+                    If shell IsNot Nothing Then directLobby.UseModernBrowser(shell)
+                    directLobby.Show()
+                    RefreshLaunchAvailability()
+                End If
+                For Each control As Control In lanRows
                     content.Exclude(control, direct)
                 Next
-                content.Exclude(directLobby, Not direct)
+                If directLobby IsNot Nothing Then content.Exclude(directLobby, Not direct)
             End Sub
-            AddHandler directLobby.Click, Sub() SafeAction(Sub()
-                SaveSettings()
-                Using dialog As New DirectLobbyForm(context)
-                    dialog.ShowDialog(Me)
-                End Using
-            End Sub)
         End If
-        content.Controls.Add(HelpLink(Sub() ShowAbout("Multiplayer")))
-        Dim page = DirectCast(content.Parent, TabPage)
+        If experimental AndAlso LauncherAppearance.UseWpf Then
+            AddHandler tabs.SelectedIndexChanged, Sub()
+                If tabs.SelectedTab Is page AndAlso directLobby Is Nothing Then multiplayerMode.SelectedIndex = 1
+            End Sub
+        Else
+            content.Controls.Add(HelpLink(Sub() ShowAbout("Multiplayer")))
+        End If
         AddHandler page.SizeChanged, Sub() serverList.Height = Math.Max(Px(Me, 160), page.ClientSize.Height - Px(Me, 180))
         AddHandler refreshServers.Click, Sub() RefreshServerList()
         AddHandler serverList.SelectedIndexChanged, Sub() joinButton.Enabled = Not busy AndAlso If(SelectedHost()?.Joinable, False)
@@ -437,7 +480,7 @@ Public Class MainForm
     End Sub
     Private Sub LaunchMultiplayer(Optional joinTarget As String = Nothing)
         Using choice As New LanLaunchForm(joinTarget IsNot Nothing)
-            Dim result = choice.ShowDialog(Me)
+            Dim result = choice.ShowEditor(Me)
             If result <> DialogResult.Yes AndAlso result <> DialogResult.No Then Return
             SaveSettings()
             Spawn(LanSession.LaunchArguments(result = DialogResult.Yes, joinTarget))
@@ -463,12 +506,12 @@ Public Class MainForm
                 serverList.Items.Add(row)
                 If host.Endpoint.ToString() = previous Then row.Selected = True
             Next
-            serverList.EndUpdate()
+            serverList.EndUpdate() : Modern.Shell.Refresh(serverList)
             browserStatus.Text = If(hosts.Count = 0, "No LAN hosts found. Launch with HOST on the other PC, then refresh.", hosts.Count & " LAN host(s). Refreshes automatically while this tab is open.")
         Catch ex As OperationCanceledException
         Catch ex As Exception
             If Not IsDisposed Then
-                serverList.Items.Clear() : browserStatus.Text = "Discovery failed: " & ex.Message
+                serverList.Items.Clear() : Modern.Shell.Refresh(serverList) : browserStatus.Text = "Discovery failed: " & ex.Message
             End If
         Finally
             scanning = False : nextScan = DateTime.UtcNow.AddSeconds(4)
@@ -638,10 +681,19 @@ Public Class MainForm
     End Sub
     Private Sub ShowPracticeTimes(Optional trackId As String = "", Optional carCode As String = "")
         Using dialog As New PracticeTimesForm(context, trackId, carCode)
-            dialog.ShowDialog(Me)
+            dialog.ShowEditor(Me)
         End Using
     End Sub
     Private Sub EditCarSetup()
+        If shell IsNot Nothing Then
+            Dim draft = If(settings.DirectCarSetup, New CarSetup()).Copy()
+            Dim enabled = shell.Vehicle(Me, draft.Enabled, draft.Steps, CarSetup.Names, CarSetup.Low, CarSetup.High)
+            If enabled.HasValue Then
+                draft.Enabled = enabled.Value
+                settings.DirectCarSetup = draft
+            End If
+            Return
+        End If
         Using dialog As New CarSetupForm(settings.DirectCarSetup)
             If dialog.ShowDialog(Me) = DialogResult.OK Then settings.DirectCarSetup = dialog.Result
         End Using
@@ -678,9 +730,13 @@ Public Class MainForm
         Dim desktopReason = LaunchBlockReason(False), vrReason = LaunchBlockReason(True)
         desktopButton.Enabled = desktopReason = "" : launchButton.Enabled = vrReason = ""
         launchTips?.SetReason(desktopButton, desktopReason) : launchTips?.SetReason(launchButton, vrReason)
+        shell?.Hint(desktopButton, desktopReason) : shell?.Hint(launchButton, vrReason)
         saveButton.Enabled = Not working : recoverButton.Enabled = Not working
         hostButton.Enabled = Not working AndAlso (customCars Is Nothing OrElse Not customCars.CustomEnabled) AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled)
-        directLobby.Enabled = hostButton.Enabled
+        If directLobby IsNot Nothing Then
+            directLobby.Enabled = directLobby.ActiveRoom OrElse hostButton.Enabled
+            If directLobby.ActiveRoom Then recoverButton.Enabled = False
+        End If
         joinButton.Enabled = hostButton.Enabled AndAlso If(SelectedHost()?.Joinable, False)
         Dim lanReason = If(working, "Finish the current session or build before starting LAN multiplayer.", If(Not hostButton.Enabled, "Turn CUSTOM cars and CUSTOM tracks off before starting LAN multiplayer.", ""))
         launchTips?.SetReason(hostButton, lanReason)
@@ -734,14 +790,10 @@ Public Class MainForm
         Dim columns As New ResponsiveColumns() : content.Controls.Add(columns)
         Dim appearance = Section(columns.First, "Appearance")
         modernInterface.Checked = settings.ModernInterface
-        Field(appearance, "Modern interface", modernInterface)
-        Tip(modernInterface, "Choose the compact modern look or the original classic layout. Save settings to keep your choice.")
-        AddHandler modernInterface.CheckedChanged, Sub()
-                                                        CancelBindingCapture()
-                                                        LauncherAppearance.Modern = modernInterface.Checked
-                                                        LauncherAppearance.Apply(Me)
-                                                        RefreshBindings()
-                                                    End Sub
+        AddHandler modernInterface.CheckedChanged, Sub() CancelBindingCapture()
+        Field(appearance, "Launcher interface", modernInterface)
+        appearance.Controls.Add(New Label With {.AutoSize = True, .Text = "Save settings and reopen the launcher to switch interfaces."})
+        Tip(modernInterface, "Modern uses WPF. Classic keeps the previous Modern layout. Save settings and restart to apply.")
         Dim paths = Section(columns.First, "Locations")
         Field(paths, "Game folder", New TextBox With {.Text = context.GameRoot, .ReadOnly = True, .Name = "GameFolder"})
         Dim runtimes = Section(columns.First, "VR runtime")
@@ -756,7 +808,7 @@ Public Class MainForm
         runtimeRow.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100)) : runtimeRow.ColumnStyles.Add(New ColumnStyle(SizeType.AutoSize))
         runtimeBox.Text = settings.Runtime : runtimeBox.Name = "RuntimePath"
         runtimeRow.Controls.Add(runtimeBox)
-        Dim browse As New Button With {.Text = "Browse…", .AutoSize = True}
+        Dim browse As New LauncherCommand With {.Text = "Browse…", .AutoSize = True}
         AddHandler browse.Click, Sub()
                                      Using dialog As New OpenFileDialog With {.Filter = "SteamVR x86 runtime|steamxr_win32.json", .FileName = "steamxr_win32.json"}
                                          If dialog.ShowDialog(Me) = DialogResult.OK Then runtimeBox.Text = dialog.FileName
@@ -774,10 +826,10 @@ Public Class MainForm
         refreshLayers()
         AddHandler Me.Activated, Sub() refreshLayers()
         compatibility.Controls.Add(layerSummary)
-        Dim manageLayers As New Button With {.Text = "Manage layer bypasses…", .Name = "ManageVrCompatibility", .AutoSize = True}
+        Dim manageLayers As New LauncherCommand With {.Text = "Manage layer bypasses…", .Name = "ManageVrCompatibility", .AutoSize = True}
         AddHandler manageLayers.Click, Sub()
                                            Using dialog As New VrCompatibilityForm(context)
-                                               dialog.ShowDialog(Me)
+                                               dialog.ShowEditor(Me)
                                            End Using
                                            refreshLayers()
                                        End Sub
@@ -786,6 +838,13 @@ Public Class MainForm
         skipStartupMovies.Text = "On" : skipStartupMovies.Checked = settings.SkipStartupMovies : Field(options, "Skip logos (single player)", skipStartupMovies)
         skipIntroduction.Text = "On" : skipIntroduction.Checked = settings.SkipIntroduction : Field(options, "Skip introduction (LAN)", skipIntroduction)
         logging.Text = "On" : logging.Checked = settings.LoggingEnabled : Field(options, "Diagnostic logging", logging)
+        If shell IsNot Nothing Then
+            Dim page = DirectCast(content.Parent, TabPage)
+            content.Visible = False
+            page.Controls.Add(shell.Settings(modernInterface, context.GameRoot, runtimeChoice, runtimeBox,
+                AddressOf VrRuntime.SystemDescription, AddressOf browse.Run, layerSummary, AddressOf manageLayers.Run,
+                {skipStartupMovies, skipIntroduction, logging}, Sub() ShowAbout("Getting started")))
+        End If
         content.Controls.Add(HelpLink(Sub() ShowAbout("Getting started")))
     End Sub
     Private Sub BuildAdvancedTab()
@@ -1062,7 +1121,7 @@ Public Class MainForm
                                             If busy Then Return
                                             SafeAction(Sub()
                                                            Using dialog As New DrivingControlsForm(context, replay:=True)
-                                                               dialog.ShowDialog(Me)
+                                                               dialog.ShowEditor(Me)
                                                            End Using
                                                        End Sub)
                                         End Sub
@@ -1167,7 +1226,7 @@ Public Class MainForm
                                      If busy Then Return
                                      SafeAction(Sub()
                                                     Using dialog As New DrivingControlsForm(context)
-                                                        dialog.ShowDialog(Me)
+                                                        dialog.ShowEditor(Me)
                                                     End Using
                                                 End Sub)
                                  End Sub
@@ -1497,7 +1556,7 @@ Public Class MainForm
             RefreshSeatAvailability()
             RefreshLaunchAvailability()
             refreshServers.Enabled = Not busy AndAlso Not scanning
-            tabs.Enabled = Not busy
+            tabs.Enabled = Not busy OrElse If(directLobby?.ActiveRoom, False)
             Dim currentStatus = If(status Is Nothing, "", status.State & status.UpdatedUtc.ToString("O"))
             If currentStatus <> lastStatus Then
                 lastStatus = currentStatus : RefreshDisplayRate()

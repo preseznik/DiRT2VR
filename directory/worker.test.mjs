@@ -119,6 +119,31 @@ test("advertise, refresh, resolve, release and expire without leaking private fi
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM rooms").get().n,0);
 });
 
+test("private code lookup, optional password flag, ambiguity and expiry",async () => {
+  const {send,list,join,db,env} = await fixture();
+  const CodeId = "A".repeat(64);
+  const input = {...room,Locked:true,CodeId,Password:"secret"};
+  const lookup = () => join("code/"+CodeId);
+  assert.equal((await send("PUT",{...input,CodeId:"bad"})).status,400);
+  assert.equal((await send("PUT",{...input,Locked:1})).status,400);
+  assert.equal((await send("PUT",input)).status,200);
+  const [advert] = await list();
+  assert.equal(advert.Locked,true);
+  assert.equal(advert.CodeId,undefined);
+  assert.equal(advert.Password,undefined);
+  assert.deepEqual(await (await lookup()).json(),advert);
+  assert.equal((await join("code/"+"B".repeat(64))).status,404);
+  await send("PUT",input,"b","192.0.2.2");
+  assert.equal((await lookup()).status,404);
+  await send("DELETE",{},"b","192.0.2.2");
+  await send("PUT",{...input,Locked:false});
+  assert.equal((await (await lookup()).json()).Locked,false);
+  db.exec("UPDATE rooms SET expires=0");
+  assert.equal((await lookup()).status,404);
+  env.JOIN.limit = ()=>({success:false});
+  assert.equal((await lookup()).status,429);
+});
+
 test("reject unsafe addresses, invalid listings, full grids and oversized bodies",async () => {
   const {send,list} = await fixture();
   for(const ip of ["10.0.0.1","127.0.0.1","192.168.3.2","172.31.5.1","100.65.1.2","::1","224.0.0.1","012.1.2.3"])

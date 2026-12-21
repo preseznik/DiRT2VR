@@ -2,6 +2,9 @@
 Imports System.Windows.Forms
 
 Public Class CarSetup
+    Friend Shared ReadOnly Names As String() = {"GEAR RATIO", "DOWNFORCE", "SUSPENSION", "RIDE HEIGHT", "DIFFERENTIAL", "BRAKE BIAS"}
+    Friend Shared ReadOnly Low As String() = {"SHORT", "HIGH", "STIFF", "LOW", "STRONG", "REAR"}
+    Friend Shared ReadOnly High As String() = {"LONG", "LOW", "SOFT", "HIGH", "LOOSE", "FRONT"}
     Public Property Enabled As Boolean
     Public Property Steps As Integer() = {2, 2, 2, 2, 2, 2}
     Public Sub Validate()
@@ -50,16 +53,13 @@ Public Class CarSetupForm
         table.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 16))
         table.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 35))
         table.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 16))
-        Dim names = {"GEAR RATIO", "DOWNFORCE", "SUSPENSION", "RIDE HEIGHT", "DIFFERENTIAL", "BRAKE BIAS"}
-        Dim left = {"SHORT", "HIGH", "STIFF", "LOW", "STRONG", "REAR"}
-        Dim right = {"LONG", "LOW", "SOFT", "HIGH", "LOOSE", "FRONT"}
         For i = 0 To 5
             table.RowStyles.Add(New RowStyle(SizeType.Percent, 100.0F / 6))
-            table.Controls.Add(New Label With {.Text = names(i), .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .Font = New Font(Font, FontStyle.Bold)}, 0, i)
-            table.Controls.Add(New Label With {.Text = left(i), .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft}, 1, i)
-            Dim bar As New SetupSteps With {.Dock = DockStyle.Fill, .AccessibleName = names(i) & ": " & left(i) & " to " & right(i), .Value = draft.Steps(i), .Name = "Setup" & i}
+            table.Controls.Add(New Label With {.Text = CarSetup.Names(i), .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft, .Font = New Font(Font, FontStyle.Bold)}, 0, i)
+            table.Controls.Add(New Label With {.Text = CarSetup.Low(i), .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleLeft}, 1, i)
+            Dim bar As New SetupSteps With {.Dock = DockStyle.Fill, .AccessibleName = CarSetup.Names(i) & ": " & CarSetup.Low(i) & " to " & CarSetup.High(i), .Value = draft.Steps(i), .Name = "Setup" & i}
             bars.Add(bar) : table.Controls.Add(bar, 2, i)
-            table.Controls.Add(New Label With {.Text = right(i), .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleRight}, 3, i)
+            table.Controls.Add(New Label With {.Text = CarSetup.High(i), .Dock = DockStyle.Fill, .TextAlign = ContentAlignment.MiddleRight}, 3, i)
         Next
         body.Controls.Add(table, 0, 2)
         body.Controls.Add(New Label With {.Text = "Practice and Race • Desktop and VR • All cars and tracks" & vbCrLf & "Next direct launch only. Normal Launch uses the game's setup.", .AutoSize = False, .Dock = DockStyle.Fill, .Height = 52, .Margin = New Padding(0, 2, 0, 12)}, 0, 3)

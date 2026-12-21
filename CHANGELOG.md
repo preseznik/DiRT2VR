@@ -6,6 +6,15 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.6 — 2026-12-21 — Experimental
+
+[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.6)
+
+- Modern now opens with a WPF launcher in DiRT2VR’s charcoal and lime colors, with Quick drive, grouped navigation and an inline multiplayer lobby. Classic keeps the former Modern layout. The older Classic interface is retired. [Switching interfaces](guide/settings-and-updates.md)
+- Modern uses WPF for vehicle setup, custom tracks and cars, profiles, graphics and filters, controls and calibration, VR compatibility, replays and photos. The two interfaces share saved settings and bindings.
+- Direct has separate JOIN and HOST tabs. Join an open Internet lobby directly from the list, or enter its password if the host set one. A private room code finds the room and admits its holder without the password. LAN stays private by default. [Multiplayer guide](guide/multiplayer.md)
+- Internet admission has changed since the local 0.19.5 build. Use matching builds on every PC. Racing across separate networks still needs testing.
+
 ## 0.19.5 — 2026-12-21 — Experimental
 
 [GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.5)

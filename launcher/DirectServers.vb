@@ -9,10 +9,10 @@ Public Class DirectServers
 
     Private ReadOnly entry As TextBox
     Private ReadOnly directoryName As String
-    Private ReadOnly favorites As New ComboBox With {.Name = "DirectFavorites", .AccessibleName = "Favorite hosts", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 145}
-    Private ReadOnly found As New ComboBox With {.Name = "DirectFoundHosts", .AccessibleName = "Discovered LAN hosts", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 230}
+    Friend ReadOnly favorites As New ComboBox With {.Name = "DirectFavorites", .AccessibleName = "Favorite hosts", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 145}
+    Friend ReadOnly found As New ComboBox With {.Name = "DirectFoundHosts", .AccessibleName = "Discovered LAN hosts", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 230}
     Private ReadOnly search As New Button With {.Name = "DirectRefresh", .Text = "Refresh", .AutoSize = True}
-    Private ReadOnly feedback As New Label With {.Name = "DirectDiscoveryStatus", .AutoSize = True, .Margin = New Padding(4, 8, 4, 3)}
+    Friend ReadOnly feedback As New Label With {.Name = "DirectDiscoveryStatus", .AutoSize = True, .Margin = New Padding(4, 8, 4, 3)}
     Private ReadOnly closing As New CancellationTokenSource()
 
     Public Sub New(context As InstallContext, address As TextBox)
@@ -55,7 +55,7 @@ Public Class DirectServers
         Next
     End Sub
 
-    Private Sub ChangeFavorite(adding As Boolean)
+    Friend Sub ChangeFavorite(adding As Boolean)
         Dim ip = LocalAddress(If(adding, entry.Text.Trim(), TryCast(favorites.SelectedItem, String)))
         If ip = "" Then
             feedback.Text = If(adding, "Enter a private host IPv4 address first.", "Select a favorite to remove.")

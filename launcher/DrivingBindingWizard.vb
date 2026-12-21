@@ -100,7 +100,7 @@ Public Class DrivingBindingWizard
         End Try
     End Sub
     Private Sub BeginStep()
-        captures.Clear() : active = Nothing : key = Keys.None : pendingKey = Nothing : keyReleased = -1 : travel.Value = 0
+        captures.Clear() : active = Nothing : key = Keys.None : pendingKey = Nothing : keyReleased = -1 : travel.Value = 0 : Modern.Shell.Refresh(travel)
         Dim finished = index >= actions.Length
         review.Visible = finished : apply.Visible = finished : skip.Visible = Not finished : retry.Visible = Not finished : travel.Visible = Not finished
         source.Enabled = Not finished : devices.Enabled = Not finished AndAlso source.SelectedIndex = 0 : filter.Enabled = devices.Enabled
@@ -114,6 +114,7 @@ Public Class DrivingBindingWizard
                 Dim row As New ListViewItem(actions(i))
                 row.SubItems.Add(If(answers(i) Is Nothing, "Unchanged (skipped)", DrivingInput.Description(answers(i)))) : review.Items.Add(row)
             Next
+            Modern.Shell.Refresh(review)
             status.Text = "Apply, then Save in the controls editor."
             Return
         End If
@@ -138,9 +139,12 @@ Public Class DrivingBindingWizard
         answers(index) = binding : index += 1 : BeginStep()
     End Sub
     Protected Overrides Function ProcessCmdKey(ByRef message As Message, keyData As Keys) As Boolean
-        If index >= actions.Length OrElse source.SelectedIndex <> 1 Then Return MyBase.ProcessCmdKey(message, keyData)
+        Return CaptureKey(keyData) OrElse MyBase.ProcessCmdKey(message, keyData)
+    End Function
+    Friend Function CaptureKey(keyData As Keys) As Boolean
+        If index >= actions.Length OrElse source.SelectedIndex <> 1 Then Return False
         Dim pressed = keyData And Keys.KeyCode
-        If pressed = Keys.Tab Then Return MyBase.ProcessCmdKey(message, keyData)
+        If pressed = Keys.Tab Then Return False
         If key <> Keys.None Then Return True
         Dim mapped = If(pressed = Keys.ShiftKey, Keys.LShiftKey, If(pressed = Keys.ControlKey, Keys.LControlKey, pressed))
         Dim native = DrivingControls.KeyInput(mapped)
@@ -176,7 +180,7 @@ Public Class DrivingBindingWizard
             If active Is Nothing AndAlso capture.WaitingForRelease Then active = capture
         Next
         If active IsNot Nothing Then
-            travel.Value = active.Travel
+            travel.Value = active.Travel : Modern.Shell.Refresh(travel)
             instruction.Text = "Release / return to rest to continue."
             status.Text = DrivingInput.Description(active.Detected)
             If active.Completed IsNot Nothing Then CompleteStep(active.Completed)
@@ -203,7 +207,7 @@ Friend Class DrivingActionIcon
         DoubleBuffered = True : AccessibleRole = AccessibleRole.Graphic
     End Sub
     Public Sub SetAction(value As String)
-        action = value : AccessibleName = value : Invalidate()
+        action = value : AccessibleName = value : Modern.Shell.Refresh(Me) : Invalidate()
     End Sub
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         MyBase.OnPaint(e)
