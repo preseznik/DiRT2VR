@@ -70,12 +70,18 @@ public sealed partial class Shell
         Navigated?.Invoke(key);
         last[entry.Group]=entry.Key;
         foreach(RadioButton b in groups.Children)b.IsChecked=(string)b.Tag==entry.Group;
-        pages.Children.Clear();
-        foreach(var page in entries.Where(e=>e.Group==entry.Group)) {
-            var b=Styled(new RadioButton {Name="Page"+page.Key,Content=page.Title,IsChecked=page.Key==entry.Key},"SubNav");
-            b.Click+=(_,_)=>Select(page.Key);
-            pages.Children.Add(b);
+        // Keyboard and accessibility selection can check a tab without clicking it.
+        // Keep the focused tab alive while moving between pages in the same group.
+        if(!Equals(pages.Tag,entry.Group)) {
+            pages.Tag=entry.Group;
+            pages.Children.Clear();
+            foreach(var page in entries.Where(e=>e.Group==entry.Group)) {
+                var b=Styled(new RadioButton {Name="Page"+page.Key,Content=page.Title,Tag=page.Key},"SubNav");
+                b.Checked+=(_,_)=>Select(page.Key);
+                pages.Children.Add(b);
+            }
         }
+        foreach(RadioButton b in pages.Children)b.IsChecked=(string)b.Tag==key;
         Show(launches,entry.Key is not ("Multiplayer" or "Replays"));
     }
 
@@ -103,7 +109,7 @@ public sealed partial class Shell
         top.Children.Add(groups);
         foreach(var group in last.Keys) {
             var b=Styled(new RadioButton {Name="Group"+group,Tag=group,Height=46,Content=group.ToUpperInvariant()},"Nav");
-            b.Click+=(_,_)=>Select(last[group]);
+            b.Checked+=(_,_)=>Select(last[group]);
             groups.Children.Add(b);
         }
         top.SizeChanged+=(_,_)=>Show(version,top.ActualWidth>950);

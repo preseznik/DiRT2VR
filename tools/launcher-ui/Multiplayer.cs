@@ -94,7 +94,8 @@ public sealed partial class Shell
         status.TextChanged+=(_,_)=>activity.Text=status.Text;
         var options=new WrapPanel {Margin=new Thickness(0,14,0,4)};
         var headset=new CheckBox {Content="Launch in VR on this PC",VerticalAlignment=VerticalAlignment.Center,IsChecked=vr.IsOn};
-        headset.Click+=(_,_)=>vr.IsOn=headset.IsChecked==true;
+        headset.Checked+=(_,_)=>vr.IsOn=true;
+        headset.Unchecked+=(_,_)=>vr.IsOn=false;
         vr.Toggled+=(_,_)=>headset.IsChecked=vr.IsOn;
         var folder=ActionButton("Stock game folder…",stockFolder);
         folder.Margin=new Thickness(16,0,8,0);
@@ -139,7 +140,8 @@ public sealed partial class Shell
             ReloadServers();
         }
         host.Checked+=(_,_)=>Display();join.Checked+=(_,_)=>Display();
-        network.Click+=(_,_)=>Display();
+        network.Checked+=(_,_)=>Display();
+        network.Unchecked+=(_,_)=>Display();
         var view=Host("DirectWelcome",Scroll(root),"Surface");
         view.IsVisibleChanged+=(_,_)=>{
             if(view.IsVisible) {

@@ -1,7 +1,8 @@
-DiRT2VR 0.19.7 — Experimental
+DiRT2VR 0.19.8 — Experimental
 
 LATEST CHANGES (since 0.19.4 Experimental)
 
+- In Modern, selecting a tab with Windows accessibility tools now opens the matching page. Vehicle setup and the multiplayer mode, Internet and VR options also respond when you change them this way.
 - Modern now uses native WPF windows throughout, including wheel rotation, calibration, replay bindings, VR setup and the other editors. You can apply or cancel wheel and calibration changes before saving your driving controls. Choose Classic for Windows high contrast colours.
 - The new Modern launcher opens on Quick drive. Use Drive → Race setup for custom content and Controls for wheel, keyboard and replay bindings. To use the previous layout, select Classic under Settings → General, save settings and reopen the launcher.
 - Direct multiplayer now opens inside Drive → Multiplayer. Use the same build on every PC. Select a career under Drive → Profile first. Leave Internet off for LAN races.

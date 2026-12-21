@@ -46,8 +46,8 @@ public sealed partial class Shell
         var options=Row();
         var direct=Styled(new RadioButton {Name="DirectMode",Content="Direct",IsChecked=mode.SelectedIndex==1},"SubNav");
         var lan=Styled(new RadioButton {Name="GameLAN",Content="In-game LAN",IsChecked=mode.SelectedIndex==0},"SubNav");
-        direct.Click+=(_,_)=>mode.SelectedIndex=1;
-        lan.Click+=(_,_)=>mode.SelectedIndex=0;
+        direct.Checked+=(_,_)=>mode.SelectedIndex=1;
+        lan.Checked+=(_,_)=>mode.SelectedIndex=0;
         mode.SelectionChanged+=(_,_)=>{direct.IsChecked=mode.SelectedIndex==1;lan.IsChecked=mode.SelectedIndex==0;};
         mode.IsEnabledChanged+=(_,_)=>options.IsEnabled=mode.IsEnabled;
         Add(options,direct,lan,Hint("Super Experimental"));

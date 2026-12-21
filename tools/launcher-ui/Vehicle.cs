@@ -23,7 +23,6 @@ public sealed partial class Shell
         var use=new CheckBox {Name="UseSetup",IsChecked=enabled,Content="Use this setup for direct launches",
             Margin=new Thickness(0,12,0,14)};
         var table=new StackPanel {IsEnabled=enabled};
-        use.Click+=(_,_)=>table.IsEnabled=use.IsChecked==true;
         Add(page,Styled(Text("Vehicle setup"),"PageTitle"),use,table);
         var choices=new RadioButton[steps.Length,5];
         for(int i=0;i<steps.Length;i++) {
@@ -54,7 +53,8 @@ public sealed partial class Shell
             for(int i=0;i<steps.Length;i++)choices[i,2].IsChecked=true;
         });
         reset.Margin=new Thickness(0,0,8,0);reset.IsEnabled=enabled;
-        use.Checked+=(_,_)=>reset.IsEnabled=true;use.Unchecked+=(_,_)=>reset.IsEnabled=false;
+        use.Checked+=(_,_)=>table.IsEnabled=reset.IsEnabled=true;
+        use.Unchecked+=(_,_)=>table.IsEnabled=reset.IsEnabled=false;
         Add(actions,reset,cancel,apply);
         Add(page,Hint("Applies to the next direct Practice or Race launch on desktop or in VR. Normal Launch uses the game’s setup."));
         Add(body,actions,Scroll(page));
