@@ -143,7 +143,6 @@ Public Class InputAxisMeter
         If caption = name AndAlso percent = nextPercent AndAlso available = present AndAlso trigger = unipolar Then Return
         caption = name : percent = nextPercent : available = present : trigger = unipolar
         AccessibleName = name : AccessibleDescription = If(present, percent.ToString() & "%", "Unavailable")
-        Modern.Shell.Reading(Me, percent, available, trigger)
         Invalidate()
     End Sub
     Protected Overrides Sub OnPaint(e As PaintEventArgs)

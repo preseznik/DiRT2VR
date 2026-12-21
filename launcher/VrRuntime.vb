@@ -90,17 +90,20 @@ Public Module VrRuntime
         Files.SaveJson(context.PreferencesPath, saved)
     End Sub
 
-    Public Function Choose(context As InstallContext, settings As VrSettings) As VrRuntimeInfo
+    Public Function Choose(context As InstallContext, settings As VrSettings, Optional modern As Boolean? = Nothing) As VrRuntimeInfo
         Dim mode = settings.RuntimeMode
-        If mode = "ask" Then
-            Using dialog As New VrRuntimeForm()
-                If dialog.ShowEditor() <> DialogResult.OK Then Return Nothing
-                mode = dialog.SelectedMode
-                Dim selected = Resolve(mode, settings.Runtime)
-                If dialog.RememberChoice Then Remember(context, mode)
-                Return selected
-            End Using
-        End If
-        Return Resolve(mode, settings.Runtime)
+        If mode <> "ask" Then Return Resolve(mode, settings.Runtime)
+        If modern.GetValueOrDefault(settings.ModernInterface) Then Return Wpf.RuntimeWindow.Choose(context, settings)
+        Return ChooseClassic(context, settings)
+    End Function
+
+    Private Function ChooseClassic(context As InstallContext, settings As VrSettings) As VrRuntimeInfo
+        Using dialog As New VrRuntimeForm()
+            If dialog.ShowDialog() <> DialogResult.OK Then Return Nothing
+            Dim mode = dialog.SelectedMode
+            Dim selected = Resolve(mode, settings.Runtime)
+            If dialog.RememberChoice Then Remember(context, mode)
+            Return selected
+        End Using
     End Function
 End Module

@@ -8,26 +8,29 @@ Public Class DirectLobbyForm
     Private ReadOnly context As InstallContext
     Private ReadOnly packageRoot As String
     Private stockRoot As String
-    Private ReadOnly stockFolder As New LauncherCommand With {.Name = "DirectStockFolder", .Text = "Stock game folder…", .AutoSize = True}
+    Private Function ConfirmElevation() As Boolean
+        Return MessageBox.Show(Me, "DiRT2VR is running as administrator. Continuing will also give DiRT 2 and all mods it loads administrator access for this session." & Environment.NewLine & Environment.NewLine &
+                    "Normally only the separate file worker needs elevation." & Environment.NewLine & Environment.NewLine & "Continue anyway?",
+                    "Run DiRT 2 as administrator?", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) = DialogResult.OK
+    End Function
+    Private ReadOnly stockFolder As New Button With {.Name = "DirectStockFolder", .Text = "Stock game folder…", .AutoSize = True}
     Private ReadOnly playerName As New TextBox With {.Name = "DirectName", .MaxLength = 32, .Width = 150, .Text = Environment.MachineName}
     Private ReadOnly address As New TextBox With {.Name = "DirectAddress", .Width = 140, .PlaceholderText = "Host LAN IPv4"}
     Private ReadOnly servers As DirectServers
     Private ReadOnly internet As New CheckBox With {.Name = "DirectInternet", .Text = "Internet", .AutoSize = True}
     Private ReadOnly online As FlowLayoutPanel
     Private ReadOnly rooms As New ComboBox With {.Name = "DirectInternetRooms", .AccessibleName = "Internet lobbies", .Width = 410, .DropDownWidth = 570, .DropDownStyle = ComboBoxStyle.DropDownList}
-    Private ReadOnly refreshOnline As New LauncherCommand With {.Name = "DirectInternetRefresh", .Text = "Refresh", .AutoSize = True}
+    Private ReadOnly refreshOnline As New Button With {.Name = "DirectInternetRefresh", .Text = "Refresh", .AutoSize = True}
     Private ReadOnly access As New ModernTabs With {.Name = "DirectAccess", .Dock = DockStyle.Fill, .Height = 218}
     Private ReadOnly roomCode As New TextBox With {.Name = "DirectRoomCode", .AccessibleName = "Room code", .MaxLength = 24, .Width = 172, .PlaceholderText = "XXXX-XXXX-XXXX", .CharacterCasing = CharacterCasing.Upper}
-    Private ReadOnly byCode As New LauncherCommand With {.Name = "DirectJoinCode", .Text = "Join by code", .AutoSize = True}
+    Private ReadOnly byCode As New Button With {.Name = "DirectJoinCode", .Text = "Join by code", .AutoSize = True}
     Private ReadOnly hostPassword As New TextBox With {.Name = "DirectHostPassword", .MaxLength = 64, .Width = 190, .UseSystemPasswordChar = True, .AccessibleName = "Optional lobby password"}
     Private ReadOnly password As New TextBox With {.Name = "DirectPassword", .MaxLength = 64, .Width = 170, .UseSystemPasswordChar = True, .AccessibleName = "Lobby password"}
     Private ReadOnly invitation As New TextBox With {.Name = "DirectInvite", .ReadOnly = True, .Width = 162, .AccessibleName = "Private room code"}
     Private ReadOnly inviteRow As FlowLayoutPanel
     Private ReadOnly onlineStatus As Label = Caption("")
     Private ReadOnly raceControls As New List(Of Control)
-    Private welcome As Control
-    Private board As Modern.Shell.Lobby
-    Private ReadOnly copy As New LauncherCommand With {.Name = "DirectCopyCode", .Text = "Copy code", .AutoSize = True}
+    Private ReadOnly copy As New Button With {.Name = "DirectCopyCode", .Text = "Copy code", .AutoSize = True}
     Private ReadOnly roomLayout As New TableLayoutPanel With {.Dock = DockStyle.Fill, .Padding = New Padding(12), .ColumnCount = 1, .RowCount = 9, .AutoScroll = True}
     Friend Event BeforeConnect As Action
     Friend Event ActivityChanged As Action
@@ -39,11 +42,11 @@ Public Class DirectLobbyForm
     Private ReadOnly listing As New Label With {.Name = "DirectListing", .AutoSize = True, .UseMnemonic = False, .Margin = New Padding(3, 8, 4, 3)}
     Private ReadOnly closingDirectory As New Threading.CancellationTokenSource()
     Private joinedHostSaved As Boolean
-    Private ReadOnly host As New LauncherCommand With {.Name = "DirectHost", .Text = "Host lobby", .AutoSize = True}
-    Private ReadOnly join As New LauncherCommand With {.Name = "DirectJoin", .Text = "Join lobby", .AutoSize = True}
-    Private ReadOnly leaveRoom As New LauncherCommand With {.Name = "DirectLeave", .AutoSize = True}
+    Private ReadOnly host As New Button With {.Name = "DirectHost", .Text = "Host lobby", .AutoSize = True}
+    Private ReadOnly join As New Button With {.Name = "DirectJoin", .Text = "Join lobby", .AutoSize = True}
+    Private ReadOnly leaveRoom As New Button With {.Name = "DirectLeave", .AutoSize = True}
     Private ReadOnly status As New Label With {.Name = "DirectStatus", .AutoSize = True, .MaximumSize = New Size(610, 0)}
-    Private ReadOnly retrySetup As New LauncherCommand With {.Name = "DirectRetrySetup", .Text = "Check again", .AutoSize = True, .Visible = False}
+    Private ReadOnly retrySetup As New Button With {.Name = "DirectRetrySetup", .Text = "Check again", .AutoSize = True, .Visible = False}
     Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly laps As New NumericUpDown With {.Name = "DirectLaps", .Minimum = 1, .Maximum = 20, .Value = 3, .Width = 70}
     Private remoteCircuit As RallycrossChoice
@@ -51,23 +54,23 @@ Public Class DirectLobbyForm
     Private ReadOnly roster As New Label With {.Name = "DirectPlayers", .AutoSize = True}
     Private ReadOnly capacity As New Label With {.Name = "DirectCapacity", .AutoSize = True}
     Private ReadOnly guests As New ComboBox With {.Name = "DirectGuests", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 160}
-    Private ReadOnly removeGuest As New LauncherCommand With {.Name = "DirectRemoveGuest", .Text = "Remove driver", .AutoSize = True}
+    Private ReadOnly removeGuest As New Button With {.Name = "DirectRemoveGuest", .Text = "Remove driver", .AutoSize = True}
     Private ReadOnly applicant As New Label With {.Name = "DirectApplicant", .AutoSize = True, .UseMnemonic = False, .Margin = New Padding(3, 8, 4, 3)}
-    Private ReadOnly allowJoin As New LauncherCommand With {.Name = "DirectAllowJoin", .Text = "Allow", .AutoSize = True}
-    Private ReadOnly driveNow As New LauncherCommand With {.Name = "DirectDriveNow", .Text = "Allow racing now", .AutoSize = True}
+    Private ReadOnly allowJoin As New Button With {.Name = "DirectAllowJoin", .Text = "Allow", .AutoSize = True}
+    Private ReadOnly driveNow As New Button With {.Name = "DirectDriveNow", .Text = "Allow racing now", .AutoSize = True}
     Private ReadOnly liveEntry As New CheckBox With {.Name = "DirectLiveEntry", .Text = "Mid-race driving (2-lap stock Rallycross)", .AutoSize = True}
-    Private ReadOnly declineJoin As New LauncherCommand With {.Name = "DirectDeclineJoin", .Text = "Decline", .AutoSize = True}
-    Private ReadOnly ready As New LauncherCommand With {.Name = "DirectReady", .Text = "Ready", .AutoSize = True}
-    Private ReadOnly start As New LauncherCommand With {.Name = "DirectStart", .Text = "Start race", .AutoSize = True}
-    Private ReadOnly force As New LauncherCommand With {.Name = "DirectForce", .Text = "Force start", .AutoSize = True}
-    Private ReadOnly returnButton As New LauncherCommand With {.Name = "DirectReturn", .Text = "Return to lobby", .AutoSize = True}
-    Private ReadOnly saveLogs As New LauncherCommand With {.Name = "DirectSaveLogs", .Text = "Save race logs…", .AutoSize = True}
+    Private ReadOnly declineJoin As New Button With {.Name = "DirectDeclineJoin", .Text = "Decline", .AutoSize = True}
+    Private ReadOnly ready As New Button With {.Name = "DirectReady", .Text = "Ready", .AutoSize = True}
+    Private ReadOnly start As New Button With {.Name = "DirectStart", .Text = "Start race", .AutoSize = True}
+    Private ReadOnly force As New Button With {.Name = "DirectForce", .Text = "Force start", .AutoSize = True}
+    Private ReadOnly returnButton As New Button With {.Name = "DirectReturn", .Text = "Return to lobby", .AutoSize = True}
+    Private ReadOnly saveLogs As New Button With {.Name = "DirectSaveLogs", .Text = "Save race logs…", .AutoSize = True}
     Private ReadOnly chatOverlay As New CheckBox With {.Name = "DirectChatOverlay", .Text = "In-game chat (Enter)", .AutoSize = True}
     Private ReadOnly lapLog As New CheckBox With {.Name = "DirectRecordLaps", .Text = "Record lap telemetry", .AutoSize = True}
     Private ReadOnly vr As New CheckBox With {.Name = "DirectVr", .Text = "Launch in VR on this PC", .AutoSize = True}
     Private ReadOnly log As New ListBox With {.Name = "DirectChatLog", .Dock = DockStyle.Fill, .HorizontalScrollbar = True, .IntegralHeight = False}
     Private ReadOnly message As New TextBox With {.Name = "DirectMessage", .MaxLength = 200, .Width = 375, .PlaceholderText = "Lobby chat"}
-    Private ReadOnly send As New LauncherCommand With {.Text = "Send", .AutoSize = True}
+    Private ReadOnly send As New Button With {.Text = "Send", .AutoSize = True}
     Private room As DirectRoom
     Private updating As Boolean
     Private leaving As Boolean
@@ -219,27 +222,6 @@ Public Class DirectLobbyForm
         RefreshRoom()
     End Sub
 
-    Friend Sub UseModernBrowser(shell As Modern.Shell)
-        welcome = shell.Browser(playerName, address, internet, rooms, servers.found, servers.favorites,
-            servers.feedback, status, vr, liveEntry, AddressOf FindInternetRooms, AddressOf servers.SearchAsync,
-            AddressOf servers.ChangeFavorite, AddressOf ChooseStockFolder,
-            Async Sub(asHost, viaCode, code, secret)
-                If room IsNot Nothing Then Return
-                roomCode.Text = code
-                If asHost Then hostPassword.Text = secret Else password.Text = secret
-                Await OpenRoom(asHost, viaCode)
-            End Sub, Async Sub() Await SaveRaceLogs(), saveLogs)
-        roomLayout.Visible = False
-        board = New Modern.Shell.Lobby(shell,
-            {leaveRoom, copy, ready, start, force, retrySetup, returnButton, saveLogs, removeGuest, driveNow, allowJoin, declineJoin},
-            Sub(cmd) DirectCast(cmd, LauncherCommand).Run(), track, car, guests, laps, {lapLog, vr, chatOverlay},
-            Async Sub(text)
-                message.Text = text
-                Await SendChat()
-            End Sub)
-        board.View.Visible = False
-        Controls.AddRange({welcome, board.View})
-    End Sub
     Private Sub ChooseStockFolder()
         Using picker As New FolderBrowserDialog With {.Description = "Choose this PC's original DiRT 2 game folder", .UseDescriptionForTitle = True, .SelectedPath = stockRoot}
             If picker.ShowDialog(Me) = DialogResult.OK Then
@@ -289,7 +271,6 @@ Public Class DirectLobbyForm
     Private Sub AddChat(line As String)
         If log.Items.Count >= 150 Then log.Items.RemoveAt(0)
         log.Items.Add(line)
-        board?.Chat(line)
         log.TopIndex = log.Items.Count - 1
     End Sub
     Private Sub RefreshRoom()
@@ -311,10 +292,6 @@ Public Class DirectLobbyForm
         End If
         updating = True
         Try
-            If welcome IsNot Nothing Then
-                board.View.Visible = room IsNot Nothing
-                welcome.Visible = room Is Nothing
-            End If
             Dim connected = room IsNot Nothing AndAlso room.Connected
             Dim editable = room IsNot Nothing AndAlso (connected OrElse room.CanConfigure) AndAlso Not room.Starting
             Dim checking = editable AndAlso room.IsHost AndAlso room.CheckingLayout
@@ -417,7 +394,6 @@ Public Class DirectLobbyForm
                     End If
                 End If
             End If
-            If room IsNot Nothing Then board?.Refresh(room, status.Text, roster.Text, applicant.Text)
         Finally
             updating = False
         End Try
@@ -450,7 +426,7 @@ Public Class DirectLobbyForm
                                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Return False
             If current IsNot room Then Return False
         End If
-        If current Is Nothing OrElse Not CheckLaunchElevation(Environment.UserInteractive, False, Me) Then Return False
+        If current Is Nothing OrElse Not Program.ConfirmElevatedLaunch(IsElevated(), Environment.UserInteractive, False, AddressOf ConfirmElevation) Then Return False
         If room IsNot current OrElse Not current.Connected Then Return False
         Dim revision = current.Grid.Revision
         current.ConfigureLocalVr = Nothing
@@ -506,7 +482,6 @@ Public Class DirectLobbyForm
             password.Clear() : hostPassword.Clear() : roomCode.Clear()
             RaiseEvent ActivityChanged()
             log.Items.Clear()
-            board?.Clear()
             message.Clear()
             room.RecordLapTelemetry = lapLog.Checked
             room.ChatOverlay = chatOverlay.Checked
@@ -536,7 +511,6 @@ Public Class DirectLobbyForm
             RemoveHandler room.LocalGameClosed, AddressOf ShowLobbyAfterGame
             room.Dispose() : room = Nothing
             invitation.Clear()
-            board?.Clear()
             listing.Text = ""
             If Not IsDisposed Then RaiseEvent ActivityChanged()
         End If

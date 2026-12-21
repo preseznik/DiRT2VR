@@ -1,10 +1,7 @@
-Imports System.Windows.Forms
 Imports System.Security.Principal
 
 Public Module Program
     Public Const CancelledLaunchExitCode As Integer = 1223
-    ' Kept for the life of the process (ProJict 32a34bd2).
-    Private wheelGuard As SettingsWheelGuard
     <STAThread>
     Public Function Main(args As String()) As Integer
         If args.Contains("--convert-f2004") Then Return CustomCars.CarConversion.Run(args)
@@ -16,17 +13,6 @@ Public Module Program
         If args.Contains("--convert-mizu") Then Return Mizu.MizuConversion.Run(args)
         If args.Contains("--convert-smelter") Then Return Aspen.SmelterConversion.Run(args)
         Try
-            ' File workers have no UI/message loop. SetColorMode can spin waiting
-            ' for system colour events before the worker can even report errors.
-            If Not args.Contains("--worker") Then
-                ' Theme initialization can create a hidden HWND; set text rendering first.
-                Application.SetCompatibleTextRenderingDefault(False)
-                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2)
-                Application.SetColorMode(SystemColorMode.System)
-                Application.EnableVisualStyles()
-                ' The mouse wheel scrolls settings pages instead of changing sliders and lists under the pointer.
-                wheelGuard = New SettingsWheelGuard()
-            End If
             Dim root = Argument(args, "--game", AppContext.BaseDirectory)
             Dim context As New InstallContext(root, If(args.Contains("--worker"), Argument(args, "--owner-base", Nothing), Nothing))
             If Not args.Contains("--worker") AndAlso Not args.Any(Function(a) {"--setup", "--recover", "--remove-proxy", "--check-install", "--discover"}.Contains(a)) Then CustomTracks.TrackPacks.DiscoverExternal(context.GameRoot, BuildInfo.Version)
@@ -46,7 +32,7 @@ Public Module Program
                             ' The parent still reports the exit code if writing fails.
                         End Try
                     ElseIf Not args.Contains("--quiet") AndAlso failure.ExitCode <> 5 Then
-                        MessageBox.Show(ex.Message, "DiRT2VR", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                        System.Windows.MessageBox.Show(ex.Message, "DiRT2VR", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error)
                     End If
                     Return failure.ExitCode
                 End Try
@@ -98,25 +84,31 @@ Public Module Program
                 End If
                 Call (New Session(context, args.Contains("--lan-host"), Argument(args, "--lan-join", Nothing), Argument(args, "--replay", Nothing))).Run(Not args.Contains("--desktop"), args.Contains("--vr"))
             Else
-                Application.Run(New MainForm(context))
+                If VrSettings.Load(context).ModernInterface Then
+                    Dim app As New System.Windows.Application()
+                    Return app.Run(New Wpf.LauncherWindow(context))
+                End If
+                ClassicLauncher.Run(context)
             End If
             Return 0
         Catch ex As Exception
             If args.Contains("--quiet") Then
                 Console.Error.WriteLine(ex.Message)
             Else
-                MessageBox.Show(ex.Message, "DiRT2VR", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                System.Windows.MessageBox.Show(ex.Message, "DiRT2VR", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error)
             End If
             Return 1
         End Try
     End Function
-    Friend Function CheckLaunchElevation(interactive As Boolean, accepted As Boolean, Optional owner As IWin32Window = Nothing) As Boolean
-        Using identity = WindowsIdentity.GetCurrent()
-            Dim elevated = New WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)
-            Return ConfirmElevatedLaunch(elevated, interactive, accepted,
-                Function() MessageBox.Show(owner, "DiRT2VR is running as administrator. Continuing will also give DiRT 2 and all mods it loads administrator access for this session." & Environment.NewLine & Environment.NewLine &
+    Friend Function CheckLaunchElevation(interactive As Boolean, accepted As Boolean, Optional owner As System.Windows.Window = Nothing) As Boolean
+        Return ConfirmElevatedLaunch(IsElevated(), interactive, accepted,
+                Function() Wpf.Views.Confirm(owner, "DiRT2VR is running as administrator. Continuing will also give DiRT 2 and all mods it loads administrator access for this session." & Environment.NewLine & Environment.NewLine &
                     "Normally only the separate file worker needs elevation." & Environment.NewLine & Environment.NewLine & "Continue anyway?",
-                    "Run DiRT 2 as administrator?", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) = DialogResult.OK)
+                    "Run DiRT 2 as administrator?", System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.Cancel) = System.Windows.MessageBoxResult.OK)
+    End Function
+    Friend Function IsElevated() As Boolean
+        Using identity = WindowsIdentity.GetCurrent()
+            Return New WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)
         End Using
     End Function
     Public Function ConfirmElevatedLaunch(elevated As Boolean, interactive As Boolean, accepted As Boolean, confirm As Func(Of Boolean)) As Boolean

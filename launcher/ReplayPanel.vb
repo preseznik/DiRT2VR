@@ -101,7 +101,7 @@ Public Class ReplayPanel
                 entries.SelectedItem = entries.Items.Cast(Of Entry)().FirstOrDefault(Function(i) i.Item.Path = selected)
                 If entries.SelectedIndex < 0 AndAlso entries.Items.Count > 0 Then entries.SelectedIndex = 0
             Finally
-                entries.EndUpdate() : Modern.Shell.Refresh(entries)
+                entries.EndUpdate()
             End Try
             message.Text = If(items.Count = 0, "No saved replays yet.", $"{items.Count} saved replay(s). Cars and track are checked before playback.")
         Catch ex As Exception

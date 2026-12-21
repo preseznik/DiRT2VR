@@ -6,7 +6,6 @@ Imports Microsoft.Win32
 
 ' One presentation layer; controls, data and event handlers survive style changes.
 Public Module LauncherAppearance
-    Public Property UseWpf As Boolean
     Public ReadOnly Property Modern As Boolean
         Get
             Return Not SystemInformation.HighContrast
@@ -14,30 +13,26 @@ Public Module LauncherAppearance
     End Property
     Public ReadOnly Property Dark As Boolean
         Get
-            Return UseWpf OrElse Application.IsDarkModeEnabled
+            Return Application.IsDarkModeEnabled
         End Get
     End Property
     Public ReadOnly Property Surface As Color
         Get
-            If UseWpf Then Return Color.FromArgb(22, 24, 23)
             Return If(Dark, Color.FromArgb(23, 28, 32), Color.FromArgb(247, 249, 245))
         End Get
     End Property
     Public ReadOnly Property Cell As Color
         Get
-            If UseWpf Then Return Color.FromArgb(43, 46, 44)
             Return If(Dark, Color.FromArgb(35, 42, 47), Color.White)
         End Get
     End Property
     Public ReadOnly Property Ink As Color
         Get
-            If UseWpf Then Return Color.FromArgb(244, 245, 241)
             Return If(Dark, Color.FromArgb(236, 240, 242), Color.FromArgb(30, 38, 31))
         End Get
     End Property
     Public ReadOnly Property Line As Color
         Get
-            If UseWpf Then Return Color.FromArgb(83, 88, 82)
             Return If(Dark, Color.FromArgb(66, 76, 82), Color.FromArgb(185, 195, 181))
         End Get
     End Property
@@ -58,7 +53,6 @@ Public Module LauncherAppearance
     End Class
     Private ReadOnly originals As New ConditionalWeakTable(Of Control, OriginalStyle)
     Public Sub Apply(root As Control)
-        If root.GetType().Name = "ElementHost" Then Return
         Dim original = originals.GetValue(root, Function(c) New OriginalStyle(c))
         Dim styled = Modern AndAlso Not SystemInformation.HighContrast
         root.SuspendLayout()
@@ -80,10 +74,6 @@ Public Module LauncherAppearance
                     button.BackColor = Cell : button.FlatAppearance.BorderColor = Line
                     button.FlatAppearance.MouseOverBackColor = If(Dark, Color.FromArgb(48, 60, 65), Color.FromArgb(231, 239, 218))
                     button.FlatAppearance.MouseDownBackColor = If(Dark, Color.FromArgb(61, 73, 80), Color.FromArgb(218, 231, 196))
-                    If UseWpf Then
-                        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(56, 60, 56)
-                        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(56, 70, 37)
-                    End If
                     If button.Name = "LaunchVR" Then
                         button.BackColor = Color.FromArgb(183, 232, 49) : button.ForeColor = Color.FromArgb(25, 35, 8)
                     ElseIf button.Name = "SaveSettings" Then
@@ -96,8 +86,6 @@ Public Module LauncherAppearance
                 Dim link = DirectCast(root, LinkLabel)
                 If SystemInformation.HighContrast Then
                     link.LinkColor = SystemColors.HotTrack
-                ElseIf UseWpf Then
-                    link.LinkColor = Accent : link.ActiveLinkColor = Ink : link.VisitedLinkColor = Accent
                 End If
             End If
             If TypeOf root Is ModernTabs Then DirectCast(root, ModernTabs).UseModernStyle = styled
@@ -183,15 +171,6 @@ End Class
 Public Class ModernTabs
     Inherits TabControl
     Private modern As Boolean
-    Private navigationHidden As Boolean
-    Friend Sub UseExternalNavigation()
-        navigationHidden = True
-        SizeMode = TabSizeMode.Fixed
-        Appearance = TabAppearance.FlatButtons
-        ItemSize = New Size(1, 1)
-        TabStop = False
-        Padding = Point.Empty
-    End Sub
     <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
     Public Property UseModernStyle As Boolean
         Get
@@ -202,7 +181,7 @@ Public Class ModernTabs
             modern = value
             SetStyle(ControlStyles.UserPaint Or ControlStyles.AllPaintingInWmPaint Or ControlStyles.OptimizedDoubleBuffer, value)
             DrawMode = If(value, TabDrawMode.OwnerDrawFixed, TabDrawMode.Normal)
-            If Not navigationHidden Then Padding = If(value, New Point(Px(Me, 14), Px(Me, 9)), New Point(Px(Me, 6), Px(Me, 3)))
+            Padding = If(value, New Point(Px(Me, 14), Px(Me, 9)), New Point(Px(Me, 6), Px(Me, 3)))
             Invalidate()
         End Set
     End Property
@@ -211,7 +190,6 @@ Public Class ModernTabs
             MyBase.OnPaint(e) : Return
         End If
         e.Graphics.Clear(LauncherAppearance.Surface)
-        If navigationHidden Then Return
         For index = 0 To TabCount - 1
             Dim state = If(index = SelectedIndex AndAlso Focused, DrawItemState.Focus, DrawItemState.None)
             OnDrawItem(New DrawItemEventArgs(e.Graphics, Font, GetTabRect(index), index, state))

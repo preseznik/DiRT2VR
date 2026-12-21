@@ -4,7 +4,7 @@
 
 This guide covers the **Controls** tab, the in-game seat panel, Photo Mode and replay controls.
 
-Controls has **General**, **VR**, **Driving** and **Seat** subtabs. General contains cockpit animation and chase-camera settings. VR contains Toggle VR and Recenter; Seat contains the seat panel shortcut and optional individual bindings. The binding rows have **Action**, **Keyboard** and **Controller / wheel** columns. Click an action's keyboard binding to change it, optionally with Ctrl, Alt or Shift. Escape or switching tabs cancels capture without discarding other edits.
+Controls has **General**, **VR**, **Driving**, **Seat** and **Replay** subtabs. General contains cockpit animation and chase-camera settings. VR contains Toggle VR and Recenter; Seat contains the seat panel shortcut and optional individual bindings. In Modern, select **Bind controller…** to add an input, click an assignment to replace it, or select **Remove** to delete it. In Classic, use the **+** and **×** buttons. Click an action's keyboard binding to change it, optionally with Ctrl, Alt or Shift. Escape or switching tabs cancels capture without discarding other edits.
 
 | Default | Action |
 |---|---|

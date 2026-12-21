@@ -6,7 +6,7 @@ This guide covers **Settings → General**, **Settings → Advanced** and **Help
 
 ## Launcher settings
 
-Modern uses a charcoal and lime theme. Classic follows the Windows app light or dark setting on Windows 11. Reopen the launcher after changing that setting. Windows 10 uses the standard system appearance in Classic.
+Modern uses the same charcoal and lime theme in the launcher and its editors. Close a specialist editor to return to the page you opened it from. Classic follows the Windows app light or dark setting on Windows 11. Reopen the launcher after changing that setting. Windows 10 uses the standard system appearance in Classic.
 
 **Drive → Quick drive** selects how to start. **Settings → General** contains the game location, **VR runtime** and setup instructions. Choose **Ask every time**, **OpenXR (system default)** or **SteamVR** under VR runtime; changes apply on the next launch. System OpenXR uses the registered 32-bit runtime and can also resolve to SteamVR. VDXR headset rendering and gameplay validation remain pending. **Graphics** and **Controls** hold the settings described in [Graphics](graphics.md) and [Controls](controls.md). Choose **Save settings**; changes apply to the next session, including quick launch. Existing shortcuts and graphics preferences are preserved when upgrading.
 
@@ -14,7 +14,7 @@ The launcher remembers its window size and maximized state when closed. It adapt
 
 **Modern** is the default, including on upgrade. Use **Drive** for Quick drive, Race setup, Multiplayer and Profile. **Media** contains Replays and Photos. Use **Graphics → Filters** to create or edit a preset and **Controls → Driving → Configure driving controls** to bind and calibrate a wheel or pedals. Select **Apply** to return from calibration, then **Save driving controls** to keep your changes. The same saved settings and bindings work in Classic.
 
-To use the previous Modern layout, choose **Settings → General → Launcher interface → Classic**. To switch back, turn on **Settings → Appearance → Launcher interface** in Classic. Select **Save settings** and reopen the launcher. The original Classic interface is retired. Windows high contrast uses the Windows Forms layout with system colours.
+To use the previous Modern layout, choose **Settings → General → Launcher interface → Classic**. To switch back, turn on **Settings → Appearance → Launcher interface** in Classic. Select **Save settings** and reopen the launcher. The original Classic interface is retired. Modern keeps its charcoal and lime layout when Windows high contrast is on. Choose Classic to use the Windows high contrast colours.
 
 In either interface, click a controller binding cell to replace it, **+** to add another assignment or **×** to remove one. Hover over shortened cells for full device details.
 

@@ -1,4 +1,4 @@
-Imports System.Windows.Forms
+Imports System.Windows.Interop
 
 Public Module ControllerNames
     Public ReadOnly XButtons As Integer() = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 4096, 8192, 16384, 32768}
@@ -82,8 +82,8 @@ Public Class BindingMachine
 End Class
 
 Public Class ControllerInput
-    Inherits NativeWindow
     Implements IDisposable
+    Private ReadOnly source As HwndSource
     <StructLayout(LayoutKind.Sequential)> Private Structure XGamepad
         Public Buttons As UShort
         Public LeftTrigger As Byte
@@ -135,8 +135,9 @@ Public Class ControllerInput
     Public Sub New(Optional installation As InstallContext = Nothing)
         context = installation
         ' DirectInput requires a top-level window; keep this helper window hidden.
-        CreateHandle(New CreateParams With {.Caption = "DiRT2VR controller input"})
-        Dim devices = {New RawDevice With {.Page = 1, .Usage = 4, .Flags = &H2100UI, .Window = Handle}, New RawDevice With {.Page = 1, .Usage = 5, .Flags = &H2100UI, .Window = Handle}, New RawDevice With {.Page = 1, .Usage = 8, .Flags = &H2100UI, .Window = Handle}}
+        source = New HwndSource(New HwndSourceParameters("DiRT2VR controller input") With {.WindowStyle = 0, .Width = 0, .Height = 0})
+        source.AddHook(AddressOf Receive)
+        Dim devices = {New RawDevice With {.Page = 1, .Usage = 4, .Flags = &H2100UI, .Window = source.Handle}, New RawDevice With {.Page = 1, .Usage = 5, .Flags = &H2100UI, .Window = source.Handle}, New RawDevice With {.Page = 1, .Usage = 8, .Flags = &H2100UI, .Window = source.Handle}}
         If Not RegisterRawInputDevices(devices, CUInt(devices.Length), CUInt(Marshal.SizeOf(Of RawDevice)())) Then LastError = "HID registration failed: " & Marshal.GetLastWin32Error().ToString()
     End Sub
     Public Function Snapshot() As IEnumerable(Of ControllerSample)
@@ -178,7 +179,7 @@ Public Class ControllerInput
                 Next
                 driving?.Dispose()
                 driving = Nothing
-                driving = New DrivingInput(context, Handle)
+                driving = New DrivingInput(context, source.Handle)
             End If
             For Each device In driving.Devices.Where(Function(d) d.Name <> "win_xinput")
                 Dim state = driving.Read(device)
@@ -207,23 +208,23 @@ Public Class ControllerInput
             Next
         End Try
     End Sub
-    Protected Overrides Sub WndProc(ByRef message As Message)
+    Private Function Receive(hwnd As IntPtr, msg As Integer, wParam As IntPtr, lParam As IntPtr, ByRef handled As Boolean) As IntPtr
         Try
-            If message.Msg = &HFE Then refreshAt = Environment.TickCount64 + 500
-            If message.Msg = &H219 AndAlso {7L, &H8000L, &H8004L}.Contains(message.WParam.ToInt64()) Then refreshAt = Environment.TickCount64 + 500
-            If message.Msg = &HFF Then ReadHid(message.LParam)
-            If message.Msg = &HFE AndAlso message.WParam.ToInt64() = 2 Then
+            If msg = &HFE Then refreshAt = Environment.TickCount64 + 500
+            If msg = &H219 AndAlso {7L, &H8000L, &H8004L}.Contains(wParam.ToInt64()) Then refreshAt = Environment.TickCount64 + 500
+            If msg = &HFF Then ReadHid(lParam)
+            If msg = &HFE AndAlso wParam.ToInt64() = 2 Then
                 Dim device As HidDevice = Nothing
-                If hidDevices.TryGetValue(message.LParam, device) Then
+                If hidDevices.TryGetValue(lParam, device) Then
                     Emit(New ControllerSample With {.Source = "hid", .Device = device.Path, .Label = HidLabel(device.Path), .Connected = False})
-                    Marshal.FreeHGlobal(device.Preparsed) : hidDevices.Remove(message.LParam)
+                    Marshal.FreeHGlobal(device.Preparsed) : hidDevices.Remove(lParam)
                 End If
             End If
         Catch ex As Exception
             LastError = ex.Message
         End Try
-        MyBase.WndProc(message)
-    End Sub
+        Return IntPtr.Zero
+    End Function
     Private Shared Function HidLabel(path As String) As String
         Dim match = Text.RegularExpressions.Regex.Match(path, "VID_[0-9A-F]{4}&PID_[0-9A-F]{4}", Text.RegularExpressions.RegexOptions.IgnoreCase)
         Return "USB controller " & If(match.Success, match.Value, "HID")
@@ -289,7 +290,7 @@ Public Class ControllerInput
     End Sub
     Public Sub Dispose() Implements IDisposable.Dispose
         driving?.Dispose() : driving = Nothing
-        If Handle <> IntPtr.Zero Then DestroyHandle()
+        source.Dispose()
         For Each device In hidDevices.Values
             Marshal.FreeHGlobal(device.Preparsed)
         Next

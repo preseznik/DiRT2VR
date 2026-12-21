@@ -46,7 +46,7 @@ Public Class CustomTrackFilters
         AddHandler choices.Closing, Sub(sender, e) e.Cancel = e.CloseReason = ToolStripDropDownCloseReason.ItemClicked
         AddHandler Sources.Click, Sub()
                                       UpdateChoices()
-                                      Modern.Shell.Menu(Sources, choices)
+                                      choices.Show(Sources, New Point(0, Sources.Height))
                                   End Sub
         AddHandler InstalledOnly.CheckedChanged, Sub() NotifyChange()
         AddHandler Disposed, Sub() choices.Dispose()

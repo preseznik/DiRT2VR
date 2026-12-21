@@ -1,16 +1,11 @@
 Imports System.Drawing
 Imports System.Windows.Forms
 
-Public Class InstructionsView
-    Inherits UserControl
-    Private ReadOnly topics As New ListBox With {.BorderStyle = BorderStyle.None, .Name = "InstructionTopics"}
-    Private ReadOnly picker As New ComboBox With {.DropDownStyle = ComboBoxStyle.DropDownList, .Name = "InstructionTopicPicker", .AccessibleName = "Instruction topic"}
-    Private ReadOnly article As New RichTextBox With {.ReadOnly = True, .BorderStyle = BorderStyle.None, .WordWrap = True, .ScrollBars = RichTextBoxScrollBars.Vertical, .DetectUrls = False, .Name = "InstructionArticle", .AccessibleName = "Instructions"}
-    Private updating As Boolean
-    Private Shared ReadOnly Titles As String() = {"Getting started", "Desktop graphics", "VR rendering", "VR HUD", "Controls", "Multiplayer", "Recovery & updates", "Advanced", "VR seat position", "Custom cars", "Custom tracks", "Appearance", "Profiles"}
-    Private Shared ReadOnly Pages As String() = {
+Friend Module LauncherHelp
+    Friend ReadOnly Titles As String() = {"Getting started", "Desktop graphics", "VR rendering", "VR HUD", "Controls", "Multiplayer", "Recovery & updates", "Advanced", "VR seat position", "Custom cars", "Custom tracks", "Appearance", "Profiles"}
+    Friend ReadOnly Pages As String() = {
         "Launch
-Launcher opens on Main; Replays contains saved recordings and recording options. Launch plays on your monitor. Launch VR asks for OpenXR (system default, including VDXR) or SteamVR. Check Remember my choice to skip the prompt next time; change it later under Settings → VR runtime, or select Ask every time. Start the selected headset software and connect your headset first. VDXR remains experimental; startup centering, controls and desktop-window visibility have passed player checks.
+Modern opens on Quick drive or Race setup. Classic opens on Main. Replays contains saved recordings and recording options. Launch plays on your monitor. Launch VR asks for OpenXR (system default, including VDXR) or SteamVR. Check Remember my choice to skip the prompt next time; change it later under Settings → VR runtime, or select Ask every time. Start the selected headset software and connect your headset first. VDXR remains experimental; startup centering, controls and desktop-window visibility have passed player checks.
 
 Leave the launcher in front while VR loads: it stays visible until the actual game window is ready to come forward. Initial centering waits for headset tracking and runs again on entering cockpit view. Sit in your normal driving position. F10 recenters manually and F9 switches to the flat virtual screen with default bindings. VR enters races in cockpit view automatically. Menus use the virtual screen by default; Advanced → VR graphics has an optional 3D menus switch. Pause screens remain flat.
 
@@ -344,7 +339,7 @@ Window size
 The launcher remembers its size and maximized state when closed, without saving other settings edits. It fits within the current screen and adapts to display scaling when reopened.
 
 Controls
-Click a keyboard cell to change it. Click a controller cell to replace that assignment, + to add another, or × to remove one. Hover a shortened cell to read the full device and button names, including disconnected devices. Assignments work the same in either layout.
+Click a keyboard cell to change it. Click a controller assignment to replace it. Modern has Bind controller and Remove buttons. In Classic, use + to add a binding and × to remove one. Assignments work the same in either layout.
 
 Seat adjustment
 Open seat adjustment is recommended instead of six separate movement bindings. Expand Individual seat bindings (optional) for all six directions and Panel sideways modifier, Panel save and Panel cancel. Fixed panel keyboard shortcuts are read-only. Collapsing that section or changing appearance cancels active binding capture.",
@@ -368,6 +363,14 @@ Your current game career stays where it is. New careers are stored under %LOCALA
 Details and recovery
 Refresh reads the latest saved data. Unreadable details show Unavailable; intermediate completion percentages and the garage count are not yet supported. When the original game has several saved careers, choose between them inside its Load Profile menu. An unavailable selected career blocks launching until you explicitly select a valid one. Keep backups of your saves."
 }
+End Module
+
+Public Class InstructionsView
+    Inherits UserControl
+    Private ReadOnly topics As New ListBox With {.BorderStyle = BorderStyle.None, .Name = "InstructionTopics"}
+    Private ReadOnly picker As New ComboBox With {.DropDownStyle = ComboBoxStyle.DropDownList, .Name = "InstructionTopicPicker", .AccessibleName = "Instruction topic"}
+    Private ReadOnly article As New RichTextBox With {.ReadOnly = True, .BorderStyle = BorderStyle.None, .WordWrap = True, .ScrollBars = RichTextBoxScrollBars.Vertical, .DetectUrls = False, .Name = "InstructionArticle", .AccessibleName = "Instructions"}
+    Private updating As Boolean
     Public Sub New()
         Dock = DockStyle.Fill
         Controls.AddRange({topics, picker, article})

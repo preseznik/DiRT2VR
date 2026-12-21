@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using F = System.Windows.Forms;
 
 namespace DiRT2VR.Modern;
 
@@ -50,7 +49,7 @@ public sealed partial class Shell
 
     // Mirror selections, not a second set of game defaults. The launcher owns filtering,
     // persistence, installed cars, the race grid limit and all launch validation.
-    public F.Control Drive(F.ComboBox[] sources,F.TrackBar opponents,F.TrackBar laps,F.Label details,
+    public FrameworkElement Drive(ComboBox[] sources,Slider opponents,Slider laps,Notice details,
         Func<bool> custom,Action setup,Action leaderboard) {
         var root=new StackPanel { MaxWidth=1280 };
         var grid=Columns();
@@ -72,17 +71,18 @@ public sealed partial class Shell
                 Refresh();
             };
         }
-        void Number(F.TrackBar value,string title) {
+        void Number(Slider value,string title) {
             var choice=new ComboBox();
             void Sync() {
-                choice.ItemsSource=Enumerable.Range(value.Minimum,value.Maximum-value.Minimum+1).ToArray();
-                choice.SelectedItem=value.Value;
-                choice.IsEnabled=value.Enabled;
+                choice.ItemsSource=Enumerable.Range((int)value.Minimum,(int)(value.Maximum-value.Minimum)+1).ToArray();
+                choice.SelectedItem=(int)value.Value;
+                choice.IsEnabled=value.IsEnabled;
             }
             Sync();
             choice.SelectionChanged+=(_,_)=>{ if(choice.SelectedItem is int n && value.Value!=n)value.Value=n; };
             value.ValueChanged+=(_,_)=>Sync();
-            value.EnabledChanged+=(_,_)=>Sync();
+            root.IsVisibleChanged+=(_,_)=>Sync();
+            value.IsEnabledChanged+=(_,_)=>Sync();
             Field(race,title,choice);
         }
         Number(opponents,"AI opponents"); Number(laps,"Laps (circuits)");
@@ -111,14 +111,14 @@ public sealed partial class Shell
                 edit.IsEnabled=sources[0].SelectedIndex>0;
                 for(int i=0;i<sources.Length;i++) {
                     var source=sources[i];var target=choices[i];
-                    var items=source.Items.Cast<object>().Select(item=>source.GetItemText(item) ?? "").ToArray();
+                    var items=source.Items.Cast<object>().Select(item=>item.ToString() ?? "").ToArray();
                     if(target.ItemsSource is not string[] old || !old.SequenceEqual(items))target.ItemsSource=items;
                     target.SelectedIndex=source.SelectedIndex;
-                    target.IsEnabled=source.Enabled;
+                    target.IsEnabled=source.IsEnabled;
                 }
             } finally { loading=false; }
         }
-        host.VisibleChanged+=(_,_)=>{if(host.Visible)Refresh();};
+        host.IsVisibleChanged+=(_,_)=>{if(host.IsVisible)Refresh();};
         Refresh();
         return host;
     }

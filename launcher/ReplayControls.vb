@@ -1,4 +1,3 @@
-Imports System.Windows.Forms
 Imports System.Globalization
 
 ' Native replay actions use the existing game action-map override. Custom zoom
@@ -22,7 +21,7 @@ Public Class ReplayControls
     End Function
     Public Shared Function KeyCode(binding As DrivingBinding) As Integer
         For code = 1 To 254
-            If DrivingControls.KeyInput(CType(code, Keys)) = binding.Input Then Return code
+            If DrivingControls.KeyInput(code) = binding.Input Then Return code
         Next
         Throw New IOException("Unsupported replay zoom key.")
     End Function

@@ -1,7 +1,6 @@
 Imports System.Globalization
 Imports System.Text
 Imports System.Text.RegularExpressions
-Imports System.Windows.Forms
 Imports System.Xml.Linq
 
 Public Class DrivingBinding
@@ -229,12 +228,16 @@ Public Class DrivingControls
             End If
         End If
     End Sub
-    Public Shared Function KeyInput(key As Keys) As String
-        If key >= Keys.A AndAlso key <= Keys.Z Then Return "win_key_" & key.ToString().ToLowerInvariant()
-        If key >= Keys.D0 AndAlso key <= Keys.D9 Then Return "win_key_" & (CInt(key) - CInt(Keys.D0)).ToString()
-        If key >= Keys.F1 AndAlso key <= Keys.F12 Then Return "win_key_" & key.ToString().ToLowerInvariant()
-        If key >= Keys.NumPad0 AndAlso key <= Keys.NumPad9 Then Return "win_key_numpad" & (CInt(key) - CInt(Keys.NumPad0)).ToString()
-        Dim names As New Dictionary(Of Keys, String) From {{Keys.Escape, "escape"}, {Keys.Space, "space"}, {Keys.Up, "up"}, {Keys.Down, "down"}, {Keys.Left, "left"}, {Keys.Right, "right"}, {Keys.Return, "return"}, {Keys.Tab, "tab"}, {Keys.Home, "home"}, {Keys.End, "end"}, {Keys.Delete, "delete"}, {Keys.Insert, "insert"}, {Keys.PageUp, "prior"}, {Keys.PageDown, "next"}, {Keys.Back, "back"}, {Keys.LShiftKey, "lShift"}, {Keys.RShiftKey, "rShift"}, {Keys.LControlKey, "lControl"}, {Keys.RControlKey, "rControl"}}
+    ' Both interfaces store Windows virtual-key codes.
+    Public Shared Function KeyInput(key As Integer) As String
+        If key >= 65 AndAlso key <= 90 Then Return "win_key_" & Char.ToLowerInvariant(ChrW(key))
+        If key >= 48 AndAlso key <= 57 Then Return "win_key_" & ChrW(key)
+        If key >= 112 AndAlso key <= 123 Then Return "win_key_f" & (key - 111).ToString()
+        If key >= 96 AndAlso key <= 105 Then Return "win_key_numpad" & (key - 96).ToString()
+        Dim names As New Dictionary(Of Integer, String) From {
+            {27, "escape"}, {32, "space"}, {38, "up"}, {40, "down"}, {37, "left"}, {39, "right"},
+            {13, "return"}, {9, "tab"}, {36, "home"}, {35, "end"}, {46, "delete"}, {45, "insert"},
+            {33, "prior"}, {34, "next"}, {8, "back"}, {160, "lShift"}, {161, "rShift"}, {162, "lControl"}, {163, "rControl"}}
         Return If(names.ContainsKey(key), "win_key_" & names.GetValueOrDefault(key), Nothing)
     End Function
 End Class

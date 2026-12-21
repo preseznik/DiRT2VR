@@ -6,11 +6,6 @@ Imports System.Runtime.InteropServices
 Public Class ValueSlider
     Inherits UserControl
     Private ReadOnly track As MarkerTrackBar
-    Friend ReadOnly Property SliderControl As TrackBar
-        Get
-            Return track
-        End Get
-    End Property
     Private ReadOnly valueText As New SliderValueLabel With {.AutoSize = True, .Anchor = AnchorStyles.Right, .TextAlign = ContentAlignment.MiddleRight, .Margin = New Padding(8, 0, 0, 0)}
     Private ReadOnly suffix As String
     Private ReadOnly divisor As Decimal
@@ -36,7 +31,6 @@ Public Class ValueSlider
         layout.RowStyles.Add(New RowStyle(SizeType.Percent, 100))
         layout.Controls.Add(track, 0, 0) : layout.Controls.Add(valueText, 1, 0)
         If recommendedValue.HasValue Then
-            track.Tag = recommendedValue.Value
             track.AccessibleDescription = recommendedValue.Value.ToString() & unit & " recommended (green notch)"
         End If
         Controls.Add(layout)
@@ -63,7 +57,7 @@ Public Class ValueSlider
         Set(value As Integer)
             If labels IsNot Nothing OrElse value < track.Minimum Then Throw New ArgumentOutOfRangeException(NameOf(value))
             track.Maximum = value
-            RefreshValue() : Modern.Shell.Refresh(Me)
+            RefreshValue()
         End Set
     End Property
     Private Sub RefreshValue()

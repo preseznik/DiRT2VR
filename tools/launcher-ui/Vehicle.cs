@@ -4,19 +4,18 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
-using F = System.Windows.Forms;
 
 namespace DiRT2VR.Modern;
 
 public sealed partial class Shell
 {
     // The caller supplies a private copy. Cancel and the window close button discard it.
-    public bool? Vehicle(F.Form owner,bool enabled,int[] steps,string[] names,string[] low,string[] high) {
+    public bool? Vehicle(Window owner,bool enabled,int[] steps,string[] names,string[] low,string[] high) {
         var dialog=new Window {Title="DiRT2VR — Vehicle setup",Name="VehicleSetup",Resources=theme,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,Width=740,Height=536,
             MinWidth=560,MinHeight=390,FontSize=14,Background=Color("Surface"),Foreground=Color("Ink"),
             FontFamily=new FontFamily("Segoe UI"),UseLayoutRounding=true};
-        new WindowInteropHelper(dialog).Owner=owner.Handle;
+        dialog.Owner=owner;
         var body=new DockPanel {Margin=new Thickness(20,14,20,16)};
         var actions=Row();actions.HorizontalAlignment=HorizontalAlignment.Right;
         DockPanel.SetDock(actions,Dock.Bottom);

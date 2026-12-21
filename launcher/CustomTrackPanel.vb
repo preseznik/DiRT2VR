@@ -145,7 +145,7 @@ Public Class CustomTrackPanel
         Dim folders As New ContextMenuStrip
         AddHandler folders.Items.Add("Open external tracks folder").Click, Sub() OpenExternalFolder("track")
         AddHandler folders.Items.Add("Open external cars folder").Click, Sub() OpenExternalFolder("car")
-        AddHandler browser.Filters.Folders.Click, Sub() Modern.Shell.Menu(browser.Filters.Folders, folders)
+        AddHandler browser.Filters.Folders.Click, Sub() folders.Show(browser.Filters.Folders, New Point(0, browser.Filters.Folders.Height))
         AddHandler Disposed, Sub() folders.Dispose()
         AddHandler browser.Filters.RefreshList.Click, Async Sub()
             If working Then Return
@@ -175,7 +175,7 @@ Public Class CustomTrackPanel
                                        Try
                                            Dim carCode = If(customCars IsNot Nothing AndAlso customCars.CustomEnabled, Global.DiRT2VR.CustomCarService.SelectedCode(context), TryCast(cars.SelectedItem, PracticeCar)?.Code)
                                            Using dialog As New PracticeTimesForm(context, SelectedLayoutId, carCode)
-                                               dialog.ShowEditor(Me)
+                                               dialog.ShowDialog(Me)
                                            End Using
                                        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
                                            MessageBox.Show(Me, ex.Message, "Best times", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -225,13 +225,6 @@ Public Class CustomTrackPanel
             browser.PackList.Items.Add(currentPack) : browser.Picker.Items.Add(currentPack)
             packStatuses(currentPack.Id) = "Unavailable"
         End If
-        If LauncherAppearance.UseWpf Then
-            browser.PackList.FormattingEnabled = True
-            AddHandler browser.PackList.Format, Sub(sender, args)
-                Dim pack = TryCast(args.ListItem, CustomTrackPack)
-                If pack IsNot Nothing Then args.Value = pack.Name & "   ·   " & packStatuses.GetValueOrDefault(pack.Id, "") & "   ·   " & PackDescription(pack)
-            End Sub
-        End If
         AddHandler browser.PackList.DrawItem, AddressOf DrawPack
         AddHandler browser.PackList.SelectedIndexChanged, Async Sub() Await SelectPack(TryCast(browser.PackList.SelectedItem, CustomTrackPack))
         AddHandler browser.Picker.SelectedIndexChanged, Async Sub() Await SelectPack(TryCast(browser.Picker.SelectedItem, CustomTrackPack))
@@ -265,7 +258,7 @@ Public Class CustomTrackPanel
                                          End Sub
         AddHandler installButton.Click, Async Sub() Await InstallPack()
         AddHandler cancelButton.Click, Sub() CancelOperation()
-        AddHandler manage.Click, Sub() Modern.Shell.Menu(manage, menu)
+        AddHandler manage.Click, Sub() menu.Show(manage, New Point(0, manage.Height))
         AddHandler menu.Items.Add("Verify installed files").Click, Async Sub() Await RefreshInstallation(True)
         Dim rebuild = menu.Items.Add("Rebuild from source…")
         AddHandler rebuild.Click, Async Sub() Await InstallPack()
@@ -564,11 +557,11 @@ Public Class CustomTrackPanel
         browser.Filters.Enabled = Not working
         setup.Enabled = Not working : installButton.Enabled = Not working : manage.Enabled = Not working
         installButton.Visible = currentPack.External Is Nothing
-        browser.PackList.Invalidate() : Modern.Shell.Refresh(browser.PackList) : PerformLayout()
+        browser.PackList.Invalidate() : PerformLayout()
         RaiseEvent AvailabilityChanged(Me, EventArgs.Empty)
     End Sub
     Private Sub SetStatus(packStatus As String, message As String)
-        packStatuses(currentPack.Id) = packStatus : status.Text = message : browser.PackList.Invalidate() : Modern.Shell.Refresh(browser.PackList)
+        packStatuses(currentPack.Id) = packStatus : status.Text = message : browser.PackList.Invalidate()
     End Sub
     Public Sub CancelOperation()
         If Not working OrElse Not cancelButton.Enabled Then Return
@@ -613,7 +606,7 @@ Public Class CustomTrackPanel
                             context.RequireClosed()
                             Dim offer = CustomTrackService.Profile(currentPack.Id), selected = preferences.ForPack(currentPack.Id)
                             Using picker As New AspenSourceForm(selected.SourceFolder, CustomTrackService.SourceFolders(currentPack.Id), offer, selected.BuildLayoutIds, installedReceipt, selected.HighQualityAssets, selected.PerformanceAssets)
-                                If picker.ShowEditor(Me) <> DialogResult.OK Then Return
+                                If picker.ShowDialog(Me) <> DialogResult.OK Then Return
                                 selected.SourceFolder = picker.SourceFolder : selected.BuildLayoutIds = picker.SelectedLayoutIds : selected.HighQualityAssets = picker.HighQualityAssets : selected.PerformanceAssets = picker.PerformanceAssets : preferences.Save(context)
                             End Using
                             SetStatus("Building…", "Building " & selected.BuildLayoutIds.Length.ToString() & " selected " & currentPack.Name & " layouts…")
@@ -640,7 +633,7 @@ Public Class CustomTrackPanel
                                                               If IsDisposed OrElse Not working OrElse cancellation IsNot operationCancellation Then Return
                                                               cancelButton.Enabled = value.CanCancel AndAlso Not operationCancellation.IsCancellationRequested
                                                               If operationCancellation.IsCancellationRequested AndAlso value.CanCancel Then Return
-                                                              progressBar.Value = Math.Clamp(value.Percent, 0, 100) : Modern.Shell.Refresh(progressBar) : status.Text = value.Message
+                                                              progressBar.Value = Math.Clamp(value.Percent, 0, 100) : status.Text = value.Message
                                                           End Sub)
             Await action(cancellation.Token, progress)
         Catch ex As OperationCanceledException
@@ -652,11 +645,6 @@ Public Class CustomTrackPanel
             cancellation.Dispose() : cancellation = Nothing : working = False
             If Not IsDisposed Then RefreshFilterInventory()
         End Try
-    End Function
-    Private Shared Function PackDescription(pack As CustomTrackPack) As String
-        Dim subtitle = If(pack.External IsNot Nothing, "External · " & If(pack.Available, pack.Layouts.Length & " layouts", "Needs attention"), If(pack.Id = "nordschleife", "Standard circuit · 20.7 km", If(pack.Id = "mizu-mountain", "Point-to-point · 10.4 km · Race and VR", If(pack.Id = "misty-loch", "Full circuit · 6.45 km · Race and VR", If(pack.Available, pack.Layouts.Length & " layouts · Race and VR", "Saved selection")))))
-        If pack.Id = "spa-francorchamps" Then subtitle = "GP circuit · 7 km · Race and VR"
-        Return subtitle
     End Function
     Private Sub DrawPack(sender As Object, e As DrawItemEventArgs)
         If e.Index < 0 Then Return
@@ -672,7 +660,8 @@ Public Class CustomTrackPanel
             TextRenderer.DrawText(e.Graphics, pack.Name, bold, bounds, foreground, TextFormatFlags.Top Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
         End Using
         bounds.Y += Px(Me, 24)
-        Dim subtitle = PackDescription(pack)
+        Dim subtitle = If(pack.External IsNot Nothing, "External · " & If(pack.Available, pack.Layouts.Length & " layouts", "Needs attention"), If(pack.Id = "nordschleife", "Standard circuit · 20.7 km", If(pack.Id = "mizu-mountain", "Point-to-point · 10.4 km · Race and VR", If(pack.Id = "misty-loch", "Full circuit · 6.45 km · Race and VR", If(pack.Available, pack.Layouts.Length & " layouts · Race and VR", "Saved selection")))))
+        If pack.Id = "spa-francorchamps" Then subtitle = "GP circuit · 7 km · Race and VR"
         TextRenderer.DrawText(e.Graphics, subtitle, Font, bounds, foreground, TextFormatFlags.Top Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)
         bounds.Y += Px(Me, 24)
         TextRenderer.DrawText(e.Graphics, packStatuses(pack.Id), Font, bounds, foreground, TextFormatFlags.Top Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix)

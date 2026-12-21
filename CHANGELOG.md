@@ -6,6 +6,14 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.7 — 2026-12-21 — Experimental
+
+[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.7)
+
+- Modern now opens the launcher and its specialist editors in native WPF windows, including driving and replay bindings, calibration, wheel rotation, VR setup, track builds, filters, profiles and the photo viewer. Only Classic uses Windows Forms. Both interfaces keep your saved choices.
+- Wheel rotation and calibration now have separate Apply and Cancel buttons. Selected text stays readable in Modern's input fields.
+- Modern stays selected when Windows high contrast is on. [Choose Classic](guide/settings-and-updates.md) for Windows high contrast colours.
+
 ## 0.19.6 — 2026-12-21 — Experimental
 
 [GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.6)

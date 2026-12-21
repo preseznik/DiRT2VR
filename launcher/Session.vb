@@ -1,5 +1,4 @@
 Imports System.IO.MemoryMappedFiles
-Imports System.Windows.Forms
 
 Public Class SessionStatus
     Public Property State As String = ""
@@ -190,8 +189,8 @@ Public Class Session
                         Progress("Checking graphics files…", "Checking")
                         FilterLaunch.ValidateFiles(context, filterSnapshot)
                         If settings.BorderlessDesktop Then
-                            If Screen.PrimaryScreen Is Nothing Then Throw New IOException("The primary display is unavailable.")
-                            desktopBounds = Screen.PrimaryScreen.Bounds
+                            desktopBounds = New Drawing.Rectangle(0, 0, GetSystemMetrics(0), GetSystemMetrics(1))
+                            If desktopBounds.Value.IsEmpty Then Throw New IOException("The primary display is unavailable.")
                         End If
                         rumbleTelemetry = Nothing
                         If File.Exists(context.GraphicsPath) OrElse settings.BorderlessDesktop Then
@@ -561,7 +560,8 @@ Public Class Session
                 Dim nextProcessCheck = DateTime.MinValue
                 Dim deadline = DateTime.UtcNow.AddSeconds(30)
                 Do
-                    Application.DoEvents() : poll?.Invoke()
+                    PumpInput()
+                    poll?.Invoke()
                     If DateTime.UtcNow >= nextProcessCheck Then
                         ' Readiness is independent of focus permission and its 30-second expiry.
                         If Not gameWindowReady AndAlso GameWindow.Find(IO.Path.Combine(context.GameRoot, "dirt2_game.exe")) <> IntPtr.Zero Then
@@ -624,16 +624,30 @@ Public Class Session
         Dim eye = VrResolution.EyeFromReport(report)
         Files.SaveJson(IO.Path.Combine(context.UserRoot, "headset.json"), New HeadsetStatus With {.RefreshHz = If(match.Success, match.Groups(1).Value, ""), .EyeWidth = eye.Width, .EyeHeight = eye.Height})
     End Sub
+    <DllImport("user32.dll")>
+    Private Shared Function GetSystemMetrics(index As Integer) As Integer
+    End Function
+
+    Private Shared Function ConfirmClassic(request As VrLayerRecoveryRequest) As VrLayerRecoveryChoice
+        Return VrLayerRecoveryForm.Confirm(request)
+    End Function
+
+    Private Shared Sub PumpInput()
+        Dim frame As New System.Windows.Threading.DispatcherFrame()
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, New Action(Sub() frame.Continue = False))
+        System.Windows.Threading.Dispatcher.PushFrame(frame)
+    End Sub
+
     Private Function ProbeRuntime(logFolder As String, runtime As VrRuntimeInfo) As Boolean
         Dim executable = VrPreflight.VerifiedProbe(context.GameRoot)
         Dim preflight As New VrPreflight(context, runtime, logFolder)
         preflight.Bypasses.AddRange(vrLayerBypasses)
         Dim confirm As Func(Of VrLayerRecoveryRequest, VrLayerRecoveryChoice) = Nothing
         If Not Environment.GetCommandLineArgs().Contains("--quiet") AndAlso Environment.UserInteractive Then
-            LauncherAppearance.UseWpf = settings.ModernInterface AndAlso Not SystemInformation.HighContrast
             confirm = Function(request)
                           Progress("Review the VR compatibility prompt to continue…")
-                          Return VrLayerRecoveryForm.Confirm(request)
+                          If settings.ModernInterface Then Return Wpf.LayerWindow.Confirm(request)
+                          Return ConfirmClassic(request)
                       End Function
         End If
         If Not preflight.Check(Function(layers)

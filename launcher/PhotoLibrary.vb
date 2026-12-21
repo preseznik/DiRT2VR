@@ -70,7 +70,10 @@ Public NotInheritable Class PhotoLibrary
                         Using badge As New SolidBrush(Color.FromArgb(200, 0, 0, 0)), font As New Font("Segoe UI", 8, FontStyle.Bold)
                             Dim label = If(IsCrossEyed(path), "CROSS", "SBS"), width = If(IsCrossEyed(path), 48, 34)
                             g.FillRectangle(badge, 4, 4, width, 16)
-                            TextRenderer.DrawText(g, label, font, New Rectangle(4, 4, width, 16), Color.FromArgb(183, 232, 49), TextFormatFlags.HorizontalCenter Or TextFormatFlags.VerticalCenter)
+                            Using ink As New SolidBrush(Color.FromArgb(183, 232, 49)),
+                                  alignment As New StringFormat With {.Alignment = StringAlignment.Center, .LineAlignment = StringAlignment.Center}
+                                g.DrawString(label, font, ink, New RectangleF(4, 4, width, 16), alignment)
+                            End Using
                         End Using
                     End If
                 End Using
@@ -192,7 +195,7 @@ Public Class PhotoPanel
             Next
             If grid.SelectedItems.Count = 0 AndAlso grid.Items.Count > 0 Then grid.Items(0).Selected = True
         Finally
-            grid.EndUpdate() : Modern.Shell.Refresh(grid)
+            grid.EndUpdate()
         End Try
         message.Text = If(files.Count = 0, "No photos yet. Pause a race or a replay, choose PHOTO MODE and press P.", $"{files.Count} photo(s).")
         Details()
@@ -208,9 +211,7 @@ Public Class PhotoPanel
             If generation <> loading OrElse IsDisposed Then thumb.Dispose() : Return
             images.Images.Add(path, thumb)
             Dim item = grid.Items.Cast(Of ListViewItem)().FirstOrDefault(Function(x) CStr(x.Tag) = path)
-            If item IsNot Nothing Then
-                item.ImageKey = path : Modern.Shell.Thumbnail(item, thumb)
-            End If
+            If item IsNot Nothing Then item.ImageKey = path
         Next
     End Function
 
@@ -242,7 +243,7 @@ Public Class PhotoPanel
         Dim paths = grid.Items.Cast(Of ListViewItem)().Select(Function(i) CStr(i.Tag)).ToList()
         If Selected.Count = 0 OrElse paths.Count = 0 Then Return
         Using viewer As New PhotoViewer(paths, paths.IndexOf(Selected.First())) With {.ShowInVr = ShowInVr}
-            viewer.ShowEditor(FindForm())
+            viewer.ShowDialog(FindForm())
             If viewer.Deleted Then
                 Dim reload = ReloadAsync()
             End If
@@ -320,12 +321,6 @@ Public Class PhotoViewer
         ShowCurrent(True)
     End Sub
 
-    Friend Function CaptureKey(key As Keys) As Boolean
-        Dim args As New KeyEventArgs(key)
-        OnKeyDown(args)
-        Return args.Handled
-    End Function
-
     Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
         Select Case e.KeyCode
             Case Keys.Left, Keys.PageUp : Turn(-1) : e.Handled = True
@@ -353,7 +348,7 @@ Public Class PhotoViewer
             stereo.Visible = isStereo
             Dim old = picture.Image
             picture.Image = If(isStereo, PhotoLibrary.View(photo, CType(stereo.SelectedIndex, StereoView), PhotoLibrary.IsCrossEyed(paths(index))), New Bitmap(photo))
-            old?.Dispose() : Modern.Shell.Refresh(picture)
+            old?.Dispose()
             caption.Text = $"{index + 1} / {paths.Count}   {IO.Path.GetFileName(paths(index))}"
         Catch ex As Exception
             caption.Text = IO.Path.GetFileName(paths(index)) & " — " & ex.Message

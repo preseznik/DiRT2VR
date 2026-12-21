@@ -124,7 +124,6 @@ Public Class DrivingControlsForm
             Dim pressed = settings.Bindings.Any(Function(b) b.Action = row.Text AndAlso DrivingInput.IsPressed(b, device, sample))
             If pressed = highlighted.Contains(row.Text) Then Continue For
             If pressed Then highlighted.Add(row.Text) Else highlighted.Remove(row.Text)
-            Modern.Shell.Highlight(row, pressed)
             row.BackColor = If(pressed, back, list.BackColor) : row.ForeColor = If(pressed, fore, list.ForeColor)
         Next
     End Sub
@@ -152,7 +151,7 @@ Public Class DrivingControlsForm
             row.ToolTipText = String.Join(" · ", row.SubItems.Cast(Of ListViewItem.ListViewSubItem)().Select(Function(cell) cell.Text))
             list.Items.Add(row) : row.Selected = action = selected
         Next
-        list.EndUpdate() : Modern.Shell.Refresh(list)
+        list.EndUpdate()
     End Sub
     Private Sub SavePreset()
         Try
@@ -200,7 +199,7 @@ Public Class DrivingControlsForm
         liveInput.SuspendMonitoring()
         Try
             Using dialog As New DrivingBindingWizard(context, action, keyboard)
-                If dialog.ShowEditor(Me) <> DialogResult.OK Then Return
+                If dialog.ShowDialog(Me) <> DialogResult.OK Then Return
                 If replayMode AndAlso ReplayControls.ZoomActions.Contains(action) AndAlso dialog.Bindings.Any(Function(b) Not b.Keyboard AndAlso b.Device <> "win_xinput") Then Throw New IOException("Custom chase zoom supports keyboard or Xbox inputs. Your previous binding was kept.")
                 For Each binding In dialog.Bindings
                     settings.Bindings.RemoveAll(Function(b) b.Action = binding.Action AndAlso b.Keyboard = binding.Keyboard)
@@ -266,7 +265,7 @@ Public Class DrivingControlsForm
                 New Label With {.Text = "Steering rotation in DiRT 2, lock to lock", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, game, result,
                 apply, errorLabel})
             dialog.Controls.Add(panel)
-            If dialog.ShowEditor(Me) <> DialogResult.OK Then Return
+            If dialog.ShowDialog(Me) <> DialogResult.OK Then Return
         End Using
         RefreshRows("Steer Left")
         status.Text = $"Wheel rotation applied: full lock at {CInt(Math.Round(steering(0).Saturation * settings.WheelRotation))}° of your {settings.WheelRotation}° wheel. Save driving controls to use it on the next launch."
@@ -290,9 +289,8 @@ Public Class DrivingControlsForm
                                         dialog.DialogResult = DialogResult.OK : dialog.Close()
                                     End Sub
             panel.Controls.AddRange({mode, New Label With {.Text = "Dead zone", .AutoSize = True}, dead, New Label With {.Text = "Saturation", .AutoSize = True}, saturation, apply, errorLabel})
-            dialog.Controls.Add(panel) : dialog.ShowEditor(Me)
+            dialog.Controls.Add(panel) : dialog.ShowDialog(Me)
         End Using
         RefreshRows(action)
     End Sub
 End Class
-
