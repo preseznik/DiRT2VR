@@ -29,6 +29,7 @@ Namespace Wpf
                                                                                                                      RefreshNavigation()
                                                                                                                      RefreshLaunchAvailability()
                                                                                                                  End Sub
+                                                                         RefreshLaunchAvailability()
                                                                      End If
                                                                      body.Content = directLobby
                                                                  Else
@@ -42,7 +43,7 @@ Namespace Wpf
             page.Children.Add(body)
             shell.Add("Drive", "Multiplayer", "Multiplayer", page)
             AddHandler refreshServers.Click, Sub() RefreshServerList()
-            AddHandler serverList.SelectionChanged, Sub() joinButton.IsEnabled = Not busy AndAlso If(SelectedHost()?.Joinable, False)
+            AddHandler serverList.SelectionChanged, Sub() joinButton.IsEnabled = hostButton.IsEnabled AndAlso If(SelectedHost()?.Joinable, False)
             AddHandler hostButton.Click, Sub() SafeAction(Sub()
                                                               LaunchMultiplayer()
                                                           End Sub)

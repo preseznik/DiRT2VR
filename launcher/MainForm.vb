@@ -436,7 +436,7 @@ Public Partial Class MainForm
             content.Controls.Add(HelpLink(Sub() ShowAbout("Multiplayer")))
         AddHandler page.SizeChanged, Sub() serverList.Height = Math.Max(Px(Me, 160), page.ClientSize.Height - Px(Me, 180))
         AddHandler refreshServers.Click, Sub() RefreshServerList()
-        AddHandler serverList.SelectedIndexChanged, Sub() joinButton.Enabled = Not busy AndAlso If(SelectedHost()?.Joinable, False)
+        AddHandler serverList.SelectedIndexChanged, Sub() joinButton.Enabled = hostButton.Enabled AndAlso If(SelectedHost()?.Joinable, False)
         AddHandler hostButton.Click, Sub() SafeAction(Sub()
                                                          LaunchMultiplayer()
                                                      End Sub)
@@ -692,11 +692,12 @@ Public Partial Class MainForm
         saveButton.Enabled = Not working : recoverButton.Enabled = Not working
         hostButton.Enabled = Not working AndAlso (customCars Is Nothing OrElse Not customCars.CustomEnabled) AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled)
         If directLobby IsNot Nothing Then
-            directLobby.Enabled = directLobby.ActiveRoom OrElse hostButton.Enabled
+            ' Direct uses the lobby's grid in a private game copy. Only XLLN needs a stock Race setup.
+            directLobby.Enabled = directLobby.ActiveRoom OrElse Not working
             If directLobby.ActiveRoom Then recoverButton.Enabled = False
         End If
         joinButton.Enabled = hostButton.Enabled AndAlso If(SelectedHost()?.Joinable, False)
-        Dim lanReason = If(working, "Finish the current session or build before starting LAN multiplayer.", If(Not hostButton.Enabled, "Turn CUSTOM cars and CUSTOM tracks off before starting LAN multiplayer.", ""))
+        Dim lanReason = If(working, "Finish the current session or build before starting LAN multiplayer.", If(Not hostButton.Enabled, "Turn off CUSTOM cars and CUSTOM tracks in Launcher → Main for in-game LAN.", ""))
         launchTips?.SetReason(hostButton, lanReason)
         launchTips?.SetReason(joinButton, If(lanReason <> "", lanReason, If(Not joinButton.Enabled, "Select a joinable LAN host. Refresh the server list if necessary.", "")))
     End Sub

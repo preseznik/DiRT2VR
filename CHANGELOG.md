@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.10 — 2026-12-21 — Experimental
+
+- Fixed Direct multiplayer being disabled when CUSTOM tracks or cars were enabled in Race setup. Modern and Classic now keep those choices separate from the lobby.
+
 ## 0.19.9 — 2026-12-21 — Experimental
 
 - Direct now shows LAN and Internet lobbies in a full-width list. In Modern you can filter by host or track. Joining by room code is still separate.

@@ -78,6 +78,8 @@ The launchers compare the cars, liveries and driver assignments loaded on each P
 
 ### Cars and layouts
 
+You can leave **CUSTOM tracks** and **CUSTOM cars** on or off in **Race setup** (Classic **Launcher → Main**). Direct uses the host’s track and each driver’s car selection in the lobby. Your single-player choices stay saved.
+
 Choose a stock Race/Practice car, an imported Ferrari F2004 or an installed external car. Drivers can choose the same model. Direct groups mixed classes for the selected event in the private game copy. Cars retain their own handling.
 
 The host can choose stock Race/Practice layouts, Spa and installed race-capable layouts from Aspen, Smelter, Misty Loch, Nordschleife, Mizu Mountain, Pikes Peak and external packs. External layouts need a standing grid and support for each driver’s display mode. The desktop prototype is limited to solo practice.
@@ -85,6 +87,8 @@ The host can choose stock Race/Practice layouts, Spa and installed race-capable 
 Use **Manage** to install matching custom packs on every PC before opening the lobby. Find Spa under **GRID 2 → Spa-Francorchamps**. Direct checks custom layouts and every selected custom car. If files differ, check the pack and **Stock game folder…** on the affected PC. Reopen the lobby after installing cars. To recheck a layout, switch to a stock track and back.
 
 ### Setup and troubleshooting
+
+**Missing lobby or build mismatch?** Use the same Experimental package on every PC. The LAN browser can show a lobby from a different build, but Direct checks compatibility when you join. The Internet browser hides incompatible lobbies. Room codes still require a compatible build.
 
 Direct keeps a private cache on each PC so multiplayer changes leave your normal game intact. A first stock race at Battersea with two different cars used about 4 GB in testing. Space depends on the grid and track. Allow about 12 GB if you play many stock combinations, plus space for custom content. After two weeks without a Direct race the launcher removes the cache. Direct uses a snapshot of the selected career. Progress stays in that copy. Allow the launcher and private game on Windows Private networks. Discovery uses UDP 39822, joining uses TCP 39822 and DiRT 2 uses UDP 39001 and 39002.
 
@@ -134,6 +138,8 @@ Earlier builds raced on two PCs. Eight games on one PC completed a five-race tes
 Leave **Record lap telemetry** off to keep your usual motion feed. Enabling it redirects the game's motion output away from an external dashboard or rig for that race.
 
 ## XLLN (In-game LAN)
+
+Turn off **CUSTOM tracks** and **CUSTOM cars** before hosting or joining through the game’s LAN menu. To race on supported custom tracks, use the [Direct lobby](#direct-lobby-super-experimental) in an Experimental build.
 
 1. LAN uses the career selected on **Profile**. **Current game career** uses your usual save in `Documents\My Games\DiRT2`, without importing or copying it. You can also choose a separate launcher-created career.
 2. Optionally enable **Skip introduction for LAN multiplayer**. It defaults off and skips the opening first-race movie and forced career tutorial while retaining profile creation.

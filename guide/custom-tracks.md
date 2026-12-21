@@ -18,7 +18,7 @@ Building a track also reads some of DiRT 2's own files, such as `database/databa
 | Smelter | DiRT 3 Complete Edition | Ten layouts |
 | Pikes Peak | DiRT Rally | Full tarmac and gravel hill climb; four lighting/layout choices |
 
-All seven packs offer **Direct practice** and experimental **Race** on desktop or in VR with stock cars. Custom cars follow their own mode limits. Custom-track LAN is unavailable.
+All seven packs offer **Direct practice** and experimental **Race** on desktop or in VR with stock cars. Custom cars follow their own mode limits. For multiplayer, use the [Direct lobby](multiplayer.md#cars-and-layouts) in an Experimental build. Each PC needs the same race-capable layout. The in-game LAN menu (XLLN) only supports stock tracks.
 
 ## Choosing tracks
 
@@ -54,7 +54,7 @@ Choose **CUSTOM tracks → Misty Loch → Build and install…** and select the 
 
 The optional **Build with high quality assets** checkbox improves material fidelity and adds denser, longer-distance grass for all three presets. It is off by default and requires rebuilding. It can use more GPU and memory; it preserves source texture resolution and your graphics settings. The launcher shows the installed quality separately. Uncheck it and rebuild to restore Standard. See [Misty Loch asset quality](../CUSTOM_TRACKS.md#misty-loch) for current validation status and limitations.
 
-Choose **Daylight**, **Evening** or **Morning Fog**, an installed car and use **Launch** or **Launch VR**. **Direct practice** runs one complete lap; **Race** offers 1–7 AI opponents and 1–20 laps. If Misty Loch was built with an older launcher, use **Manage… → Rebuild from source…** to add the eight-car grid before racing. Existing builds still support Direct practice. VR and AI racing remain experimental. Morning Fog's corrected cockpit appearance has passed a headset check; the final HQ build still needs headset and repeated in-game restart checks. Longer sessions and wider car combinations also need testing. Custom-track LAN is unavailable. The port includes layered road/terrain textures, roadside grass and flowers, moving waterfall water, lake waves and gentle boat motion. Assetto Corsa lighting and some effects remain approximate; the boats do not follow their original sailing routes.
+Choose **Daylight**, **Evening** or **Morning Fog**, an installed car and use **Launch** or **Launch VR**. **Direct practice** runs one complete lap; **Race** offers 1–7 AI opponents and 1–20 laps. If Misty Loch was built with an older launcher, use **Manage… → Rebuild from source…** to add the eight-car grid before racing. Existing builds still support Direct practice. VR and AI racing remain experimental. Morning Fog's corrected cockpit appearance has passed a headset check; the final HQ build still needs headset and repeated in-game restart checks. Longer sessions and wider car combinations also need testing. The port includes layered road/terrain textures, roadside grass and flowers, moving waterfall water, lake waves and gentle boat motion. Assetto Corsa lighting and some effects remain approximate; the boats do not follow their original sailing routes.
 
 ## Aspen and Smelter
 
@@ -74,7 +74,7 @@ Aspen and Smelter each add ten layouts built from your own **DiRT 3 Complete Edi
 
 All twenty Aspen and Smelter layouts offer experimental **desktop and VR** play with any installed car. **Direct practice** is solo; **Race** adds AI opponents, using the same car, mixed cars or cars in your class. Rallycross and Landrush courses allow **1–7 AI opponents**. The four Head-to-head courses have two-car starting grids, so their Race mode allows **one AI opponent**. Race timing on these separate-lane courses still needs testing; DiRT 3's knockout Head-to-head rules are not included. Choose **Race difficulty** from Easy, Casual, Serious, Savage, Extreme or Hardcore, as in DiRT 2. **Use game setting** keeps your saved difficulty. Use the sliders to choose opponents and **1–20 laps**. Your normal opponent count is remembered when moving to and from a two-car course.
 
-**No rebuild is needed to unlock these options on current installed layouts.** Very old Aspen installs may request an AI-path rebuild before racing; Direct practice remains available. Expanded AI racing, car combinations and headset rendering need gameplay validation. LAN is unavailable. Trackside effects and snow spray are included; ski-lift animation, full snowfall and deformable snow remain unsupported. Snow handling is an adaptation for DiRT 2, not an exact recreation of DiRT 3 physics.
+**No rebuild is needed to unlock these options on current installed layouts.** Very old Aspen installs may request an AI-path rebuild before racing; Direct practice remains available. Expanded AI racing, car combinations and headset rendering need gameplay validation. Trackside effects and snow spray are included; ski-lift animation, full snowfall and deformable snow remain unsupported. Snow handling is an adaptation for DiRT 2, not an exact recreation of DiRT 3 physics.
 
 Snowmass Sprint omits the decorative beams on the ski hillside where they flickered with viewing angle or distance. The towers, bright lamp faces and ground lighting remain, along with the other beams around the course. The other three layouts are unchanged by this workaround.
 
@@ -114,7 +114,7 @@ Wet-weather handling, expanded AI races and VR still need gameplay validation. T
 
 Build **Pikes Peak** from your own **DiRT Rally** installation: choose **CUSTOM tracks → Source: DiRT Rally → Pikes Peak → Build and install…**, select the source game folder, and check the layouts to build. Tarmac has Daylight lighting; gravel offers Daylight, Lower sun and Overcast. Installed layouts work offline; keep DiRT Rally available for rebuilds. The installer includes the converter, not the original game assets.
 
-Pikes Peak supports **Direct practice**, **Rally** with up to three AI opponents, and **Grid race** with up to seven, on desktop or in native VR. Each session runs from start to finish once. Enable **Record full replays** under **Replays** for finish-menu and saved-replay playback. **Manage… → Rebuild from source…** updates selected layouts while keeping the others. LAN is unavailable; uneven crowd lighting remains a known issue. Distance blur is controlled by **Depth of field** in [Graphics](graphics.md#main-and-filters).
+Pikes Peak supports **Direct practice**, **Rally** with up to three AI opponents, and **Grid race** with up to seven, on desktop or in native VR. Each session runs from start to finish once. Enable **Record full replays** under **Replays** for finish-menu and saved-replay playback. **Manage… → Rebuild from source…** updates selected layouts while keeping the others. Uneven crowd lighting remains a known issue. Distance blur is controlled by **Depth of field** in [Graphics](graphics.md#main-and-filters).
 
 Existing prepared Pikes Peak packs remain under **Source → External** and retain their saved replays. Building from DiRT Rally creates a separate installation and does not replace them. See [prepared external packs](../EXTERNAL_PACKS.md).
 
@@ -122,7 +122,7 @@ Existing prepared Pikes Peak packs remain under **Source → External** and reta
 
 Prepared external track packs go in `DiRT2VR/custom-tracks/external/<pack-id>` inside the game installation. Choose **External folders… → Open external tracks folder**, copy the complete pack, then **Refresh**. They appear under **Source → External**. Incomplete or incompatible packs stay visible with an explanation. These must be prepared DiRT2VR packs; copying raw tracks from another game does not convert them. See the [external pack guide](../EXTERNAL_PACKS.md).
 
-External tracks support only the Direct practice, Race, VR and replay modes declared by their pack. They do not integrate with career or LAN. The launcher checks the payload before temporarily activating it, then restores the original files after the session. Keep the pack while playing. Close the game before replacing or removing it; launcher cache cleanup leaves external packs alone. Complete supported conversions keep their usual locations, categories and verification rules.
+External tracks support only the Direct practice, Race, VR and replay modes declared by their pack. They do not integrate with career or the in-game LAN menu. The Direct lobby supports compatible external layouts with a standing grid. The launcher checks the payload before temporarily activating it, then restores the original files after the session. Keep the pack while playing. Close the game before replacing or removing it; launcher cache cleanup leaves external packs alone. Complete supported conversions keep their usual locations, categories and verification rules.
 
 External cars are covered in [Playing → External cars](playing.md#external-cars).
 

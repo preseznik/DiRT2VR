@@ -536,11 +536,12 @@ Namespace Wpf
             saveButton.IsEnabled = Not working : recoverButton.IsEnabled = Not working
             hostButton.IsEnabled = Not working AndAlso (customCars Is Nothing OrElse Not customCars.CustomEnabled) AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled)
             If directLobby IsNot Nothing Then
-                directLobby.IsEnabled = directLobby.ActiveRoom OrElse hostButton.IsEnabled
+                ' Direct uses the lobby's grid in a private game copy. Only XLLN needs a stock Race setup.
+                directLobby.IsEnabled = directLobby.ActiveRoom OrElse Not working
                 If directLobby.ActiveRoom Then recoverButton.IsEnabled = False
             End If
             joinButton.IsEnabled = hostButton.IsEnabled AndAlso If(SelectedHost()?.Joinable, False)
-            Dim lanReason = If(working, "Finish the current session or build before starting LAN multiplayer.", If(Not hostButton.IsEnabled, "Turn CUSTOM cars and CUSTOM tracks off before starting LAN multiplayer.", ""))
+            Dim lanReason = If(working, "Finish the current session or build before starting LAN multiplayer.", If(Not hostButton.IsEnabled, "Turn off CUSTOM cars and CUSTOM tracks in Race setup for in-game LAN.", ""))
             shell.Hint(hostButton, lanReason)
             shell.Hint(joinButton, If(lanReason <> "", lanReason, If(Not joinButton.IsEnabled, "Select a joinable LAN host. Refresh the server list if necessary.", "")))
         End Sub
