@@ -1,21 +1,22 @@
-DiRT2VR 0.19.4 — Experimental
+DiRT2VR 0.19.5 — Experimental
 
-LATEST CHANGES (since 0.19.0 Stable)
+LATEST CHANGES (since 0.19.4 Experimental)
 
-- In Multiplayer, choose Direct (Super Experimental) to host or join a LAN lobby for up to eight drivers, within the track's grid limit. Use the same build on every PC. Select a career on Profile before joining.
-- Follow laps, chat and see results while a race is in progress. Stay in the lobby for the next race. If a guest disconnects, the others can keep racing.
-- To try a late join or a replacement, select Mid-race driving on every PC before connecting. Use a two-lap stock Rallycross event and stock cars. The host can allow a guest to drive now or wait for the next race. Other events, including Landrush, start everyone together.
-- If two drivers leave an eight-player race, the host can queue a second replacement. Keep the launcher open while the games confirm each car is free. New drivers start with zero laps and share the running race clock.
-- Direct prepares track and car files as needed. If a guest drops out while loading, keep the launchers open. The remaining games may restart automatically.
-- Compare laps, times and final positions in the lobby. Rally and Trailblazer rank drivers by their own timed runs. Multi-lap circuits use the host's start when available. Drivers who drop out before finishing get no place.
-- Match the cockpit wheel to your wheel's full rotation in driving controls. Single-player driving pauses while you adjust the seat.
+- Direct multiplayer now has an Internet browser. For LAN races, leave Internet off.
+- Use this same build on every PC. Select a career on Profile, open the Direct lobby and select Internet. Choose a nickname you are happy to share.
+- Hosts need a public IPv4 address and TCP port 39823 forwarded to their PC. Choose Host lobby and share the room code privately. Only play with people you trust. Players can request your public IP before entering the code.
+- Guests choose Refresh, select the room, enter its code and choose Join lobby. Confirm the race on your own PC.
 
-Please try a three-lap stock race on separate PCs first. See "Testing Direct on separate PCs" in the multiplayer guide for the next steps. Larger groups, mid-race driving across PCs, in-game chat and VR still need testing. If something goes wrong, choose Save race logs on each PC before the next start. Attach the ZIPs to a report at github.com/preseznik/DiRT2VR/issues.
+Racing across separate networks still needs testing. Try three laps at Shibuya with stock cars on desktop first. If anything goes wrong, quit the game and choose Save race logs on every PC before the next start. See the multiplayer guide for details.
 
 ============================================================
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.4 — Experimental
+
+- Added Direct LAN lobbies for two to eight drivers, optional mid-race driving on two-lap stock Rallycross, driver replacement, in-game chat and shared results. Added full cockpit wheel rotation and automatic pause for single-player seat adjustments.
 
 0.19.0 — Stable
 

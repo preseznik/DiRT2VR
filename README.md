@@ -52,7 +52,7 @@ Detailed instructions are in the `guide` folder, installed with the launcher in 
 - [Custom tracks](guide/custom-tracks.md): building and playing Mizu Mountain, Nordschleife, Spa-Francorchamps, Misty Loch, Aspen, Smelter and Pikes Peak, plus external track packs. The [custom track catalogue](CUSTOM_TRACKS.md) lists every layout, and the [external pack guide](EXTERNAL_PACKS.md) covers prepared packs.
 - [Graphics](guide/graphics.md): filters, bloom, borderless fullscreen, VR resolution and HUD, shadows, texture filtering and the 3D view options.
 - [Controls](guide/controls.md): driving bindings, wheels, VR shortcuts, seat position, chase camera, Photo Mode and replay controls.
-- [LAN multiplayer](guide/multiplayer.md): hosting and joining LAN games on desktop or in VR.
+- [Multiplayer](guide/multiplayer.md) covers LAN games and Experimental Internet lobbies.
 - [Settings, Advanced and updates](guide/settings-and-updates.md): VR runtime, appearance, diagnostic logging, rewind, Large Address Aware, background play and updating.
 - [Troubleshooting](guide/troubleshooting.md): known limitations, common problems, reporting a problem, recovering files, upgrading and removing.
 

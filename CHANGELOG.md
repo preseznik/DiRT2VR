@@ -6,6 +6,13 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.5 — 2026-12-21 — Experimental
+
+[GitHub release when published](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.5)
+
+- Added an opt-in **Internet** browser for Direct multiplayer. Hosts list a room and share its code privately. Guests can find compatible rooms and see the track, open seats and whether a race is in progress. The host needs a reachable public IPv4 address and TCP port 39823. [Internet setup and limitations](guide/multiplayer.md#internet-lobbies-experimental).
+- The host relays race traffic over encrypted connections. Guests confirm each Internet race on their PC. LAN remains the default. Internet races across separate networks still need testing.
+
 ## 0.19.4 — 2026-12-21 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.4)

@@ -115,15 +115,28 @@ public sealed record LobbyMessage(string Kind, string Text = "", int Car = 0, in
                                  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
                                  int QueuedSeat = 0);
 
-// Only the host publishes the grid and starts the race. Race traffic stays in DiRT 2.
+// Only the host publishes the grid and starts the race. LAN frames are unchanged.
 public sealed class LobbyConnection : IDisposable
 {
     public const int Port = 39822;
     private const int MaxFrame = 16 * 1024;
     readonly TcpClient client;
-    readonly NetworkStream stream;
+    readonly Stream stream;
+    readonly InternetTransport? internet;
+    readonly int remote;
+    int pendingGame;
+    internal volatile bool InRace;
     readonly SemaphoreSlim writing = new(1);
     public IPAddress Peer { get; }
+
+    internal LobbyConnection(TcpClient connected,System.Net.Security.SslStream tls,InternetTransport transport,int slot)
+    {
+        client=connected;
+        Peer=((IPEndPoint)client.Client.RemoteEndPoint!).Address;
+        stream=tls;
+        internet=transport;
+        remote=slot;
+    }
 
     public LobbyConnection(TcpClient connected)
     {
@@ -150,21 +163,61 @@ public sealed class LobbyConnection : IDisposable
         byte[] frame = new byte[body.Length + 4];
         BinaryPrimitives.WriteInt32BigEndian(frame, body.Length);
         body.CopyTo(frame, 4);
-        await writing.WaitAsync(token);
-        try { await stream.WriteAsync(frame, token); }
+        await Write(frame,token);
+    }
+
+    async Task Write(byte[] frame,CancellationToken token)
+    {
+        await writing.WaitAsync(token).ConfigureAwait(false);
+        try { await stream.WriteAsync(frame, token).ConfigureAwait(false); }
         finally { writing.Release(); }
+    }
+
+    // Drop excess UDP traffic instead of building an unbounded queue behind
+    // a slow receiver. A stalled transport is closed by the lobby heartbeat.
+    internal void SendGame(int route,ReadOnlyMemory<byte> packet)
+    {
+        if (internet==null || packet.Length is <1 or >MaxFrame) return;
+        if (Interlocked.Increment(ref pendingGame)>64) { Interlocked.Decrement(ref pendingGame); return; }
+        _=SendPacket();
+        async Task SendPacket()
+        {
+            try {
+                var frame=new byte[packet.Length+5];
+                BinaryPrimitives.WriteInt32BigEndian(frame,-packet.Length);
+                frame[4]=(byte)route;
+                packet.CopyTo(frame.AsMemory(5));
+                await Write(frame,CancellationToken.None).ConfigureAwait(false);
+            }
+            catch(Exception e) when (e is IOException or ObjectDisposedException or SocketException or OperationCanceledException)
+            { client.Dispose(); }
+            finally { Interlocked.Decrement(ref pendingGame); }
+        }
     }
 
     public async Task<LobbyMessage> ReceiveAsync(CancellationToken token)
     {
         var header = new byte[4];
-        await stream.ReadExactlyAsync(header, token);
-        int length = BinaryPrimitives.ReadInt32BigEndian(header);
-        if (length is < 1 or > MaxFrame) throw new InvalidDataException("Invalid Direct lobby message size.");
-        var body = new byte[length];
-        await stream.ReadExactlyAsync(body, token);
-        return JsonSerializer.Deserialize<LobbyMessage>(body) ?? throw new InvalidDataException("Empty Direct lobby message.");
+        while (true) {
+            await stream.ReadExactlyAsync(header,token).ConfigureAwait(false);
+            int length=BinaryPrimitives.ReadInt32BigEndian(header);
+            if (internet!=null && length is <0 and >=-MaxFrame) {
+                var packet=new byte[1-length];
+                await stream.ReadExactlyAsync(packet,token).ConfigureAwait(false);
+                internet.Receive(this,remote,packet[0],packet.AsMemory(1));
+                continue;
+            }
+            if (length is < 1 or > MaxFrame) throw new InvalidDataException("Invalid Direct lobby message size.");
+            var body = new byte[length];
+            await stream.ReadExactlyAsync(body,token).ConfigureAwait(false);
+            return JsonSerializer.Deserialize<LobbyMessage>(body) ?? throw new InvalidDataException("Empty Direct lobby message.");
+        }
     }
 
-    public void Dispose() => client.Dispose();
+    public void Dispose()
+    {
+        internet?.Detach(remote,this);
+        client.Dispose();
+        if (internet!=null) stream.Dispose();
+    }
 }

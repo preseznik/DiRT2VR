@@ -250,7 +250,8 @@ public sealed partial class DirectRoom
                 }
                 msg=msg with { Entry=msg.Entry! with { VacantLivery=paint } };
             }
-            msg=msg with { Text=entryTicket!,Addresses=EntryPlan(seat).Drivers.Skip(1)
+            if (Internet) links[seat].InRace=true;
+            msg=msg with { Text=entryTicket!,Addresses=Internet ? [] : EntryPlan(seat).Drivers.Skip(1)
                 .Where(p=>!vacancies.ContainsKey(p.Seat)).Select(p=>links[p.Seat].Peer.ToString()).ToArray() };
         }
         _=ReceiveEntry(0,msg);
@@ -339,6 +340,7 @@ public sealed partial class DirectRoom
     {
         if (entry is not { } current) return;
         entry=null;
+        if (IsHost && Internet && links.TryGetValue(current.Seat,out var joining)) joining.InRace=false;
         if (IsHost && !disposed && roundError==null)
         {
             if (current.Publish.Task.IsCompleted) _=FailRoundAsync(RegistrationFailed);
@@ -372,12 +374,13 @@ public sealed partial class DirectRoom
     {
         var plan=current.Grid;
         int[] vacant=Enumerable.Range(1,plan.Drivers.Length-1).Where(i=>vacancies.ContainsKey(plan.Drivers[i].Seat)).ToArray();
-        if (!DirectRace.ValidTicket(request.Text) || request.Addresses?.Length!=plan.Drivers.Length-1-vacant.Length ||
+        if (!DirectRace.ValidTicket(request.Text) || request.Addresses?.Length!=(Internet ? 0 : plan.Drivers.Length-1-vacant.Length) ||
             !request.Addresses.All(a=>System.Net.IPAddress.TryParse(a,out var ip) && LobbyConnection.IsPrivate(ip)))
             throw new IOException("Missing or invalid race connection.");
         if (!await confirmLocalLaunch().WaitAsync(cancel)) throw new IOException("Game launch declined.");
         cancel.ThrowIfCancellationRequested();
         var client=current.Client=CreateRace();
+        client.Internet=internet;
         client.CheckEntryRoster=true;
         client.LocalIndex=Array.FindIndex(plan.Drivers,p=>p.Seat==current.Seat);
         client.GuestAddresses=request.Addresses;

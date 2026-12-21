@@ -1,0 +1,17 @@
+{
+  "name": "dirt2vr-directory",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-21",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true, "logs": { "enabled": false }, "traces": { "enabled": true, "head_sampling_rate": 0.01 } },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "dirt2vr-directory", "database_id": "REPLACE_WITH_D1_ID" }
+  ],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "23981", "simple": { "limit": 30, "period": 60 } },
+    { "name": "REGISTRATION", "namespace_id": "23982", "simple": { "limit": 8, "period": 60 } },
+    { "name": "JOIN", "namespace_id": "23983", "simple": { "limit": 6, "period": 60 } }
+  ]
+}

@@ -16,6 +16,7 @@ public class DirectRace
     private volatile string? exitReason;
     internal int LocalIndex { get; set; } = -1;
     internal string[] GuestAddresses { get; set; } = [];
+    internal InternetTransport? Internet { get; set; }
     internal int[] VacantIndices { get; set; } = [];
     internal DirectRaceProgress Progress { get; private set; } = new();
     internal void InitializeProgress(Grid grid) => Progress = new(grid.RequiredLaps,grid.Drivers.Length);
@@ -133,7 +134,7 @@ public class DirectRace
     private int? Run(string stockRoot, string packageRoot, string userRoot, bool host, Grid grid, IPAddress peer,
                      Action<string> status, Action prepared, Action<string> ticketReady, CancellationToken cancel, Action? started)
     {
-        if (!grid.CanStart || !Grid.ValidLaps(grid.Laps) || !LobbyConnection.IsPrivate(peer))
+        if (!grid.CanStart || !Grid.ValidLaps(grid.Laps) || (Internet==null && !LobbyConnection.IsPrivate(peer)))
             throw new IOException("The Direct starting grid is incomplete.");
         InitializeProgress(grid);
         using var guard = new Mutex(false,@"Global\DiRT2VR.Session");
@@ -167,11 +168,11 @@ public class DirectRace
             }
             finally { File.Delete(temp); }
             var config = Path.Combine(run,"xlln.ini");
-            var peers = BroadcastAddresses(host,peer,GuestAddresses,LocalIndex,grid.Drivers.Length,VacantIndices);
+            var peers = Internet?.Targets ?? BroadcastAddresses(host,peer,GuestAddresses,LocalIndex,grid.Drivers.Length,VacantIndices);
             File.WriteAllLines(config,["[XLLN-Config-Version:1.6.2.1]", "xlive_username_p1 = D2"+Guid.NewGuid().ToString("N")[..10],
                 "xlive_user_auto_login_p1 = 1","xlive_user_live_enabled_p1 = 0","xlive_user_online_enabled_p1 = 0",
                 "xlive_net_disable = 0","xlive_xhv_engine_enabled = 0","xlln_debug_log_level = 0x00000000",
-                "xlln_network_instance_base_port = 39000",$"xlln_network_instance_port = {(host?39001:39002)}",
+                "xlln_network_instance_base_port = 39000",$"xlln_network_instance_port = {Internet?.GamePort ?? (host?39001:39002)}",
                 $"xlive_broadcast_address = {peers}","xlive_fps_limit = 60"]);
             var exe = Path.Combine(gameRoot,"dirt2_game.exe");
             var log = Path.Combine(run,"direct.log");
@@ -219,6 +220,7 @@ public class DirectRace
             cancel.ThrowIfCancellationRequested();
             DateTime began = DateTime.UtcNow;
             Startup=StartupExit.None;
+            if (Internet!=null) Internet.GameRunning=true;
             using var wrapper = Process.Start(psi) ?? throw new IOException("DiRT 2 did not start.");
             RunDirectory = run;
             // Resolve the launched game even if the lobby closes during wrapper startup.
@@ -227,6 +229,7 @@ public class DirectRace
         }
         finally
         {
+            if (Internet!=null) Internet.GameRunning=false;
             try
             {
                 try { if (ConfigureVr!=null || SendChat!=null) PrivateVrRenderer.Recover(cache); }

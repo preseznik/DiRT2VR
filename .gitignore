@@ -1,4 +1,9 @@
 .deps/
+/directory/node_modules/
+/directory/.wrangler/
+/directory/wrangler.local.jsonc
+/directory/.dev.vars*
+/directory/.env*
 build/
 artifacts/
 __pycache__/

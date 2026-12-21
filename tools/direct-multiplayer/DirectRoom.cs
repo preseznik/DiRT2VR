@@ -54,6 +54,11 @@ public sealed partial class DirectRoom : IDisposable
         !stop.IsCancellationRequested && !returned.Contains(LocalSeat);
     public Grid Grid { get; private set; }
     public bool IsHost { get; }
+    public bool Internet { get; init; }
+    public InternetListing? SelectedRoom { get; init; }
+    public string? RoomCode => IsHost ? internet?.Code : null;
+    public string DirectoryStatus { get; private set; } = "";
+    InternetTransport? internet;
     public bool CanConfigure => IsHost && !launching && !disposed && !stop.IsCancellationRequested;
     public bool Starting => launching;
     public bool WorkerActive { get; private set; }
@@ -92,15 +97,29 @@ public sealed partial class DirectRoom : IDisposable
 
     public async Task OpenAsync(string address)
     {
+        Task? listing=null;
         try
         {
             if (IsHost)
             {
-                listener=new(IPAddress.Any,LobbyConnection.Port);
+                if (Internet) {
+                    if (!InternetListing.ValidName(name,32)) throw new IOException("Enter a public player name without special formatting or angle brackets.");
+                    internet=new InternetTransport();
+                }
+                listener=new(IPAddress.Any,Internet ? InternetRooms.Port : LobbyConnection.Port);
                 listener.Start(Grid.Limit);
-                SetStatus("Waiting for players. Host IP: "+string.Join(", ",Dns.GetHostAddresses(Dns.GetHostName()).Where(LobbyConnection.IsPrivate)));
+                SetStatus(Internet ? "Hosting on TCP 39823. Share your room code privately." :
+                    "Waiting for players. Host IP: "+string.Join(", ",Dns.GetHostAddresses(Dns.GetHostName()).Where(LobbyConnection.IsPrivate)));
                 Advertise();
-                _=DirectDiscovery.AdvertiseAsync(name,()=>advertised,stop.Token);
+                if (internet!=null) {
+                    var build=InternetRooms.Build(identity);
+                    listing=InternetRooms.Maintain(InternetRooms.Shared,()=> {
+                        if (advertised is not { } ad || ad.Players>=ad.Capacity) return null;
+                        var track=Grid.Layout!=null ? "Custom circuit" : DirectStockCatalog.Tracks.GetValueOrDefault(Grid.Track)?.Name;
+                        return new("",name,InternetListing.ValidName(track,96) ? track! : "Direct",build,internet.Pin,
+                            ad.Players,ad.Capacity,ad.Racing,LiveEntryEnabled && DirectLiveEntry.Supports(Grid));
+                    },s=>{DirectoryStatus=s; Changed?.Invoke();},stop.Token);
+                } else _=DirectDiscovery.AdvertiseAsync(name,()=>advertised,stop.Token);
                 _=CheckSetupAsync();
                 while (!stop.IsCancellationRequested)
                 {
@@ -110,19 +129,30 @@ public sealed partial class DirectRoom : IDisposable
             }
             else
             {
-                if (!IPAddress.TryParse(address,out var ip) || !LobbyConnection.IsPrivate(ip))
+                IPAddress? ip;
+                if (Internet) {
+                    if (SelectedRoom is not {Valid:true} room || room.Build!=InternetRooms.Build(identity))
+                        throw new IOException("Select a compatible Internet lobby.");
+                    internet=new InternetTransport(room.Certificate,address);
+                    SetStatus("Looking up the selected Internet lobby…");
+                    ip=await InternetRooms.Resolve(InternetRooms.Shared,room,stop.Token);
+                } else if (!IPAddress.TryParse(address,out ip) || !LobbyConnection.IsPrivate(ip))
                     throw new IOException("Enter the host PC’s private LAN IPv4 address.");
                 using var socket=new TcpClient(AddressFamily.InterNetwork);
-                SetStatus("Connecting to "+ip+"…");
+                SetStatus(Internet ? "Connecting to the Internet host…" : "Connecting to "+ip+"…");
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                await socket.ConnectAsync(ip,LobbyConnection.Port,timeout.Token);
+                await socket.ConnectAsync(ip,Internet ? InternetRooms.Port : LobbyConnection.Port,timeout.Token);
                 await ServePeer(socket);
             }
         }
-        catch(Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+        catch(Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException or
+            HttpRequestException or System.Text.Json.JsonException or System.Security.Cryptography.CryptographicException)
         { if (!disposed) SetStatus(ex.Message); }
-        finally { listener?.Stop(); stop.Cancel(); Changed?.Invoke(); }
+        finally {
+            listener?.Stop(); stop.Cancel(); internet?.Dispose(); Changed?.Invoke();
+            if (listing!=null) await listing;
+        }
     }
 
     async Task ServePeer(TcpClient socket)
@@ -133,7 +163,10 @@ public sealed partial class DirectRoom : IDisposable
         using (socket)
         try
         {
-            using var link=new LobbyConnection(socket);
+            using var handshake=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+            handshake.CancelAfter(TimeSpan.FromSeconds(10));
+            using var link=internet==null ? new LobbyConnection(socket) : await internet.Open(socket,handshake.Token);
+            handshake.CancelAfter(Timeout.Infinite);
             using (var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop.Token))
             {
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
@@ -220,7 +253,7 @@ public sealed partial class DirectRoom : IDisposable
             }
             finally { connected.Cancel(); }
         }
-        catch(Exception ex) when (ex is IOException or InvalidDataException or SocketException or OperationCanceledException or System.Text.Json.JsonException or ObjectDisposedException or ArgumentException)
+        catch(Exception ex) when (ex is IOException or InvalidDataException or SocketException or OperationCanceledException or System.Text.Json.JsonException or ObjectDisposedException or ArgumentException or System.Security.Authentication.AuthenticationException)
         { failure=ex switch {
             OperationCanceledException => "Connection timed out.",
             EndOfStreamException => "Connection closed.",
@@ -241,7 +274,8 @@ public sealed partial class DirectRoom : IDisposable
                     SetStatus("Lost connection to the host. "+failure);
                 }
             }
-            else if (!disposed && !launching && !Connected && failure!=null) SetStatus(failure);
+            else if (!disposed && !launching && !Connected && failure!=null && !(IsHost && Internet))
+                SetStatus(Internet && failure=="Connection closed." ? "Host closed the connection. Check the room code and refresh the list." : failure);
         }
     }
 
@@ -498,7 +532,7 @@ public sealed partial class DirectRoom : IDisposable
             throw new IOException("Only the host can start a valid grid. Ready up or choose Force start.");
         int revision=Grid.Revision;
         // A guest may leave while the host's local launch prompt is open.
-        endpoints=Grid.Drivers.Skip(1).Select(d=>links[d.Seat].Peer.ToString()).ToArray();
+        endpoints=Internet ? [] : Grid.Drivers.Skip(1).Select(d=>links[d.Seat].Peer.ToString()).ToArray();
         if (!await ConfirmStart())
         {
             // A local confirmation error can include the host's private paths.
@@ -615,7 +649,7 @@ public sealed partial class DirectRoom : IDisposable
                 }
                 return;
             case "start" when !IsHost && !launching && ValidGrid(msg.Grid) && msg.Grid==Grid && Grid.CanStart &&
-                Grid.Layout==verifiedLayout && msg.Addresses?.Length==Grid.Drivers.Length-1 &&
+                Grid.Layout==verifiedLayout && msg.Addresses?.Length==(Internet ? 0 : Grid.Drivers.Length-1) &&
                 msg.Addresses.All(a=>IPAddress.TryParse(a,out var ip) && LobbyConnection.IsPrivate(ip)):
                 endpoints=msg.Addresses;
                 _=ConfirmGuestStart(Grid.Revision);
@@ -859,6 +893,8 @@ public sealed partial class DirectRoom : IDisposable
 
     void BeginPreparation()
     {
+        if (Internet && IsHost)
+            foreach (var (seat,link) in links) link.InRace=Grid.Drivers.Any(p=>p.Seat==seat);
         round=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         live?.Dispose();
         live=liveRound && DirectLiveEntry.Supports(Grid) ? new DirectLiveEntry(false) : null;
@@ -871,6 +907,7 @@ public sealed partial class DirectRoom : IDisposable
     DirectRace BindWorker(DirectRace? attached=null)
     {
         var current=race=attached ?? CreateRace();
+        current.Internet=internet;
         hostOriginUs=LapFor(0)?.OriginUs; // incoming drivers already have a snapshot
         if (attached==null) live?.Attach(current,Grid);
         current.CheckEntryRoster=EntryProvider?.LaunchClient==true;
@@ -1100,6 +1137,7 @@ public sealed partial class DirectRoom : IDisposable
     }
     void NextRace(string reason)
     {
+        if (Internet) foreach (var link in links.Values) link.InRace=false;
         CancelEntry();
         live?.Dispose(); live=null;
         liveRound=inviteToRace=wantsToDrive=false;
