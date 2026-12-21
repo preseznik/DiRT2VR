@@ -5,6 +5,7 @@ namespace DiRT2VR.Multiplayer;
 public sealed record RallycrossChoice(int Id, string Name, string? LayoutId = null, bool Circuit = true, DirectCustomCar? CustomCar = null, string? Discipline = null)
 {
     public override string ToString() => Name;
+    public string TrackLabel => Name + " · " + (Discipline ?? (Circuit ? "Circuit" : "Point-to-point"));
 }
 
 public static class RallycrossCatalog

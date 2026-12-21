@@ -21,7 +21,7 @@ Namespace Wpf
         Private ReadOnly address As New TextBox With {.Name = "LanAddress", .MaxLength = 15}
         Private ReadOnly servers As DirectServers
         Private ReadOnly internet As New CheckBox With {.Name = "DirectInternet", .Text = "Internet"}
-        Private ReadOnly rooms As New ComboBox With {.Name = "DirectInternetRooms", .Width = 410}
+        Private ReadOnly rooms As New List(Of InternetListing)
         Private welcome As Control
         Private board As Modern.Shell.Lobby
         Private ReadOnly copy As New Button With {.Name = "DirectCopyCode", .Text = "Copy code"}
@@ -37,8 +37,9 @@ Namespace Wpf
         Private ReadOnly leaveRoom As New Button With {.Name = "DirectLeave"}
         Private ReadOnly status As New Label With {.Name = "DirectStatus"}
         Private ReadOnly retrySetup As New Button With {.Name = "DirectRetrySetup", .Text = "Check again", .Visibility = Visibility.Collapsed}
-        Private ReadOnly track As New ComboBox With {.Name = "DirectTrack"}
-        Private ReadOnly laps As New Modern.ValueSlider("DirectLaps", 1, 20, 3)
+        Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DisplayMemberPath = NameOf(RallycrossChoice.TrackLabel)}
+        Private ReadOnly laps As New ComboBox With {.Name = "DirectLaps", .ItemsSource = Enumerable.Range(1, 20)}
+        Private ReadOnly stationaryDq As New CheckBox With {.Name = "DirectStationaryDq", .Text = "Disqualify stationary drivers"}
         Private remoteCircuit As RallycrossChoice
         Private ReadOnly car As New ComboBox With {.Name = "DirectCar"}
         Private ReadOnly roster As New Label With {.Name = "DirectPlayers"}
@@ -106,7 +107,8 @@ Namespace Wpf
                                         End Sub
             AddHandler track.SelectionChanged, AddressOf SelectionChanged
             AddHandler car.SelectionChanged, AddressOf SelectionChanged
-            AddHandler laps.ValueChanged, AddressOf SelectionChanged
+            AddHandler laps.SelectionChanged, AddressOf SelectionChanged
+            AddHandler stationaryDq.Toggled, AddressOf SelectionChanged
             AddHandler removeGuest.Click, Sub()
                                               If room Is Nothing OrElse Not room.CanConfigure OrElse guests.SelectedIndex < 0 Then Return
                                               room.RemoveGuest(DirectCast(guests.SelectedValue, Integer))
@@ -123,13 +125,13 @@ Namespace Wpf
             welcome = shell.Browser(playerName, address, internet, rooms, servers.found, servers.favorites,
                 servers.feedback, status, vr, liveEntry, AddressOf FindInternetRooms, AddressOf servers.SearchAsync,
                 AddressOf servers.ChangeFavorite, AddressOf ChooseStockFolder,
-                Async Sub(asHost, viaCode, code, secret)
+                Async Sub(asHost, viaCode, code, secret, selected)
                     If room IsNot Nothing Then Return
-                    Await OpenRoom(asHost, viaCode, code, secret)
+                    Await OpenRoom(asHost, viaCode, code, secret, selected)
                 End Sub, Async Sub() Await SaveRaceLogs(), saveLogs)
             board = New Modern.Shell.Lobby(shell,
                 {leaveRoom, copy, ready, start, force, retrySetup, returnButton, saveLogs, removeGuest, driveNow, allowJoin, declineJoin},
-                track, car, guests, laps, {lapLog, vr, chatOverlay},
+                track, car, guests, laps, stationaryDq, {lapLog, vr, chatOverlay},
                 Async Sub(text) Await Command(Function() room.ChatAsync(text.Trim())))
             SetShown(board.View, False)
             Children.AddRange({welcome, board.View})
@@ -161,7 +163,8 @@ Namespace Wpf
         Private Function PlayerLine(p As Player) As String
             Dim choice = CarChoice(p)
             Dim model = If(choice Is Nothing, p.CustomCar.Code & " (matching custom car missing on this PC)", choice.Name)
-            Dim state = If(Not p.Setup.HasValue, "Checking setup", If(Not p.Setup.Value, "Setup required", If(p.Ready, "Ready", "Choosing")))
+            Dim state = If(p.Seat = 0, "Hosting", If(p.Ready, "Ready", "Choosing"))
+            If Not p.Setup.GetValueOrDefault() Then state = If(p.Setup.HasValue, "Setup required", "Checking setup")
             state = If(room.RaceStatus(p.Seat), state)
             Dim label = If(room.Grid.Drivers.Length > 2, If(p.Seat = 0, $"Host · {p.Name}", $"{p.Seat} · {p.Name}"), p.Name)
             Return $"{label}   ·   {model}   ·   {state}"
@@ -219,8 +222,9 @@ Namespace Wpf
                 vr.IsEnabled = room Is Nothing OrElse Not room.Starting
                 track.IsEnabled = editable AndAlso room.IsHost
                 laps.IsEnabled = editable AndAlso room.IsHost AndAlso room.Grid.IsCircuit AndAlso Not checking
-                start.IsEnabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.AllReady
-                force.IsEnabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.CanStart AndAlso Not room.Grid.AllReady
+                stationaryDq.IsEnabled = editable AndAlso room.IsHost AndAlso Not checking
+                start.IsEnabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.GuestsReady
+                force.IsEnabled = layoutReady AndAlso room.IsHost AndAlso Not room.Grid.GuestsReady
                 Dim pending = room?.PendingDriver
                 SetShown(applicant, pending IsNot Nothing)
                 SetShown(allowJoin, pending IsNot Nothing)
@@ -252,7 +256,8 @@ Namespace Wpf
                             track.SelectedItem = choice
                         End If
                         car.SelectedItem = CarChoice(LocalPlayer())
-                        laps.Value = grid.RequiredLaps
+                        laps.SelectedItem = grid.Laps
+                        stationaryDq.IsOn = grid.StationaryDq
                         roster.Text = String.Join(vbCrLf, grid.Drivers.Select(Function(p) PlayerLine(p)))
                         For Each driver In room.Waiting
                             Dim activity = If(room.JoiningSeat.GetValueOrDefault(-1) = driver.Seat, "Joining race…",
@@ -309,11 +314,6 @@ Namespace Wpf
         End Function
         Private Async Function ConfirmRoundAsync() As Task(Of Boolean)
             Dim current = room
-            If current IsNot Nothing AndAlso current.Internet AndAlso Not current.IsHost Then
-                If Confirm(Me, "Start DiRT 2 for this Internet race?", "Confirm Internet race", MessageBoxButton.YesNo,
-                                   MessageBoxImage.Question, MessageBoxResult.No) <> MessageBoxResult.Yes Then Return False
-                If current IsNot room Then Return False
-            End If
             If current Is Nothing OrElse Not CheckLaunchElevation(Environment.UserInteractive, False, OwnerOf(Me)) Then Return False
             If room IsNot current OrElse Not current.Connected Then Return False
             Dim revision = current.Grid.Revision
@@ -329,15 +329,12 @@ Namespace Wpf
         End Function
         Private Async Function FindInternetRooms() As Task
             If room IsNot Nothing OrElse Not internet.IsOn Then Return
-            Dim prior = TryCast(rooms.SelectedItem, InternetListing)?.Id
-            rooms.Items.Clear()
+            rooms.Clear()
             status.Text = "Searching…"
             Try
                 Dim results = Await InternetRooms.BrowseAsync(packageRoot, closingDirectory.Token)
                 If IsClosed OrElse room IsNot Nothing Then Return
-                rooms.Items.AddRange(results.Cast(Of Object)().ToArray())
-                rooms.SelectedIndex = Array.FindIndex(results, Function(r) r.Id = prior)
-                If rooms.SelectedIndex < 0 AndAlso results.Length = 1 Then rooms.SelectedIndex = 0
+                rooms.AddRange(results)
                 status.Text = If(results.Length = 0, "No compatible rooms.", $"{results.Length} found.")
             Catch ex As Exception
                 If Not IsClosed AndAlso room Is Nothing Then
@@ -345,7 +342,7 @@ Namespace Wpf
                 End If
             End Try
         End Function
-        Private Async Function OpenRoom(asHost As Boolean, viaCode As Boolean, code As String, secret As String) As Task
+        Private Async Function OpenRoom(asHost As Boolean, viaCode As Boolean, code As String, secret As String, selected As InternetListing) As Task
             If room IsNot Nothing Then Return
             If viaCode AndAlso String.IsNullOrWhiteSpace(code) Then
                 status.Text = "Enter the 12-character Internet room code." : Return
@@ -363,7 +360,7 @@ Namespace Wpf
                                           .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.IsOn,
                                           .Internet = internet.IsOn OrElse viaCode,
                                           .Password = If(viaCode OrElse Not internet.IsOn, "", secret),
-                                          .SelectedRoom = If(viaCode, Nothing, TryCast(rooms.SelectedItem, InternetListing))}
+                                          .SelectedRoom = selected}
                 Dim target = If(viaCode, code, If(internet.IsOn, "", address.Text.Trim()))
                 RaiseEvent ActivityChanged()
                 board?.Clear()
@@ -416,8 +413,12 @@ Namespace Wpf
         End Function
         Private Async Sub SelectionChanged(sender As Object, e As EventArgs)
             If updating OrElse room Is Nothing OrElse (Not room.Connected AndAlso Not room.CanConfigure) OrElse room.Starting Then Return
+            If sender Is stationaryDq Then
+                Await Command(Function() room.SetStationaryDqAsync(stationaryDq.IsOn))
+                Return
+            End If
             If sender Is laps Then
-                Await Command(Function() room.SetLapsAsync(CInt(laps.Value)))
+                If laps.SelectedIndex >= 0 Then Await Command(Function() room.SetLapsAsync(CInt(laps.SelectedItem)))
                 Return
             End If
             Dim selectedCar = TryCast(car.SelectedItem, RallycrossChoice)
@@ -453,7 +454,7 @@ Namespace Wpf
         Private ReadOnly entry As TextBox
         Private ReadOnly directoryName As String
         Friend ReadOnly favorites As New ComboBox With {.Name = "DirectFavorites", .Width = 145}
-        Friend ReadOnly found As New ComboBox With {.Name = "DirectFoundHosts", .Width = 230}
+        Friend ReadOnly found As New List(Of DiscoveredLobby)
         Private searching As Boolean
         Friend ReadOnly feedback As New Label With {.Name = "DirectDiscoveryStatus"}
         Private ReadOnly closing As New CancellationTokenSource()
@@ -524,8 +525,8 @@ Namespace Wpf
             Try
                 Dim hosts = Await DirectDiscovery.FindAsync(LanBrowser.Targets().Select(Function(target) target.Address), closing.Token)
                 If closing.IsCancellationRequested Then Return
-                found.Items.Clear()
-                found.Items.AddRange(hosts.Cast(Of Object)().ToArray())
+                found.Clear()
+                found.AddRange(hosts)
                 feedback.Text = If(hosts.Length = 0, "No open lobbies found.", $"{hosts.Length} found.")
             Catch ex As OperationCanceledException When closing.IsCancellationRequested
             Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is SocketException OrElse TypeOf ex Is Net.NetworkInformation.NetworkInformationException

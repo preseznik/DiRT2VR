@@ -72,7 +72,7 @@ public sealed partial class DirectRoom : IDisposable
         if (results.Contains(seat)) return "Result confirmed";
         if (progress.TryGetValue(seat,out var lap)) return $"Lap {lap.Completed+1}/{lap.Target}";
         if (driving.ContainsKey(seat)) return "On track";
-        return round==null ? "Confirming" : "Starting";
+        return round==null ? "Checking launch" : "Starting";
     }
     public string? LastRunDirectory => race?.RunDirectory ?? previousRunDirectory;
     public string Status { get; private set; } = "";
@@ -240,7 +240,8 @@ public sealed partial class DirectRoom : IDisposable
                     }
                 }
             }
-            if (!launching) SetStatus("Lobby open. Choose your cars and mark yourselves ready.");
+            if (!launching) SetStatus(IsHost ? "Start when guests are ready, or use Force start to launch everyone." :
+                "Choose your car and mark yourself ready. The host can start the race even if you’re not ready.");
             else if (!IsHost) SetStatus(inviteToRace ? "Host approved. Waiting for the other games…" :
                 "Joined the lobby. Follow the race here and drive in the next race.");
             using var connected=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -446,6 +447,14 @@ public sealed partial class DirectRoom : IDisposable
         return PublishSelection(Grid.SetLaps(laps));
     }
 
+    public Task SetStationaryDqAsync(bool enabled)
+    {
+        SelectionOnly();
+        if (!IsHost) throw new IOException("Only the host can change the standing-still rule.");
+        if (Grid.StationaryDq==enabled) return Task.CompletedTask;
+        return PublishSelection(Grid.ClearReady() with { StationaryDq=enabled, Revision=checked(Grid.Revision+1) });
+    }
+
     void CheckContent()
     {
         if (!Connected || launching) return;
@@ -533,8 +542,8 @@ public sealed partial class DirectRoom : IDisposable
         if (CheckingLayout) throw new IOException("The selected layout is still being checked.");
         if (Grid.Layout!=null && Grid.Agreement!=LayoutAgreement.Matching)
             throw new IOException("All PCs need matching files for the selected custom layout.");
-        if (!IsHost || !Grid.CanStart || (!force && !Grid.AllReady))
-            throw new IOException("Only the host can start a valid grid. Ready up or choose Force start.");
+        if (!IsHost || !Grid.CanStart || (!force && !Grid.GuestsReady))
+            throw new IOException("Only the host can start a valid grid. Wait for guests or choose Force start.");
         int revision=Grid.Revision;
         // A guest may leave while the host's local launch prompt is open.
         endpoints=Internet ? [] : Grid.Drivers.Skip(1).Select(d=>links[d.Seat].Peer.ToString()).ToArray();
@@ -555,7 +564,7 @@ public sealed partial class DirectRoom : IDisposable
         try { await Task.Delay(ConfirmationTimeout,stop.Token); }
         catch (OperationCanceledException) { return; }
         if (launching && Grid.Revision==revision && round==null)
-            await CancelStart("Timed out waiting for all drivers to confirm.");
+            await CancelStart("Timed out waiting for all PCs to complete launch checks.");
     }
 
     // A guest may still have a local prompt open when another driver cancels.
@@ -573,7 +582,7 @@ public sealed partial class DirectRoom : IDisposable
         int revision=Grid.Revision;
         launching=true;
         Advertise();
-        SetStatus("Waiting for all drivers to confirm…");
+        SetStatus("Checking launch settings on all PCs…");
         try
         {
             if (await confirmLocalLaunch().WaitAsync(ConfirmationTimeout,stop.Token) && Connected && !stop.IsCancellationRequested) return true;
@@ -582,7 +591,7 @@ public sealed partial class DirectRoom : IDisposable
         catch (Exception ex)
         {
             if (Grid.Revision==revision && !stop.IsCancellationRequested)
-                SetStatus(ex is TimeoutException ? "Race confirmation timed out." : "Could not confirm this race start: "+ex.Message);
+                SetStatus(ex is TimeoutException ? "Launch checks timed out." : "Could not start this race: "+ex.Message);
         }
         return false;
     }

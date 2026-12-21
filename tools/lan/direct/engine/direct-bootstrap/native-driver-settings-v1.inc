@@ -8,9 +8,18 @@ constexpr Key keys[]{
  {"clutchAsBrake",0x12FFB74,true},{"driveraid_steering",0x13002D4,false},
  {"driveraid_brake",0x13002C4,false},{"realistic_damage",0x13002B0,false},
  {"pro_mode",0x12EEA30,false},{"head_camera",0x13002A4,false},
- {"difficulty",0x12F9ED8,false},{"transmission_type",0x12FFB60,false}};
+ {"difficulty",0x12F9ED8,false},{"transmission_type",0x12FFB60,false},
+ // The held menu normally exposes these profile values to the race layout.
+ // Use its integer readers. No menu callbacks or writes to the profile.
+ {"osd_overall",0x12FF498,false},{"osd_speed_units",0x12F9A2C,false},
+ {"osd_dials",0x12FF48C,false},{"osd_damage",0x12FF480,false},
+ {"osd_progress",0x12FF470,false},{"osd_map_arrows",0x12FF460,false},
+ {"osd_split_times",0x12FF450,false},{"osd_proximity",0x12FF440,false},
+ {"osd_missions",0x12FF430,false},{"osd_leaderboard",0x12FF420,false},
+ {"osd_lap_timer",0x12FF410,false},{"osd_driver_tags",0x12FF400,false}};
+constexpr unsigned drivingCount=10,keyCount=sizeof(keys)/sizeof(*keys);
 struct State { bool attempted{},ready{},failed{}; U32 context{},registry{},allocator{},store{},begin{},end{};
- U32 binding[10]{},row[10]{},value[10]{}; bool created[10]{}; } state;
+ U32 binding[keyCount]{},row[keyCount]{},value[keyCount]{}; bool created[keyCount]{}; } state;
 void Fail(const char* why) {if(!state.failed){state.failed=true;char line[220]{};sprintf_s(line,"SETTINGS REJECT %s; no native loading permitted\r\n",why);Log(line);}}
 U32 ReaderType(const Key& k){return At(k.boolean?0x147D220:0x147D80C);}
 U32 BindingType(const Key& k){return At(k.boolean?0x147D5DC:0x147D160);}
@@ -67,19 +76,26 @@ bool Ensure(U32 game) {
  if(state.failed)return false;
  if(!DriverSettingsSignaturesV1() || !Graph(game)){Fail("context, settings-store vector or original instruction identity");return false;}
  if(state.ready) {
-  for(unsigned i=0;i<10;++i)if(!StoreValue(i,false) || Lookup(keys[i])!=state.binding[i] || !Binding(i,state.binding[i])){Fail("bound native driving setting changed");return false;}
+  for(unsigned i=0;i<drivingCount;++i)if(!StoreValue(i,false) || Lookup(keys[i])!=state.binding[i] || !Binding(i,state.binding[i])){Fail("bound native driving setting changed");return false;}
   return true;
  }
  if(state.attempted){Fail("partial transaction cannot be retried");return false;}
  state.attempted=true;
  // Preflight ALL existing store values and typed keys before allocating anything.
- for(unsigned i=0;i<10;++i) {
+ for(unsigned i=0;i<keyCount;++i) {
+  if(i>=drivingCount) {
+   // HUD keys are optional. Preserve any binding the game already owns.
+   const auto& key=keys[i];
+   if(trace::ReadableEqual(reinterpret_cast<void*>(At(key.imageName)),key.name,strlen(key.name)+1) &&
+      !Lookup(key))StoreValue(i,true);
+   continue;
+  }
   if(!StoreValue(i,true)){char reason[100]{};sprintf_s(reason,"missing/invalid native setting %s",keys[i].name);Fail(reason);return false;}
   state.binding[i]=Lookup(keys[i]);
   if(state.binding[i] && !Binding(i,state.binding[i])){Fail("existing typed value is not the matching native settings binding; preserved");return false;}
  }
- for(unsigned i=0;i<10;++i) {
-  const auto& key=keys[i];if(state.binding[i])continue;
+ for(unsigned i=0;i<keyCount;++i) {
+  const auto& key=keys[i];if(!state.row[i] || state.binding[i])continue;
   if(!Graph(game) || !StoreValue(i,false) || Lookup(key)){Fail("settings ownership changed before insertion");return false;}
   const U32 object=reinterpret_cast<U32(__cdecl*)(U32,U32,U32)>(At(0x441800))(0x30,state.allocator,1);
   if(!initial_load_v2::Ptr(object,0x30)){Fail("native allocation failed");return false;}
@@ -93,7 +109,7 @@ bool Ensure(U32 game) {
   if(Lookup(key)!=object || !StoreValue(i,false) || !Binding(i,object)){Fail("typed registry readback; registered object retained");return false;}
   char line[180]{};sprintf_s(line,"SETTINGS bound key=%s value=%u native_store=%08x existing_setting_unchanged=1\r\n",key.name,state.value[i],state.store);Log(line);
  }
- for(unsigned i=0;i<10;++i)if(!StoreValue(i,false) || Lookup(keys[i])!=state.binding[i] || !Binding(i,state.binding[i])){Fail("final all-setting readback failed");return false;}
+ for(unsigned i=0;i<drivingCount;++i)if(!StoreValue(i,false) || Lookup(keys[i])!=state.binding[i] || !Binding(i,state.binding[i])){Fail("final all-setting readback failed");return false;}
  if(!Graph(game)){Fail("settings owner changed after native bindings");return false;}
  state.ready=true;Log("SETTINGS all ten native driving bindings verified; setting_writes=0 frontend_calls=0\r\n");return true;
 }

@@ -6,6 +6,14 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.9 — 2026-12-21 — Experimental
+
+- Direct now shows LAN and Internet lobbies in a full-width list. In Modern you can filter by host or track. Joining by room code is still separate.
+- The track picker shows the discipline. Point-to-point stages show **One run**. Returning to a circuit restores the host’s previous lap count (1–20).
+- Guests can mark themselves **Ready** once. **Start race** launches everyone when all guests are ready. **Force start** includes guests who haven’t marked themselves ready. Both still check each PC’s setup and race files.
+- **Disqualify stationary drivers** is a host option, off by default. With it off, a stopped driver can resume and finish the race.
+- Direct multiplayer now displays the race timer, route, progress and gauges according to your HUD settings. Fixed loading graphics covering the timer and gear indicator.
+
 ## 0.19.8 — 2026-12-21 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.8)

@@ -6,6 +6,32 @@ struct RenderMessage { U32 table{},enabled{}; };
 static_assert(sizeof(RenderMessage)==8);
 bool attempted{};
 
+// Rendering the OSD also submits the menu overlay. Direct holds the menu
+// job, leaving its loading icons and car warning over the timer and gear.
+using SubmitWorld=void(__thiscall*)(void*);
+SubmitWorld originalSubmit{};
+std::atomic<U32> hudSession{};
+
+bool SkipMenuOverlay(U32 caller) {
+    if(caller!=At(0x57C2EA))return false;
+    const auto session=hudSession.load(std::memory_order_acquire);
+    return session && session==direct_race_progress::verifiedDrivingSession.load(std::memory_order_acquire);
+}
+
+void __fastcall Submit(void* world,void*) {
+    if(!SkipMenuOverlay(reinterpret_cast<U32>(_ReturnAddress())))originalSubmit(world);
+}
+
+bool Install() {
+    // Only the call loading frontend/overlay (+0x6C). Keep both race worlds.
+    constexpr unsigned char submit[]{0x56,0x8B,0xB1,0x88,0,0,0,0x85,0xF6,0x74,0x40};
+    constexpr unsigned char overlay[]{0x8B,0x4E,0x6C,0xE8,0x06,0x84,0xF2,0xFF};
+    return trace::ReadableEqual(reinterpret_cast<void*>(At(0x4A46F0)),submit,sizeof(submit)) &&
+        trace::ReadableEqual(reinterpret_cast<void*>(At(0x57C2E2)),overlay,sizeof(overlay)) &&
+        MH_CreateHook(reinterpret_cast<void*>(At(0x4A46F0)),reinterpret_cast<void*>(Submit),
+                      reinterpret_cast<void**>(&originalSubmit))==MH_OK;
+}
+
 bool Signatures() {
     constexpr unsigned char enable[]{0x8A,0x44,0x24,0x04,0x88,0x81,0x20,0x01,0x00,0x00,0xC2,0x04,0x00};
     constexpr unsigned char enqueue[]{0x53,0x55,0x56,0x8B,0x74,0x24,0x10,0x8B,0x06,0x8B,0x50,0x04,0x8B,0xD9};
@@ -58,27 +84,35 @@ void Tick(void* self) {
     }
     NativeAllocationScope scope(allocator);
     if(!scope.Valid(allocator)) {Reject(6,"native UI allocator");return;}
-    // Same typed lookup and getter as both stock OSD-enable states. Respect
-    // a player's disabled overall HUD instead of replacing their preference.
-    const U32 setting=reinterpret_cast<U32(__thiscall*)(void*,U32,const char*)>(At(0x484010))(
-        reinterpret_cast<void*>(registry),At(0x147E270),reinterpret_cast<const char*>(At(0x12FF498)));
-    const U32 table=Read(setting),getter=Read(table+0x14);
-    if(!Ptr(setting,4) || table<At(0x12F0000) || table>=At(0x1400000) ||
-       getter<base || getter>=At(0x12F0000)) {Reject(7,"overall HUD preference unavailable");return;}
-    const bool overall=reinterpret_cast<U32(__thiscall*)(void*)>(getter)(reinterpret_cast<void*>(setting))!=0;
-    if(!overall) {attempted=true;Log("HUD status=0 overall=0\r\n");return;}
+    // Direct holds the menu job, so osd_overall may never be registered.
+    // Default to on only for an absent entry. A disabled preference or a
+    // malformed binding must not be mistaken for a missing setting.
+    const auto lookup=[&](U32 type) {
+        return reinterpret_cast<U32(__thiscall*)(void*,U32,const char*)>(At(0x484010))(
+            reinterpret_cast<void*>(registry),At(type),reinterpret_cast<const char*>(At(0x12FF498)));
+    };
+    U32 setting=lookup(0x147E270); // Menu binding, when present.
+    if(!setting)setting=lookup(0x147D160); // Profile integer, as read by the race widgets.
+    if(setting) {
+        const U32 table=Read(setting),getter=Read(table+0x14);
+        if(!Ptr(setting,4) || table<At(0x12F0000) || table>=At(0x1400000) ||
+           getter<base || getter>=At(0x12F0000)) {Reject(7,"invalid overall HUD preference binding");return;}
+        const bool overall=reinterpret_cast<U32(__thiscall*)(void*)>(getter)(reinterpret_cast<void*>(setting))!=0;
+        if(!overall) {attempted=true;Log("HUD status=0 overall=0\r\n");return;}
+    }
     if(Read(game+0x2248)!=glue || Read(glue+0x108)!=game || Read(frontend+8)!=context ||
        Read(context+4*queueIndex)!=queue || !scope.Valid(allocator)) {
         Reject(8,"native OSD ownership changed");return;
     }
     attempted=true;
+    hudSession.store(l.session,std::memory_order_release);
     RenderMessage message{At(0x1313D2C),1};
     // Queue copies the eight-byte message; no stack object is retained.
     reinterpret_cast<void(__thiscall*)(void*,const RenderMessage*)>(At(0x45CF70))(
         reinterpret_cast<void*>(queue),&message);
     reinterpret_cast<void(__thiscall*)(void*,unsigned char)>(At(0x7A1B50))(
         reinterpret_cast<void*>(glue),1);
-    char line[240]{};sprintf_s(line,"HUD status=1 overall=1 enabled=1 render_requested=1 frontend_calls=0 owner=%08x session=%08x glue=%08x\r\n",
-        game,l.session,glue);Log(line);
+    char line[240]{};sprintf_s(line,"HUD status=1 overall=1 enabled=1 render_requested=1 frontend_calls=0%s owner=%08x session=%08x glue=%08x\r\n",
+        setting?"":" defaulted=1",game,l.session,glue);Log(line);
 }
 }

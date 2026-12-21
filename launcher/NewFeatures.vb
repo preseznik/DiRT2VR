@@ -23,6 +23,7 @@ Public Module NewFeatures
         {"MultiplayerMode", "0.18.10"}, {"DirectRecordLaps", "0.18.10"}, {"DirectVr", "0.18.10"}, {"DirectLaps", "0.18.10"},
         {"MatchCockpitWheel", "0.19.0"}, {"DirectChatOverlay", "0.19.0"}, {"DirectLiveEntry", "0.19.0"},
         {"ModernInterface", "0.19.4"}, {"DirectInternet", "0.19.4"}, {"DirectJoinCode", "0.19.4"}, {"DirectHostPassword", "0.19.4"},
+        {"DirectStationaryDq", "0.19.8"},
         {"VrRenderScale", "0.18.8"}, {"ForceFeedbackOn", "0.18.6"}, {"SeatMode", "0.18.4"}, {"ExtendedGrass", "0.18.0"}, {"DesktopCockpitFov", "0.18.0"}, {"VrPerformanceDisplay", "0.18.0"}, {"VrPaddockZoom", "0.18.0"}, {"DrivingTransmission", "0.18.0"},
         {"DrivingSavePreset", "0.18.0"}, {"DrivingLoadPreset", "0.18.0"}, {"DrivingWheelRotation", "0.18.0"}}
     ' Added after LastStable or a later release, so first shipped after LastStable.

@@ -10,7 +10,7 @@ Public Class DirectServers
     Private ReadOnly entry As TextBox
     Private ReadOnly directoryName As String
     Friend ReadOnly favorites As New ComboBox With {.Name = "DirectFavorites", .AccessibleName = "Favorite hosts", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 145}
-    Friend ReadOnly found As New ComboBox With {.Name = "DirectFoundHosts", .AccessibleName = "Discovered LAN hosts", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 230}
+    Friend ReadOnly found As LanServerList = LobbyList("DirectFoundHosts", "LAN address")
     Private ReadOnly search As New Button With {.Name = "DirectRefresh", .Text = "Refresh", .AutoSize = True}
     Friend ReadOnly feedback As New Label With {.Name = "DirectDiscoveryStatus", .AutoSize = True, .Margin = New Padding(4, 8, 4, 3)}
     Private ReadOnly closing As New CancellationTokenSource()
@@ -21,9 +21,11 @@ Public Class DirectServers
         AutoSize = True : Dock = DockStyle.Fill
         Dim add As New Button With {.Name = "DirectAddFavorite", .Text = "+", .AccessibleName = "Add host IP to favorites", .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink}
         Dim remove As New Button With {.Name = "DirectRemoveFavorite", .Text = "−", .AccessibleName = "Remove selected favorite", .AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink}
-        Controls.AddRange({LabelFor("Favorites"), favorites, add, remove, LabelFor("LAN hosts"), found, search, feedback})
+        Controls.AddRange({search, LabelFor("Favorites"), favorites, add, remove, feedback})
         AddHandler favorites.SelectionChangeCommitted, Sub() entry.Text = CStr(favorites.SelectedItem)
-        AddHandler found.SelectionChangeCommitted, Sub() entry.Text = DirectCast(found.SelectedItem, DiscoveredLobby).Address.ToString()
+        AddHandler found.SelectedIndexChanged, Sub()
+                                                   If found.SelectedItems.Count = 1 Then entry.Text = DirectCast(found.SelectedItems(0).Tag, DiscoveredLobby).Address.ToString()
+                                               End Sub
         AddHandler add.Click, Sub() ChangeFavorite(True)
         AddHandler remove.Click, Sub() ChangeFavorite(False)
         AddHandler search.Click, Async Sub() Await SearchAsync()
@@ -35,6 +37,15 @@ Public Class DirectServers
             feedback.Text = "Could not read saved hosts."
         End Try
     End Sub
+
+    Friend Shared Function LobbyList(key As String, detail As String) As LanServerList
+        Dim view As New LanServerList With {.Name = key, .AccessibleName = "Available lobbies", .Height = 208,
+            .View = System.Windows.Forms.View.Details, .FullRowSelect = True, .MultiSelect = False, .HideSelection = False, .ShowItemToolTips = True}
+        For Each heading In {"Host", detail, "Drivers", "Status"}
+            view.Columns.Add(heading)
+        Next
+        Return view
+    End Function
 
     Private Shared Function LabelFor(value As String) As Label
         Return New Label With {.Text = value, .AutoSize = True, .Margin = New Padding(3, 8, 3, 3)}
@@ -95,8 +106,14 @@ Public Class DirectServers
         Try
             Dim hosts = Await DirectDiscovery.FindAsync(LanBrowser.Targets().Select(Function(target) target.Address), closing.Token)
             If closing.IsCancellationRequested Then Return
+            Dim prior = entry.Text.Trim()
             found.Items.Clear()
-            found.Items.AddRange(hosts.Cast(Of Object)().ToArray())
+            For Each item In hosts
+                Dim row As New ListViewItem({item.Name, item.Address.ToString(), $"{item.Players}/{item.Capacity}", If(item.Racing, "Racing", "Lobby")}) With {
+                    .Tag = item, .ToolTipText = item.ToString()}
+                found.Items.Add(row)
+                row.Selected = item.Address.ToString() = prior OrElse (prior = "" AndAlso hosts.Length = 1)
+            Next
             feedback.Text = If(hosts.Length = 0, "No open lobbies found.", $"{hosts.Length} found.")
         Catch ex As OperationCanceledException When closing.IsCancellationRequested
         Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is SocketException OrElse TypeOf ex Is Net.NetworkInformation.NetworkInformationException

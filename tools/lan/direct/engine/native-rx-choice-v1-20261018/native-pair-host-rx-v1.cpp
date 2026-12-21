@@ -326,6 +326,7 @@ extern "C" DWORD WINAPI StartBootstrap(void*) {
     if (MH_Initialize() != MH_OK || MH_CreateHook(reinterpret_cast<void*>(At(0x737CB0)), reinterpret_cast<void*>(BeforeUpdate), reinterpret_cast<void**>(&original)) != MH_OK) return 18;
     // Never unload the library or trampoline while native callbacks can run.
     if (!live_entry::Open(true) || !grid_lines::Install()) return 19;
+    if (!direct_race_hud::Install()) return 19;
     if (!direct_distance_rule::Install()) return 19;
     if (!direct_selection::Install()) Log("DIRECT_SELECTION original window retained\r\n");
     if (MH_CreateHook(reinterpret_cast<void*>(At(0x577DE0)),reinterpret_cast<void*>(HoldFrontendUpdate),reinterpret_cast<void**>(&originalFrontendUpdate))!=MH_OK || !InstallSaveHooks() || !nd2_observer::Install() || MH_CreateHook(reinterpret_cast<void*>(At(0xC95FB0)),reinterpret_cast<void*>(ObserveBinding),reinterpret_cast<void**>(&originalBind))!=MH_OK || MH_EnableHook(MH_ALL_HOOKS) != MH_OK) return 19;

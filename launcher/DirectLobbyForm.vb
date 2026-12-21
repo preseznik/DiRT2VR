@@ -19,9 +19,9 @@ Public Class DirectLobbyForm
     Private ReadOnly servers As DirectServers
     Private ReadOnly internet As New CheckBox With {.Name = "DirectInternet", .Text = "Internet", .AutoSize = True}
     Private ReadOnly online As FlowLayoutPanel
-    Private ReadOnly rooms As New ComboBox With {.Name = "DirectInternetRooms", .AccessibleName = "Internet lobbies", .Width = 410, .DropDownWidth = 570, .DropDownStyle = ComboBoxStyle.DropDownList}
+    Private ReadOnly rooms As LanServerList = DirectServers.LobbyList("DirectInternetRooms", "Track")
     Private ReadOnly refreshOnline As New Button With {.Name = "DirectInternetRefresh", .Text = "Refresh", .AutoSize = True}
-    Private ReadOnly access As New ModernTabs With {.Name = "DirectAccess", .Dock = DockStyle.Fill, .Height = 218}
+    Private ReadOnly access As New ModernTabs With {.Name = "DirectAccess", .Dock = DockStyle.Fill, .Height = 410}
     Private ReadOnly roomCode As New TextBox With {.Name = "DirectRoomCode", .AccessibleName = "Room code", .MaxLength = 24, .Width = 172, .PlaceholderText = "XXXX-XXXX-XXXX", .CharacterCasing = CharacterCasing.Upper}
     Private ReadOnly byCode As New Button With {.Name = "DirectJoinCode", .Text = "Join by code", .AutoSize = True}
     Private ReadOnly hostPassword As New TextBox With {.Name = "DirectHostPassword", .MaxLength = 64, .Width = 190, .UseSystemPasswordChar = True, .AccessibleName = "Optional lobby password"}
@@ -47,8 +47,10 @@ Public Class DirectLobbyForm
     Private ReadOnly leaveRoom As New Button With {.Name = "DirectLeave", .AutoSize = True}
     Private ReadOnly status As New Label With {.Name = "DirectStatus", .AutoSize = True, .MaximumSize = New Size(610, 0)}
     Private ReadOnly retrySetup As New Button With {.Name = "DirectRetrySetup", .Text = "Check again", .AutoSize = True, .Visible = False}
-    Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DropDownStyle = ComboBoxStyle.DropDownList}
+    Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DisplayMember = NameOf(RallycrossChoice.TrackLabel), .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly laps As New NumericUpDown With {.Name = "DirectLaps", .Minimum = 1, .Maximum = 20, .Value = 3, .Width = 70}
+    Private ReadOnly distance As Label = Caption("Laps")
+    Private ReadOnly stationaryDq As New CheckBox With {.Name = "DirectStationaryDq", .Text = "Disqualify stationary drivers", .AutoSize = True}
     Private remoteCircuit As RallycrossChoice
     Private ReadOnly car As New ComboBox With {.Name = "DirectCar", .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly roster As New Label With {.Name = "DirectPlayers", .AutoSize = True}
@@ -102,7 +104,7 @@ Public Class DirectLobbyForm
         connect.Controls.AddRange({capacity, leaveRoom, saveLogs})
         roomLayout.Controls.Add(connect, 0, 0)
         servers = New DirectServers(context, address)
-        online = Row(rooms, refreshOnline, onlineStatus)
+        online = Row(refreshOnline, onlineStatus)
         Dim joinPage As New TabPage("JOIN") With {.AutoScroll = True}
         Dim hostPage As New TabPage("HOST") With {.AutoScroll = True}
         access.TabPages.AddRange({joinPage, hostPage})
@@ -112,7 +114,8 @@ Public Class DirectLobbyForm
         Dim joinRow = Row(address, passwordLabel, password, join)
         Dim codeRow = Row(Caption("Internet room code"), roomCode, byCode)
         NewFeatures.MarkIfNew(codeRow, byCode)
-        joinFields.Controls.AddRange({servers, online, joinRow, codeRow})
+        joinFields.Controls.AddRange({servers, online, servers.found, rooms, joinRow, codeRow,
+            Caption("Joining lets the host start DiRT 2 on this PC even if you haven’t marked yourself ready.")})
         Dim hostHint = Caption("")
         hostHint.MaximumSize = New Size(680, 0)
         Dim protection = Row(Caption("Password (optional)"), hostPassword)
@@ -131,8 +134,11 @@ Public Class DirectLobbyForm
         roomLayout.Controls.Add(connection, 0, 1)
         Dim updateAccess As Action = Sub()
             Dim useInternet = internet.Checked
-            Dim locked = useInternet AndAlso If(TryCast(rooms.SelectedItem, InternetListing)?.Locked, False)
+            Dim locked = useInternet AndAlso If(SelectedListing()?.Locked, False)
+            join.Enabled = room Is Nothing AndAlso (Not useInternet OrElse SelectedListing() IsNot Nothing)
             joinFields.Exclude(servers, useInternet)
+            joinFields.Exclude(servers.found, useInternet)
+            joinFields.Exclude(rooms, Not useInternet)
             joinFields.Exclude(online, Not useInternet)
             address.Visible = Not useInternet
             password.Visible = locked : passwordLabel.Visible = locked
@@ -161,10 +167,12 @@ Public Class DirectLobbyForm
                                  closingDirectory.Dispose()
                              End Sub
         roomLayout.Controls.Add(status, 0, 2)
-        Dim trackRow = Row(Caption("Track"), track, Caption("Laps"), laps)
+        Dim trackRow = Row(Caption("Track"), track, distance, laps)
         NewFeatures.MarkIfNew(trackRow, laps)
         trackRow.Controls.Add(lapLog)
         NewFeatures.MarkIfNew(trackRow, lapLog)
+        trackRow.Controls.Add(stationaryDq)
+        NewFeatures.MarkIfNew(trackRow, stationaryDq)
         roomLayout.Controls.Add(trackRow, 0, 3)
         Dim playerRow = Row(Caption("Your car"), car, stockFolder, vr)
         NewFeatures.MarkIfNew(playerRow, vr)
@@ -200,6 +208,7 @@ Public Class DirectLobbyForm
         AddHandler track.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler car.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler laps.ValueChanged, AddressOf SelectionChanged
+        AddHandler stationaryDq.CheckedChanged, AddressOf SelectionChanged
         AddHandler removeGuest.Click, Sub()
                                           If room Is Nothing OrElse Not room.CanConfigure OrElse guests.SelectedIndex < 0 Then Return
                                           room.RemoveGuest(DirectCast(guests.SelectedValue, Integer))
@@ -257,7 +266,8 @@ Public Class DirectLobbyForm
     Private Function PlayerLine(p As Player) As String
         Dim choice = CarChoice(p)
         Dim model = If(choice Is Nothing, p.CustomCar.Code & " (matching custom car missing on this PC)", choice.Name)
-        Dim state = If(Not p.Setup.HasValue, "Checking setup", If(Not p.Setup.Value, "Setup required", If(p.Ready, "Ready", "Choosing")))
+        Dim state = If(p.Seat = 0, "Hosting", If(p.Ready, "Ready", "Choosing"))
+        If Not p.Setup.GetValueOrDefault() Then state = If(p.Setup.HasValue, "Setup required", "Checking setup")
         state = If(room.RaceStatus(p.Seat), state)
         Dim label = If(room.Grid.Drivers.Length > 2, If(p.Seat = 0, $"Host · {p.Name}", $"{p.Seat} · {p.Name}"), p.Name)
         Return $"{label}   ·   {model}   ·   {state}"
@@ -297,7 +307,8 @@ Public Class DirectLobbyForm
             Dim checking = editable AndAlso room.IsHost AndAlso room.CheckingLayout
             Dim layoutReady = connected AndAlso editable AndAlso Not checking AndAlso room.SetupReady AndAlso room.Grid.CanStart
             retrySetup.Visible = connected AndAlso room.CanRetrySetup
-            host.Enabled = room Is Nothing : join.Enabled = host.Enabled
+            host.Enabled = room Is Nothing
+            join.Enabled = host.Enabled AndAlso (Not internet.Checked OrElse SelectedListing() IsNot Nothing)
             internet.Enabled = host.Enabled
             Dim connection = DirectCast(access.Parent, VerticalStack)
             connection.Exclude(access, room IsNot Nothing)
@@ -329,8 +340,12 @@ Public Class DirectLobbyForm
             track.Enabled = editable AndAlso room.IsHost
             laps.Enabled = editable AndAlso room.IsHost AndAlso room.Grid.IsCircuit AndAlso Not checking
             message.Enabled = connected : send.Enabled = connected
-            start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.AllReady
-            force.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.CanStart AndAlso Not room.Grid.AllReady
+            stationaryDq.Enabled = editable AndAlso room.IsHost AndAlso Not checking
+            ready.Visible = room IsNot Nothing AndAlso Not room.IsHost
+            start.Visible = room IsNot Nothing AndAlso room.IsHost
+            start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.GuestsReady
+            force.Enabled = layoutReady AndAlso room.IsHost AndAlso Not room.Grid.GuestsReady
+            force.Visible = force.Enabled
             capacity.Text = If(room IsNot Nothing AndAlso (room.IsHost OrElse connected), $"{room.OccupiedSeats} / {room.Grid.Capacity} drivers", "")
             Dim pending = room?.PendingDriver
             applicant.Visible = pending IsNot Nothing
@@ -363,7 +378,10 @@ Public Class DirectLobbyForm
                         track.SelectedItem = choice
                     End If
                     car.SelectedItem = CarChoice(LocalPlayer())
-                    laps.Value = grid.RequiredLaps
+                    distance.Text = If(grid.IsCircuit, "Laps", "Point-to-point · One run")
+                    laps.Visible = grid.IsCircuit
+                    laps.Value = grid.Laps
+                    stationaryDq.Checked = grid.StationaryDq
                     roster.Text = String.Join(vbCrLf, grid.Drivers.Select(Function(p) PlayerLine(p)))
                     For Each driver In room.Waiting
                         Dim activity = If(room.JoiningSeat.GetValueOrDefault(-1) = driver.Seat, "Joining race…",
@@ -421,11 +439,6 @@ Public Class DirectLobbyForm
     End Function
     Private Async Function ConfirmRoundAsync() As Task(Of Boolean)
         Dim current = room
-        If current IsNot Nothing AndAlso current.Internet AndAlso Not current.IsHost Then
-            If MessageBox.Show(Me, "Start DiRT 2 for this Internet race?", "Confirm Internet race", MessageBoxButtons.YesNo,
-                               MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Return False
-            If current IsNot room Then Return False
-        End If
         If current Is Nothing OrElse Not Program.ConfirmElevatedLaunch(IsElevated(), Environment.UserInteractive, False, AddressOf ConfirmElevation) Then Return False
         If room IsNot current OrElse Not current.Connected Then Return False
         Dim revision = current.Grid.Revision
@@ -437,18 +450,25 @@ Public Class DirectLobbyForm
         current.ConfigureLocalVr = configure
         Return True
     End Function
+    Private Function SelectedListing() As InternetListing
+        Return If(rooms.SelectedItems.Count = 1, DirectCast(rooms.SelectedItems(0).Tag, InternetListing), Nothing)
+    End Function
     Private Async Function FindInternetRooms() As Task
         If room IsNot Nothing OrElse Not internet.Checked OrElse Not refreshOnline.Enabled Then Return
         refreshOnline.Enabled = False
-        Dim prior = TryCast(rooms.SelectedItem, InternetListing)?.Id
+        Dim prior = SelectedListing()?.Id
         rooms.Items.Clear()
         onlineStatus.Text = "Searching…"
         Try
             Dim results = Await InternetRooms.BrowseAsync(packageRoot, closingDirectory.Token)
             If IsDisposed OrElse room IsNot Nothing Then Return
-            rooms.Items.AddRange(results.Cast(Of Object)().ToArray())
-            rooms.SelectedIndex = Array.FindIndex(results, Function(r) r.Id = prior)
-            If rooms.SelectedIndex < 0 AndAlso results.Length = 1 Then rooms.SelectedIndex = 0
+            For Each item In results
+                Dim state = If(item.Racing, If(item.Live, "Mid-race", "Racing"), "Lobby") & If(item.Locked, " · Password", " · Open")
+                Dim row As New ListViewItem({item.Name, item.Track, $"{item.Players}/{item.Capacity}", state}) With {
+                    .Tag = item, .ToolTipText = item.ToString()}
+                rooms.Items.Add(row)
+                row.Selected = item.Id = prior OrElse (prior Is Nothing AndAlso results.Length = 1)
+            Next
             onlineStatus.Text = If(results.Length = 0, "No compatible rooms.", $"{results.Length} found.")
         Catch ex As Exception
             If Not IsDisposed AndAlso room Is Nothing Then
@@ -477,7 +497,7 @@ Public Class DirectLobbyForm
                                       .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.Checked,
                                       .Internet = internet.Checked OrElse viaCode,
                                       .Password = If(viaCode OrElse Not internet.Checked, "", If(asHost, hostPassword.Text, password.Text)),
-                                      .SelectedRoom = If(viaCode, Nothing, TryCast(rooms.SelectedItem, InternetListing))}
+                                      .SelectedRoom = If(asHost OrElse viaCode OrElse Not internet.Checked, Nothing, SelectedListing())}
             Dim target = If(viaCode, roomCode.Text, If(internet.Checked, "", address.Text.Trim()))
             password.Clear() : hostPassword.Clear() : roomCode.Clear()
             RaiseEvent ActivityChanged()
@@ -533,6 +553,10 @@ Public Class DirectLobbyForm
     End Function
     Private Async Sub SelectionChanged(sender As Object, e As EventArgs)
         If updating OrElse room Is Nothing OrElse (Not room.Connected AndAlso Not room.CanConfigure) OrElse room.Starting Then Return
+        If sender Is stationaryDq Then
+            Await Command(Function() room.SetStationaryDqAsync(stationaryDq.Checked))
+            Return
+        End If
         If sender Is laps Then
             Await Command(Function() room.SetLapsAsync(CInt(laps.Value)))
             Return

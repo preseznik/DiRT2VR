@@ -6,6 +6,33 @@ using namespace direct_race_progress;
 using LastDriverWin=bool(__thiscall*)(void*);
 LastDriverWin originalLastDriverWin{};
 
+using Disqualify=void(__thiscall*)(void*,int);
+Disqualify originalDisqualify{};
+
+void __fastcall ApplyPenalty(void* self,void*,int reason) {
+    // The local timer loop dispatches five reasons. Skip only its stationary
+    // timer before the game marks and broadcasts a DNF. Never rewrite results.
+    if(reason==1 && _ReturnAddress()==reinterpret_cast<void*>(At(0x86047B)) &&
+       verifiedDrivingSession.load(std::memory_order_acquire)) {
+        static std::atomic_flag reported=ATOMIC_FLAG_INIT;
+        if(!reported.test_and_set())Log("DIRECT_RACE stationary_dq suppressed=1\r\n");
+        return;
+    }
+    originalDisqualify(self,reason);
+}
+
+bool InstallPenaltyRule() {
+    const auto setting=trace::Environment(L"DIRT2VR_ENGINE_STATIONARY_DQ");
+    if(setting.empty() || setting==L"1")return true;
+    constexpr unsigned char disqualify[]{0x8B,0x41,0x64,0xC6,0x41,0x6E,0x01,0x8B,0x88,0xEC,0x01,0x00,0x00};
+    constexpr unsigned char timerCall[]{0x76,0x08,0x57,0x8B,0xCE,0xE8,0x25,0x28,0xFF,0xFF,0x83,0xC7,0x01};
+    return setting==L"0" &&
+        trace::ReadableEqual(reinterpret_cast<void*>(At(0x852CA0)),disqualify,sizeof(disqualify)) &&
+        trace::ReadableEqual(reinterpret_cast<void*>(At(0x860471)),timerCall,sizeof(timerCall)) &&
+        MH_CreateHook(reinterpret_cast<void*>(At(0x852CA0)),reinterpret_cast<void*>(ApplyPenalty),
+                      reinterpret_cast<void**>(&originalDisqualify))==MH_OK;
+}
+
 bool BeforeFinishLine(int target,const Crossing& clock,int local,int driverFlag) {
     return direct_laps::Valid(target) && clock.mode==1 && clock.stopped==0 && clock.listed[local]==0 &&
         clock.laps[local]>0 && clock.laps[local]<target && driverFlag==0;
@@ -58,7 +85,8 @@ bool Install() {
     // to award a win by default. The ordinary VehicleFinished path is separate.
     constexpr unsigned char predicate[]{0x83,0xec,0x10,0x8b,0x41,0x58,0x53,0x55,0x56};
     constexpr unsigned char newLapCall[]{0x8b,0xcf,0xe8,0xda,0xb0,0xff,0xff,0x84,0xc0,0x74,0x49};
-    return trace::ReadableEqual(reinterpret_cast<void*>(At(0x8BA060)),predicate,sizeof(predicate)) &&
+    return InstallPenaltyRule() &&
+        trace::ReadableEqual(reinterpret_cast<void*>(At(0x8BA060)),predicate,sizeof(predicate)) &&
         trace::ReadableEqual(reinterpret_cast<void*>(At(0x8BEF7F)),newLapCall,sizeof(newLapCall)) &&
         MH_CreateHook(reinterpret_cast<void*>(At(0x8BA060)),reinterpret_cast<void*>(LastDriverWinAtDistance),
                       reinterpret_cast<void**>(&originalLastDriverWin))==MH_OK;

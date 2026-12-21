@@ -330,7 +330,9 @@ public class DirectRace
             WriteRaceRequest(start,grid.RequiredLaps,race,vehicleClass,route,cars[index],cars[index==0?1:0]);
             string sequence=string.Join(",",cars);
             start.Environment["DIRT2VR_ENGINE_GRID"]=sequence;
-            return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/") + string.Join("/",cars);
+            start.Environment["DIRT2VR_ENGINE_STATIONARY_DQ"]=grid.StationaryDq ? "1" : "0";
+            return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/") +
+                string.Join("/",cars) + (grid.StationaryDq ? "/dq" : "");
         }
         finally { File.Delete(schema); }
     }

@@ -18,7 +18,7 @@ public static class DirectRaceLogs
     static readonly Regex LoadMeasurement = new(@"(?:^| )(phase=[0-7]|vehicles_complete=[01])(?= |$)");
     static readonly Regex StartMeasurement = new(@"(?:^| )(stage=[0-9]|green=[01]|network_wait_ms=3000|gap_ms=[0-9]{1,6}|tick_called=[01]|tick_result=[0-9]{1,2})(?= |$)");
     static readonly Regex RaceObservation = new(
-        @"^\[tick=[0-9]{1,20} thread=[0-9]{1,10}\] DIRECT_RACE (?:closed ordinal=[1-8] inactive=1 hidden=1|clock gap_ms=[0-9]{1,6} elapsed_us=[0-9]{1,11} listed=[0-8] stopped=[01])\z");
+        @"^\[tick=[0-9]{1,20} thread=[0-9]{1,10}\] DIRECT_RACE (?:stationary_dq suppressed=1|closed ordinal=[1-8] inactive=1 hidden=1|clock gap_ms=[0-9]{1,6} elapsed_us=[0-9]{1,11} listed=[0-8] stopped=[01])\z");
     // Keep the car and result row so a failed registration can be traced
     // across games. Other entry records include session and object addresses.
     static readonly Regex EntryObservation = new(
@@ -31,7 +31,7 @@ public static class DirectRaceLogs
     static readonly Regex FrontendMeasurement = new(
         @"(?:^| )(calls=[0-9]{1,10}|original_called=[01])(?= |$)");
     static readonly Regex HudMeasurement = new(
-        @"(?:^| )((?:status|reason)=-?[0-9]{1,2}|(?:overall|enabled|render_requested|frontend_calls)=[01])(?= |$)");
+        @"(?:^| )((?:status|reason)=-?[0-9]{1,2}|(?:overall|enabled|render_requested|frontend_calls|defaulted)=[01])(?= |$)");
     static readonly Regex Measurement = new(
         @"(?:^| )((?:race|class|rounds|track|location|laps|collision|defaulted|native_race|native_class|active|ready|ack|result|local|session_state|player_state|config_laps|active_laps|report|completed|current|lap[123]_ms|policy_flag|policy_reason|clock_mode|clock_stopped|clock_laps|clock_listed|result_slot|result_status|result_kind)=-?[0-9]{1,10})(?= |$)");
     static readonly Regex ExitRecord = new(

@@ -20,12 +20,14 @@ public sealed partial class Shell
         readonly TextBox code=new(){IsReadOnly=true,Width=178,Margin=new Thickness(0,0,8,0)};
         readonly TextBlock directory=Text("");
         readonly ComboBox guests;
+        readonly StackPanel circuit=new();
+        readonly TextBlock stage;
         readonly TextBox message=new(){ MaxLength=200,Name="ChatMessage",Margin=new Thickness(0,0,6,0) };
         readonly ListBox chat=new(){Height=155,Name="ChatLog"};
         bool refreshing;
 
         public Lobby(Shell shell,CommandButton[] commands,ComboBox tracks,ComboBox cars,
-            ComboBox drivers,ValueSlider count,Flag[] options,Action<string> post) {
+            ComboBox drivers,ComboBox laps,Flag stationaryDq,Flag[] options,Action<string> post) {
             var root=new StackPanel { MaxWidth=1280 };
             var header=new DockPanel {Margin=new Thickness(0,0,0,10)};
             foreach(var command in commands) {
@@ -42,10 +44,13 @@ public sealed partial class Shell
             var setup=shell.Card(grid,0,"Race setup");
             var lobby=shell.Card(grid,2,"Drivers");
             shell.Field(setup,"Track",tracks);
-            var laps=new ComboBox {Name="DirectLaps",ItemsSource=Enumerable.Range(1,20)};
-            laps.SelectionChanged+=(_,_)=>{if(!refreshing && laps.SelectedItem is int n)count.Value=n;};
-            sync.Add(()=>{laps.SelectedItem=(int)count.Value;laps.IsEnabled=count.IsEnabled;});
-            shell.Field(setup,"Laps",laps);
+            shell.Field(circuit,"Laps",laps);
+            stage=shell.Hint("");
+            stage.Name="DirectStageDistance";
+            Add(setup,circuit,stage);
+            var rule=Row();
+            Add(rule,stationaryDq,shell.NewMark(stationaryDq.Name));
+            Add(setup,rule);
             shell.Field(setup,"Your car",cars);
             var flags=new WrapPanel();
             foreach(var flag in options) {
@@ -94,14 +99,19 @@ public sealed partial class Shell
                 capacity.Text=(room.Internet?"Internet":"LAN")+" lobby   ·   "+room.OccupiedSeats+" / "+room.Grid.Capacity+" drivers";
                 note.Text=state;roster.Text=drivers;applicant.Text=request;
                 message.IsEnabled=room.Connected;
+                Show(circuit,room.Grid.IsCircuit);
+                Show(stage,!room.Grid.IsCircuit);
+                stage.Text=room.IsHost ? "Point-to-point · One run. Choose Rallycross or Landrush for multiple laps." :
+                    "Point-to-point · One run";
                 foreach(var apply in sync)apply();
                 Show(invitation,room.Internet && room.IsHost);
                 code.Text=room.RoomCode??"";
                 directory.Text=room.DirectoryStatus+"   ·   This private code skips the password.";
                 Show(guests,room.CanConfigure && room.Connected);
                 Show(actions["DirectRemoveGuest"],room.CanConfigure && room.Connected);
+                Show(actions["DirectReady"],!room.IsHost);
                 Show(actions["DirectStart"],room.IsHost);
-                Show(actions["DirectForce"],room.IsHost);
+                Show(actions["DirectForce"],room.IsHost && actions["DirectForce"].IsEnabled);
                 Show(actions["DirectRetrySetup"],room.Connected && room.CanRetrySetup);
                 Show(actions["DirectReturn"],room.Starting && !room.WaitingForNextRace && (room.IsHost || room.Connected));
                 Show(actions["DirectDriveNow"],room.PendingDriver!=null && room.CanInviteToRace);

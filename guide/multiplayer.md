@@ -10,10 +10,12 @@ Direct is available in Experimental builds. A room can hold **two to eight drive
 
 1. In Modern, select a career under **Drive → Profile**, then open **Drive → Multiplayer → Direct**. In Classic, use **Profile** and **Multiplayer → Direct (Super Experimental)**. The lobby opens inside the launcher. Enter a player name. If your original files are in another installation, choose **Stock game folder…** before connecting. Keep imported packs in your mod installation.
 2. For LAN, leave **Internet** off. On one PC choose **HOST → Host lobby**. On every other PC choose **JOIN**, select a LAN host or enter its private IPv4 address and choose **Join lobby**. The browser shows occupied seats and capacity. **Refresh** searches again. Full rooms disappear from the list. Use **+** and **−** to manage favorites. The launcher remembers the last address you joined.
-3. The host chooses the track and **Laps** (1–20 for circuits, one run for point-to-point). The counter includes the host. A two-position duel can only be selected with at most two drivers in the room. To free a seat before starting, the host can select a guest and choose **Remove driver**. **Leave lobby** returns a guest to the server list. **Close lobby** ends the room for everyone.
+3. The host chooses the track. For **1–20 laps**, choose a Rallycross, Landrush or custom circuit. Rally, Trailblazer and Raid stages run once from start to finish. Switching back to a circuit restores the previous lap count. **Disqualify stationary drivers** starts off in each new lobby. Enable it to apply the game’s standing-still penalty to everyone. Other penalties and finish rules still apply.
 4. Choose your own car and display mode. Desktop is the default. To use VR, connect your headset, start its runtime and select **Launch in VR on this PC**. Each PC uses its own saved rendering settings and recenter shortcut.
-5. Choose **Ready** on each PC, then **Start race** on the host. Driver, car, layout and distance changes clear ready marks. **Force start** skips the ready vote. Every PC must still pass setup and content checks and confirm any local administrator prompt. Cancelling leaves the room intact.
+5. Guests choose **Ready**. The host chooses **Start race** when all guests are ready, or **Force start** to include guests who are still choosing. Joining a lobby lets the host launch DiRT 2 on your PC without a second prompt. Leave the lobby if you don’t want to race. Changing drivers, cars, tracks, laps or the standing-still rule clears ready marks. Setup, matching files and local administrator or VR checks still apply.
 6. Keep the launchers open. Quit DiRT 2 to return locally while others drive, or have the remaining drivers choose **Return to lobby**. The launchers request an automatic return once the remaining games confirm results. A driver disqualified for standing still can return once a finish is confirmed. If the games stay open, quit them locally. Once all games close you can change the grid and race again in the same room.
+
+The driver count includes the host. A two-position duel is available with at most two drivers. To free a seat before starting, the host can select a guest and choose **Remove driver**. **Leave lobby** returns a guest to the server list. **Close lobby** ends the room for everyone.
 
 If a guest’s game crashes before reaching green and their launcher stays connected, Direct can restart with the host and at least one other guest. The affected guest can follow progress and results in the lobby. Their game stays closed until they join the next race.
 
@@ -33,10 +35,10 @@ Use the same Experimental build on every PC. The previous 0.19.5 test build used
 
 #### Join
 
-- **From the browser** — Select **JOIN**, enable **Internet** and choose **Refresh**. Select a room. Enter a password only if requested, then choose **Join lobby**. Open rooms need no credentials.
+- **From the browser** — Select **JOIN**, enable **Internet** and choose **Refresh**. Compare tracks, driver counts and race status in the list. In Modern, use **Filter** to find a host or track. Select a room, enter a password only if requested, then choose **Join lobby**.
 - **By invitation** — On **JOIN**, paste the 12-character room code and choose **Join by code**, or press Enter. There is no need to change the network switch, find the listing or enter a password. Spaces and hyphens are accepted. If a valid code stops working, the room may be full, loading or closed.
 
-Guests do not need port forwarding. Check the grid and confirm each race on your PC. Try stock cars on desktop at Shibuya first. Drive three laps, compare lobby results, then start a second event in the same room. Save **race logs** on each PC before the next start if anything goes wrong.
+Guests do not need port forwarding. Only join hosts you trust. The host can start the game on your PC even when you haven’t marked yourself ready. Try stock cars on desktop at Shibuya first. Drive three laps, compare lobby results, then start a second event in the same room. Save **race logs** on each PC before the next start if anything goes wrong.
 
 Cloudflare receives the host's public address, player name, track label, driver count, capacity, race state, password requirement, build and certificate fingerprints and a one-way lookup value for the invitation. Browsing uses a Windows signing key for this installation. The public list hides IP addresses. A compatible client can request a host address before admission. The host sees guest addresses. Only play with people you trust.
 
@@ -94,7 +96,7 @@ Direct retries the in-game search once if it finds no sessions or the number of 
 
 A failed configuration or career check blocks the start. Read the local message on the affected PC, back up your saves and restore missing or damaged files from your own backup. Choose **Check again**. To select a different career, close the lobby and open **Profile**. After a failed start, let the private games close and ready up again. A guest who disconnects can rejoin when a seat is available.
 
-Direct allows two minutes to confirm a start and up to 12 minutes for everyone to load. After a cancelled start, a guest whose game has not closed within a minute may need to rejoin. There is no time limit on driving.
+Direct allows two minutes for local launch checks and up to 12 minutes for everyone to load. After a cancelled start, a guest whose game has not closed within a minute may need to rejoin. There is no time limit on driving.
 
 After 30 seconds without a response, Direct treats a PC as disconnected. If a guest drops out while loading, wait for the lobby to confirm the smaller grid. Once everyone is driving, the remaining drivers can continue. If all guests leave, the host can keep racing to the selected distance or choose **Return to lobby**. If the host disconnects, the other launchers ask their games to close. Quit DiRT 2 locally if it stays open.
 
