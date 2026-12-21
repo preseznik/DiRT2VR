@@ -1,6 +1,16 @@
+DiRT2VR 0.19.10 — Experimental
+
+LATEST CHANGES (since 0.19.8 Experimental)
+
+- You can leave CUSTOM tracks and cars enabled in Race setup. Direct multiplayer uses the track and cars chosen in the lobby. Install the same Experimental package on every PC.
+- Browse LAN and Internet rooms in a larger list. Modern also lets you filter by host or track.
+- Circuits remember your lap count when you switch to a stage and back. Point-to-point stages run once.
+- Guests only need to mark themselves ready once. The host can force a start with unready guests. Joining a lobby lets the host launch the game on your PC.
+- The race HUD is visible again. Hosts can enable stationary disqualification, which defaults to off.
+
 DiRT2VR 0.19.8 — Experimental
 
-LATEST CHANGES (since 0.19.4 Experimental)
+CHANGES (since 0.19.4 Experimental)
 
 - In Modern, selecting a tab with Windows accessibility tools now opens the matching page. Vehicle setup and the multiplayer mode, Internet and VR options also respond when you change them this way.
 - Modern now uses native WPF windows throughout, including wheel rotation, calibration, replay bindings, VR setup and the other editors. You can apply or cancel wheel and calibration changes before saving your driving controls. Choose Classic for Windows high contrast colours.

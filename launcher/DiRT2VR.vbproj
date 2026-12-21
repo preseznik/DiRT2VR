@@ -9,7 +9,7 @@
     <OptionStrict>On</OptionStrict>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>DiRT2VR</AssemblyName>
-    <Version>0.19.9</Version>
+    <Version>0.19.10</Version>
     <ReleaseChannel Condition="'$(ReleaseChannel)' == ''">Stable</ReleaseChannel>
     <BuildUtc Condition="'$(BuildUtc)' == ''">Development build</BuildUtc>
     <ApplicationManifest>app.manifest</ApplicationManifest>
