@@ -15,6 +15,8 @@ Direct is available in Experimental builds. A room can hold **two to eight drive
 5. Guests choose **Ready**. The host chooses **Start race** when all guests are ready, or **Force start** to include guests who are still choosing. Joining a lobby lets the host launch DiRT 2 on your PC without a second prompt. Leave the lobby if you don’t want to race. Changing drivers, cars, tracks, laps or the standing-still rule clears ready marks. Setup, matching files and local administrator or VR checks still apply.
 6. Keep the launchers open. Quit DiRT 2 to return locally while others drive, or have the remaining drivers choose **Return to lobby**. The launchers request an automatic return once the remaining games confirm results. A driver disqualified for standing still can return once a finish is confirmed. If the games stay open, quit them locally. Once all games close you can change the grid and race again in the same room.
 
+The in-game leaderboard uses the name you entered in the lobby. It fits 15 plain English letters or fewer characters for some other alphabets. The launcher keeps your full name in the lobby and results.
+
 The driver count includes the host. A two-position duel is available with at most two drivers. To free a seat before starting, the host can select a guest and choose **Remove driver**. **Leave lobby** returns a guest to the server list. **Close lobby** ends the room for everyone.
 
 If a guest’s game crashes before reaching green and their launcher stays connected, Direct can restart with the host and at least one other guest. The affected guest can follow progress and results in the lobby. Their game stays closed until they join the next race.

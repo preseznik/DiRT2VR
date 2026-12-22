@@ -1,9 +1,13 @@
 // Captured once before hooks. No request reread or native calls here.
 rx_choice_v1::Frozen rxRequest;
+char rxDriverName[16]{};
 int requestedLaps=3;
 int RxLaps(){return requestedLaps;}
 const rx_choice_v1::Request& RxRequest(){return rxRequest.Value();}
 bool InitializeRxRequest(){
+ const auto driver=trace::Environment(L"DIRT2VR_ENGINE_DRIVER_NAME");
+ if(driver.empty() || !WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,driver.c_str(),-1,
+     rxDriverName,sizeof(rxDriverName),nullptr,nullptr))return false;
  wchar_t text[513]{};SetLastError(ERROR_SUCCESS);
  const DWORD length=GetEnvironmentVariableW(L"DIRT2VR_ENGINE_RX_REQUEST",text,513),error=GetLastError();
  if(length>=513)return false;

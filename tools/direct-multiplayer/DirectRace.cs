@@ -330,11 +330,20 @@ public class DirectRace
             WriteRaceRequest(start,grid.RequiredLaps,race,vehicleClass,route,cars[index],cars[index==0?1:0]);
             string sequence=string.Join(",",cars);
             start.Environment["DIRT2VR_ENGINE_GRID"]=sequence;
+            start.Environment["DIRT2VR_ENGINE_DRIVER_NAME"]=LeaderboardName(grid.Drivers[index].Name);
             start.Environment["DIRT2VR_ENGINE_STATIONARY_DQ"]=grid.StationaryDq ? "1" : "0";
             return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/") +
                 string.Join("/",cars) + (grid.StationaryDq ? "/dq" : "");
         }
         finally { File.Delete(schema); }
+    }
+
+    // Both native session paths copy into a 16-byte field including the terminator.
+    // Fit complete UTF-8 characters without shortening the lobby or results name.
+    internal static string LeaderboardName(string name)
+    {
+        Encoding.UTF8.GetEncoder().Convert(name.AsSpan(),stackalloc byte[15],true,out int chars,out _,out _);
+        return name[..chars].TrimEnd();
     }
 
     internal static void WriteRaceRequest(ProcessStartInfo start, int laps, int race, int vehicleClass, CircuitCatalog route, int local, int peer)

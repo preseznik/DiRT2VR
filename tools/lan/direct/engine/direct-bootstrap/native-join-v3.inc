@@ -47,9 +47,9 @@ void NativeJoinTick(void* self) {
    return;
   }
   const U32 allocator=Read(network+0x100C);NativeAllocationScope scope(allocator);if(!scope.Valid(allocator)) {joinStopped=true;Log("JOIN REJECT allocator\r\n");return;}
-  static constexpr char name[]="Stage1Direct",empty[]="";joinBegan=GetTickCount64();
+  joinBegan=GetTickCount64();
   char line[300]{};sprintf_s(line,"JOIN CALL native-record container=%08x model=%08x record=%08x aliases=%u thread=%lu menu_calls=0\r\n",container,selected.model,selected.record,selected.aliases,GetCurrentThreadId());Log(line);
-  const auto accepted=reinterpret_cast<dirt2_native_join::JoinAbi>(At(0x8510D0))(reinterpret_cast<void*>(container),reinterpret_cast<void*>(selected.record),1,1,name,1,empty);
+  const auto accepted=reinterpret_cast<dirt2_native_join::JoinAbi>(At(0x8510D0))(reinterpret_cast<void*>(container),reinterpret_cast<void*>(selected.record),1,1,rxDriverName,1,"");
   joinAccepted=accepted!=0;const U32 copy=Read(holder+0x684);
   sprintf_s(line,"JOIN initiation al=%u state=%d owned_record=%08x completed=0\r\n",accepted,static_cast<int>(Read(holder+8)),copy);Log(line);
   if(!joinAccepted || copy<0x10000 || copy==selected.record || Read(copy)!=At(0x13357C0) || Read(copy+0x698)!=joinKeyLow || Read(copy+0x69C)!=joinKeyHigh || !native_peer_address::Matches(Read,copy+0x668,joinAddress)) {joinStopped=true;Log("JOIN REJECT initiation or owned native record\r\n");return;}

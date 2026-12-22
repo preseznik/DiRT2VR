@@ -1,31 +1,23 @@
-DiRT2VR 0.19.11 — Experimental
+DiRT2VR 0.19.12 — Experimental
 
-LATEST CHANGES (since 0.19.8 Experimental)
+LATEST CHANGES (since 0.19.11 Experimental)
 
-- Modern and Classic now show Direct lobbies from other builds on LAN and Internet. Grey rooms require a different build. Check Status for the version you need and use the same Experimental package as the host.
-- You can leave CUSTOM tracks and cars enabled in Race setup. Direct multiplayer uses the track and cars chosen in the lobby.
-- Browse LAN and Internet rooms in a larger list. Modern also lets you filter by host or track.
-- Circuits remember your lap count when you switch to a stage and back. Point-to-point stages run once.
-- Guests only need to mark themselves ready once. The host can force a start with unready guests. Joining a lobby lets the host launch the game on your PC.
-- The race HUD is visible again. Hosts can enable stationary disqualification, which defaults to off.
+- The in-game leaderboard now shows each driver's Direct lobby name instead of “Stage1Direct”. Long names are shortened on the HUD. The lobby and race results keep your full name.
 
-DiRT2VR 0.19.8 — Experimental
-
-CHANGES (since 0.19.4 Experimental)
-
-- In Modern, selecting a tab with Windows accessibility tools now opens the matching page. Vehicle setup and the multiplayer mode, Internet and VR options also respond when you change them this way.
-- Modern now uses native WPF windows throughout, including wheel rotation, calibration, replay bindings, VR setup and the other editors. You can apply or cancel wheel and calibration changes before saving your driving controls. Choose Classic for Windows high contrast colours.
-- The new Modern launcher opens on Quick drive. Use Drive → Race setup for custom content and Controls for wheel, keyboard and replay bindings. To use the previous layout, select Classic under Settings → General, save settings and reopen the launcher.
-- Direct multiplayer now opens inside Drive → Multiplayer. Use the same build on every PC. Select a career under Drive → Profile first. Leave Internet off for LAN races.
-- To play online, choose JOIN and enable Internet to browse rooms. Open rooms need no code. For a protected room, enter its password. A private invitation code lets you join directly without the password.
-- To host online, choose HOST and enable Internet. Hosting needs a reachable public IPv4 address and TCP port 39823 forwarded to your PC. Only share the code with people you trust. Players can request your public IP before joining.
-
-Racing across separate networks still needs testing. Try three laps at Shibuya with stock cars on desktop first. Confirm the race on each PC. If anything goes wrong, quit the game and choose Save race logs on every PC before the next start. See the multiplayer guide for details.
+Use the same Experimental package on every PC.
 
 ============================================================
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.11 — Experimental
+
+- Both launchers show incompatible LAN and Internet rooms in grey with the required version when available. Direct also gained a larger server list, a race HUD, optional stationary disqualification and host-controlled starts. Fixed lap selection and compatibility with CUSTOM tracks and cars in Race setup.
+
+0.19.8 — Experimental
+
+- Added the Modern WPF launcher, native editors and an integrated multiplayer lobby with Internet browsing and room codes. The previous layout is available as Classic.
 
 0.19.4 — Experimental
 

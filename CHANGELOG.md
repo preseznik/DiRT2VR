@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.12 — 2026-12-22 — Experimental
+
+- Direct multiplayer now uses each driver's lobby name on the in-game leaderboard. Long names are shortened to fit the game's 15-byte limit.
+
 ## 0.19.11 — 2026-12-22 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.11)

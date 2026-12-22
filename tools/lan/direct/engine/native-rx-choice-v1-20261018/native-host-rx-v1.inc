@@ -5,7 +5,6 @@ U32 hostContainer{},hostHolder{},hostSession{},hostTransport{};
 int hostLastState=0x7fffffff;
 ULONGLONG hostBegan{},hostLogAt{};
 dirt2_engine_bootstrap::HostDescriptors hostDescriptors{};
-constexpr char hostName[]="Stage1Direct",hostSecondary[]="";
 bool HostSignatures() {
  constexpr unsigned char create[]{0x8b,0x44,0x24,0x0c,0x53,0x56,0x8b,0x74,0x24,0x0c,0x8a,0x5e,0x09};
  return trace::ReadableEqual(reinterpret_cast<void*>(At(0x864A90)),create,sizeof(create));
@@ -49,7 +48,7 @@ void NativeHostTick(void* self) {
   if(!scope.Valid(allocator) || !RxCatalogBound(owner,false)) {hostObservationStopped=true;Log("HOST REJECT allocator\r\n");return;}
   hostContainer=container;hostHolder=holder;hostBegan=GetTickCount64();
   char line[300]{};sprintf_s(line,"HOST CALL native-create container=%08x holder=%08x holder_vt=%08x thread=%lu race=%d class=%d track=%d menu_calls=0\r\n",container,holder,Read(holder),GetCurrentThreadId(),manifest.nativeRaceEnum,manifest.nativeClassEnum,manifest.trackModel);Log(line);
-  const auto result=reinterpret_cast<dirt2_engine_bootstrap::CreateAbi>(At(0x864A90))(reinterpret_cast<void*>(container),&hostDescriptors.session,&hostDescriptors.event,&hostDescriptors.round,hostName,hostSecondary);
+  const auto result=reinterpret_cast<dirt2_engine_bootstrap::CreateAbi>(At(0x864A90))(reinterpret_cast<void*>(container),&hostDescriptors.session,&hostDescriptors.event,&hostDescriptors.round,rxDriverName,"");
   hostAccepted=result!=0;
   sprintf_s(line,"HOST initiation al=%u state=%d session=%08x transport=%08x completed=0\r\n",result,static_cast<int>(Read(holder+8)),Read(holder+0x18),Read(holder+0x24));Log(line);
   if(!hostAccepted) {hostObservationStopped=true;return;}
