@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.12 — 2026-12-22 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.12)
+
 - Direct hosts can turn **Player collisions** off for a non-contact race in Modern and Classic. New lobbies start with collisions on.
 - Direct multiplayer now uses each driver's lobby name on the in-game leaderboard. Long names are shortened to fit the game's 15-byte limit.
 
