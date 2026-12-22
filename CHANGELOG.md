@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.11 — 2026-12-22 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.11)
+
 - Both launchers now show incompatible Direct lobbies in grey on LAN and Internet. The lobby status shows the host’s required version when available, and joining stays disabled until the builds match.
 
 ## 0.19.10 — 2026-12-21 — Experimental
