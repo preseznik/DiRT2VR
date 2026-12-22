@@ -2,6 +2,7 @@ DiRT2VR 0.19.12 — Experimental
 
 LATEST CHANGES (since 0.19.11 Experimental)
 
+- Hosts can turn off Player collisions for a non-contact race. The option starts on in each new Direct lobby. Everyone can see the host's choice.
 - The in-game leaderboard now shows each driver's Direct lobby name instead of “Stage1Direct”. Long names are shortened on the HUD. The lobby and race results keep your full name.
 
 Use the same Experimental package on every PC.

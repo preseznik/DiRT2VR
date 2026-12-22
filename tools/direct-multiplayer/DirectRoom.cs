@@ -448,6 +448,14 @@ public sealed partial class DirectRoom : IDisposable
         return PublishSelection(Grid.SetLaps(laps));
     }
 
+    public Task SetPlayerCollisionsAsync(bool enabled)
+    {
+        SelectionOnly();
+        if (!IsHost) throw new IOException("Only the host can change player collisions.");
+        if (Grid.PlayerCollisions==enabled) return Task.CompletedTask;
+        return PublishSelection(Grid.ClearReady() with { PlayerCollisions=enabled, Revision=checked(Grid.Revision+1) });
+    }
+
     public Task SetStationaryDqAsync(bool enabled)
     {
         SelectionOnly();

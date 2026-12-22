@@ -39,6 +39,7 @@ Namespace Wpf
         Private ReadOnly retrySetup As New Button With {.Name = "DirectRetrySetup", .Text = "Check again", .Visibility = Visibility.Collapsed}
         Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DisplayMemberPath = NameOf(RallycrossChoice.TrackLabel)}
         Private ReadOnly laps As New ComboBox With {.Name = "DirectLaps", .ItemsSource = Enumerable.Range(1, 20)}
+        Private ReadOnly playerCollisions As New CheckBox With {.Name = "DirectPlayerCollisions", .Text = "Player collisions"}
         Private ReadOnly stationaryDq As New CheckBox With {.Name = "DirectStationaryDq", .Text = "Disqualify stationary drivers"}
         Private remoteCircuit As RallycrossChoice
         Private ReadOnly car As New ComboBox With {.Name = "DirectCar"}
@@ -108,6 +109,7 @@ Namespace Wpf
             AddHandler track.SelectionChanged, AddressOf SelectionChanged
             AddHandler car.SelectionChanged, AddressOf SelectionChanged
             AddHandler laps.SelectionChanged, AddressOf SelectionChanged
+            AddHandler playerCollisions.Toggled, AddressOf SelectionChanged
             AddHandler stationaryDq.Toggled, AddressOf SelectionChanged
             AddHandler removeGuest.Click, Sub()
                                               If room Is Nothing OrElse Not room.CanConfigure OrElse guests.SelectedIndex < 0 Then Return
@@ -131,7 +133,7 @@ Namespace Wpf
                 End Sub, Async Sub() Await SaveRaceLogs(), saveLogs)
             board = New Modern.Shell.Lobby(shell,
                 {leaveRoom, copy, ready, start, force, retrySetup, returnButton, saveLogs, removeGuest, driveNow, allowJoin, declineJoin},
-                track, car, guests, laps, stationaryDq, {lapLog, vr, chatOverlay},
+                track, car, guests, laps, {playerCollisions, stationaryDq}, {lapLog, vr, chatOverlay},
                 Async Sub(text) Await Command(Function() room.ChatAsync(text.Trim())))
             SetShown(board.View, False)
             Children.AddRange({welcome, board.View})
@@ -222,6 +224,7 @@ Namespace Wpf
                 vr.IsEnabled = room Is Nothing OrElse Not room.Starting
                 track.IsEnabled = editable AndAlso room.IsHost
                 laps.IsEnabled = editable AndAlso room.IsHost AndAlso room.Grid.IsCircuit AndAlso Not checking
+                playerCollisions.IsEnabled = editable AndAlso room.IsHost AndAlso Not checking
                 stationaryDq.IsEnabled = editable AndAlso room.IsHost AndAlso Not checking
                 start.IsEnabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.GuestsReady
                 force.IsEnabled = layoutReady AndAlso room.IsHost AndAlso Not room.Grid.GuestsReady
@@ -257,6 +260,7 @@ Namespace Wpf
                         End If
                         car.SelectedItem = CarChoice(LocalPlayer())
                         laps.SelectedItem = grid.Laps
+                        playerCollisions.IsOn = grid.PlayerCollisions
                         stationaryDq.IsOn = grid.StationaryDq
                         roster.Text = String.Join(vbCrLf, grid.Drivers.Select(Function(p) PlayerLine(p)))
                         For Each driver In room.Waiting
@@ -417,6 +421,10 @@ Namespace Wpf
         End Function
         Private Async Sub SelectionChanged(sender As Object, e As EventArgs)
             If updating OrElse room Is Nothing OrElse (Not room.Connected AndAlso Not room.CanConfigure) OrElse room.Starting Then Return
+            If sender Is playerCollisions Then
+                Await Command(Function() room.SetPlayerCollisionsAsync(playerCollisions.IsOn))
+                Return
+            End If
             If sender Is stationaryDq Then
                 Await Command(Function() room.SetStationaryDqAsync(stationaryDq.IsOn))
                 Return

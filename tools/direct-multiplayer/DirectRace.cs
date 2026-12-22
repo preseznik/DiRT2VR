@@ -331,9 +331,10 @@ public class DirectRace
             string sequence=string.Join(",",cars);
             start.Environment["DIRT2VR_ENGINE_GRID"]=sequence;
             start.Environment["DIRT2VR_ENGINE_DRIVER_NAME"]=LeaderboardName(grid.Drivers[index].Name);
+            start.Environment["DIRT2VR_ENGINE_PLAYER_COLLISIONS"]=grid.PlayerCollisions ? "1" : "0";
             start.Environment["DIRT2VR_ENGINE_STATIONARY_DQ"]=grid.StationaryDq ? "1" : "0";
             return FormattableString.Invariant($"{race}/{vehicleClass}/{route.Model}/{route.Track}/{route.Location}/{grid.RequiredLaps}/") +
-                string.Join("/",cars) + (grid.StationaryDq ? "/dq" : "");
+                string.Join("/",cars) + (grid.PlayerCollisions ? "" : "/ghost") + (grid.StationaryDq ? "/dq" : "");
         }
         finally { File.Delete(schema); }
     }

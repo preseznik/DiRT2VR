@@ -9,7 +9,7 @@ struct Track { int model, track, location;bool operator==(const Track&)const=def
 inline constexpr Track Tracks[]{{141,65,9},{142,65,9},{143,61,4},{144,61,4},
                                {145,59,5},{146,59,5},{171,61,4},{182,59,5},
                                {184,81,12}}; // Spa's authored Rallycross circuit
-inline constexpr int Race=1,Class=1,Rounds=1,Teams=0,Laps=3,Collision=0,Grade=0;
+inline constexpr int Race=1,Class=1,Rounds=1,Teams=0,Laps=3,Grade=0;
 inline constexpr Track Baseline{143,61,4};
 inline constexpr bool Supported(int model,int location) {
  for(const auto& track:Tracks)if(track.model==model)return track.location==location;

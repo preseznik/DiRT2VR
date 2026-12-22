@@ -86,13 +86,13 @@ void NativeEventTick(void* self) {
  setEvent(native_event_contract::SetEventRace,request.race);
  setEvent(native_event_contract::SetTeams,rx_choice_v1::Teams);
  setEvent(native_event_contract::SetVehicleClass,request.vehicleClass);
- const U32 roundMethods[]{0x5F94C0,0x5F94E0,0x5F9500,0x5F9520,0x5F9540};const int roundValues[]{request.race,request.selected.model,request.selected.location,RxLaps(),0};
+ const U32 roundMethods[]{0x5F94C0,0x5F94E0,0x5F9500,0x5F9520,0x5F9540};const int roundValues[]{request.race,request.selected.model,request.selected.location,RxLaps(),rxCollision};
  for(unsigned i=0;i<5;++i) reinterpret_cast<SetRound>(At(roundMethods[i]))(reinterpret_cast<void*>(round),roundValues[i]);
  if(integer(event+0x64)!=request.race || integer(event+0x68)!=1 || integer(event+0x6C)!=0 || integer(event+0x74)!=request.vehicleClass || integer(round+8)!=request.race ||
-    static_cast<short>((Read(round+0xC)^Read(At(0x147FC68)))&0xffff)!=RxRequest().selected.model || integer(round+0x10)!=RxRequest().selected.location || integer(round+0x18)!=RxLaps() || integer(round+0x1C)!=0) {Log("EVENT REJECT native setter readback\r\n");return;}
+    static_cast<short>((Read(round+0xC)^Read(At(0x147FC68)))&0xffff)!=RxRequest().selected.model || integer(round+0x10)!=RxRequest().selected.location || integer(round+0x18)!=RxLaps() || integer(round+0x1C)!=rxCollision) {Log("EVENT REJECT native setter readback\r\n");return;}
  if(!RxEventMatches(event) || !RxCatalogBound(owner,false)) {Log("EVENT REJECT frozen RX postconditions\r\n");return;}
  reinterpret_cast<void(__thiscall*)(void*)>(At(0x83F710))(reinterpret_cast<void*>(event));
- sprintf_s(line,"EVENT configured native_race=%d native_class=%d rounds=%d track=%d location=%d laps=%d collision=0 notified=1 session_created=0 race_started=0\r\n",integer(event+0x64),integer(event+0x74),integer(event+0x68),RxRequest().selected.model,RxRequest().selected.location,RxLaps());Log(line);
+ sprintf_s(line,"EVENT configured native_race=%d native_class=%d rounds=%d track=%d location=%d laps=%d collision=%d notified=1 session_created=0 race_started=0\r\n",integer(event+0x64),integer(event+0x74),integer(event+0x68),RxRequest().selected.model,RxRequest().selected.location,RxLaps(),integer(round+0x1C));Log(line);
  configuredEvent=event;configuredNetwork=network;eventConfigured=true;
 
 }

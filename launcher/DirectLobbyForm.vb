@@ -50,6 +50,7 @@ Public Class DirectLobbyForm
     Private ReadOnly track As New ComboBox With {.Name = "DirectTrack", .DisplayMember = NameOf(RallycrossChoice.TrackLabel), .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly laps As New NumericUpDown With {.Name = "DirectLaps", .Minimum = 1, .Maximum = 20, .Value = 3, .Width = 70}
     Private ReadOnly distance As Label = Caption("Laps")
+    Private ReadOnly playerCollisions As New CheckBox With {.Name = "DirectPlayerCollisions", .Text = "Player collisions", .AutoSize = True}
     Private ReadOnly stationaryDq As New CheckBox With {.Name = "DirectStationaryDq", .Text = "Disqualify stationary drivers", .AutoSize = True}
     Private remoteCircuit As RallycrossChoice
     Private ReadOnly car As New ComboBox With {.Name = "DirectCar", .DropDownStyle = ComboBoxStyle.DropDownList}
@@ -173,6 +174,8 @@ Public Class DirectLobbyForm
         NewFeatures.MarkIfNew(trackRow, laps)
         trackRow.Controls.Add(lapLog)
         NewFeatures.MarkIfNew(trackRow, lapLog)
+        trackRow.Controls.Add(playerCollisions)
+        NewFeatures.MarkIfNew(trackRow, playerCollisions)
         trackRow.Controls.Add(stationaryDq)
         NewFeatures.MarkIfNew(trackRow, stationaryDq)
         roomLayout.Controls.Add(trackRow, 0, 3)
@@ -210,6 +213,7 @@ Public Class DirectLobbyForm
         AddHandler track.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler car.SelectedIndexChanged, AddressOf SelectionChanged
         AddHandler laps.ValueChanged, AddressOf SelectionChanged
+        AddHandler playerCollisions.CheckedChanged, AddressOf SelectionChanged
         AddHandler stationaryDq.CheckedChanged, AddressOf SelectionChanged
         AddHandler removeGuest.Click, Sub()
                                           If room Is Nothing OrElse Not room.CanConfigure OrElse guests.SelectedIndex < 0 Then Return
@@ -342,6 +346,7 @@ Public Class DirectLobbyForm
             track.Enabled = editable AndAlso room.IsHost
             laps.Enabled = editable AndAlso room.IsHost AndAlso room.Grid.IsCircuit AndAlso Not checking
             message.Enabled = connected : send.Enabled = connected
+            playerCollisions.Enabled = editable AndAlso room.IsHost AndAlso Not checking
             stationaryDq.Enabled = editable AndAlso room.IsHost AndAlso Not checking
             ready.Visible = room IsNot Nothing AndAlso Not room.IsHost
             start.Visible = room IsNot Nothing AndAlso room.IsHost
@@ -383,6 +388,7 @@ Public Class DirectLobbyForm
                     distance.Text = If(grid.IsCircuit, "Laps", "Point-to-point · One run")
                     laps.Visible = grid.IsCircuit
                     laps.Value = grid.Laps
+                    playerCollisions.Checked = grid.PlayerCollisions
                     stationaryDq.Checked = grid.StationaryDq
                     roster.Text = String.Join(vbCrLf, grid.Drivers.Select(Function(p) PlayerLine(p)))
                     For Each driver In room.Waiting
@@ -561,6 +567,10 @@ Public Class DirectLobbyForm
     End Function
     Private Async Sub SelectionChanged(sender As Object, e As EventArgs)
         If updating OrElse room Is Nothing OrElse (Not room.Connected AndAlso Not room.CanConfigure) OrElse room.Starting Then Return
+        If sender Is playerCollisions Then
+            Await Command(Function() room.SetPlayerCollisionsAsync(playerCollisions.Checked))
+            Return
+        End If
         If sender Is stationaryDq Then
             Await Command(Function() room.SetStationaryDqAsync(stationaryDq.Checked))
             Return

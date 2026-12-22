@@ -27,7 +27,7 @@ public sealed partial class Shell
         bool refreshing;
 
         public Lobby(Shell shell,CommandButton[] commands,ComboBox tracks,ComboBox cars,
-            ComboBox drivers,ComboBox laps,Flag stationaryDq,Flag[] options,Action<string> post) {
+            ComboBox drivers,ComboBox laps,Flag[] rules,Flag[] options,Action<string> post) {
             var root=new StackPanel { MaxWidth=1280 };
             var header=new DockPanel {Margin=new Thickness(0,0,0,10)};
             foreach(var command in commands) {
@@ -48,9 +48,11 @@ public sealed partial class Shell
             stage=shell.Hint("");
             stage.Name="DirectStageDistance";
             Add(setup,circuit,stage);
-            var rule=Row();
-            Add(rule,stationaryDq,shell.NewMark(stationaryDq.Name));
-            Add(setup,rule);
+            foreach(var rule in rules) {
+                var row=Row();
+                Add(row,rule,shell.NewMark(rule.Name));
+                Add(setup,row);
+            }
             shell.Field(setup,"Your car",cars);
             var flags=new WrapPanel();
             foreach(var flag in options) {

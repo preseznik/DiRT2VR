@@ -16,6 +16,7 @@ public enum LayoutAgreement { Pending, Matching, Different }
 public sealed record Grid(int Track, Player[] Drivers, int Revision, DirectLayout? Layout, int Laps, int CarRevision)
 {
     public const int Limit = 8;
+    public bool PlayerCollisions { get; init; } = true;
     public bool StationaryDq { get; init; }
     public Grid(int Track, Player Host, Player? Guest, int Revision = 0, DirectLayout? Layout = null,
         LayoutAgreement Agreement = LayoutAgreement.Pending, int Laps = 3, int CarRevision = 0,
@@ -25,9 +26,10 @@ public sealed record Grid(int Track, Player[] Drivers, int Revision, DirectLayou
                 LayoutAgreement.Matching=>true, LayoutAgreement.Different=>false, _=>null } }],Revision,Layout,Laps,CarRevision) {}
 
     public bool Equals(Grid? other) => other!=null && Track==other.Track && Revision==other.Revision &&
-        Layout==other.Layout && Laps==other.Laps && StationaryDq==other.StationaryDq &&
+        Layout==other.Layout && Laps==other.Laps && PlayerCollisions==other.PlayerCollisions &&
+        StationaryDq==other.StationaryDq &&
         CarRevision==other.CarRevision && Drivers.SequenceEqual(other.Drivers);
-    public override int GetHashCode() => HashCode.Combine(Track,Revision,Layout,Laps,CarRevision,StationaryDq);
+    public override int GetHashCode() => HashCode.Combine(Track,Revision,Layout,Laps,CarRevision,PlayerCollisions,StationaryDq);
     [JsonIgnore] public Player Host => Drivers[0];
     [JsonIgnore] internal Player? Guest => Drivers.ElementAtOrDefault(1);
     [JsonIgnore] internal bool? HostCarsMatch => Host.CarsMatch;
