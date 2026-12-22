@@ -52,6 +52,23 @@ async function fixture() {
   return {env,db,pub,token,send,signed,register,list,join};
 }
 
+test("legacy and versioned rooms are visible together, with versions on code lookup", async () => {
+  const {send,list} = await fixture();
+  const versioned = {...room, Build:"D".repeat(64), LauncherVersion:"0.19.10", CodeId:"E".repeat(64), Locked:true};
+  assert.equal((await send("PUT",room)).status,200);
+  assert.equal((await send("PUT",versioned,"b","192.0.2.2")).status,200);
+  const rooms = await list();
+  assert.equal(rooms.length,2);
+  assert.equal(rooms.find(r=>r.Build===room.Build).LauncherVersion,undefined);
+  assert.equal(rooms.find(r=>r.Build===versioned.Build).LauncherVersion,"0.19.10");
+  assert.ok(rooms.every(r=>!("CodeId" in r)));
+  const lookup = await send("GET",undefined,"a",undefined,"/v1/rooms/code/"+versioned.CodeId);
+  assert.equal((await lookup.json()).LauncherVersion,"0.19.10");
+  for (const bad of [12,"1.2","0.1.2 test","1.2.3\n","1.2.0003","1.2.1234567"]) {
+    assert.equal((await send("PUT",{...room,LauncherVersion:bad})).status,400);
+  }
+});
+
 test("a valid signature from another installation cannot use a copied token", async () => {
   const {env,token,send} = await fixture();
   const other = await fixture();

@@ -103,7 +103,7 @@ Public Class DirectLobbyForm
         NewFeatures.MarkIfNew(connect, internet)
         connect.Controls.AddRange({capacity, leaveRoom, saveLogs})
         roomLayout.Controls.Add(connect, 0, 0)
-        servers = New DirectServers(context, address)
+        servers = New DirectServers(context, address, packageRoot)
         online = Row(refreshOnline, onlineStatus)
         Dim joinPage As New TabPage("JOIN") With {.AutoScroll = True}
         Dim hostPage As New TabPage("HOST") With {.AutoScroll = True}
@@ -134,8 +134,8 @@ Public Class DirectLobbyForm
         roomLayout.Controls.Add(connection, 0, 1)
         Dim updateAccess As Action = Sub()
             Dim useInternet = internet.Checked
-            Dim locked = useInternet AndAlso If(SelectedListing()?.Locked, False)
-            join.Enabled = room Is Nothing AndAlso (Not useInternet OrElse SelectedListing() IsNot Nothing)
+            Dim locked = useInternet AndAlso CanJoinListing() AndAlso If(SelectedListing()?.Locked, False)
+            join.Enabled = room Is Nothing AndAlso CanJoinListing()
             joinFields.Exclude(servers, useInternet)
             joinFields.Exclude(servers.found, useInternet)
             joinFields.Exclude(rooms, Not useInternet)
@@ -148,10 +148,12 @@ Public Class DirectLobbyForm
             password.Clear()
         End Sub
         AddHandler rooms.SelectedIndexChanged, Sub() updateAccess()
+        AddHandler address.TextChanged, Sub() join.Enabled = room Is Nothing AndAlso CanJoinListing()
+        AddHandler servers.SearchCompleted, Sub() join.Enabled = room Is Nothing AndAlso CanJoinListing()
         AddHandler internet.CheckedChanged, Sub()
                                                 updateAccess()
                                                 hostPassword.Clear()
-                                                If room Is Nothing Then status.Text = If(internet.Checked, "Refresh to find compatible rooms. Use a unique game password for protected rooms.", "Choose a LAN host or enter a private address.")
+                                                If room Is Nothing Then status.Text = If(internet.Checked, "Refresh to find rooms. Use a unique game password for protected rooms.", "Choose a LAN host or enter a private address.")
                                             End Sub
         updateAccess()
         AddHandler refreshOnline.Click, Async Sub() Await FindInternetRooms()
@@ -308,7 +310,7 @@ Public Class DirectLobbyForm
             Dim layoutReady = connected AndAlso editable AndAlso Not checking AndAlso room.SetupReady AndAlso room.Grid.CanStart
             retrySetup.Visible = connected AndAlso room.CanRetrySetup
             host.Enabled = room Is Nothing
-            join.Enabled = host.Enabled AndAlso (Not internet.Checked OrElse SelectedListing() IsNot Nothing)
+            join.Enabled = host.Enabled AndAlso CanJoinListing()
             internet.Enabled = host.Enabled
             Dim connection = DirectCast(access.Parent, VerticalStack)
             connection.Exclude(access, room IsNot Nothing)
@@ -453,6 +455,11 @@ Public Class DirectLobbyForm
     Private Function SelectedListing() As InternetListing
         Return If(rooms.SelectedItems.Count = 1, DirectCast(rooms.SelectedItems(0).Tag, InternetListing), Nothing)
     End Function
+    Private Function CanJoinListing() As Boolean
+        If Not internet.Checked Then Return servers.CanJoin()
+        Dim selected = SelectedListing()
+        Return selected IsNot Nothing AndAlso selected.VersionRequirement Is Nothing
+    End Function
     Private Async Function FindInternetRooms() As Task
         If room IsNot Nothing OrElse Not internet.Checked OrElse Not refreshOnline.Enabled Then Return
         refreshOnline.Enabled = False
@@ -464,12 +471,11 @@ Public Class DirectLobbyForm
             If IsDisposed OrElse room IsNot Nothing Then Return
             For Each item In results
                 Dim state = If(item.Racing, If(item.Live, "Mid-race", "Racing"), "Lobby") & If(item.Locked, " · Password", " · Open")
-                Dim row As New ListViewItem({item.Name, item.Track, $"{item.Players}/{item.Capacity}", state}) With {
-                    .Tag = item, .ToolTipText = item.ToString()}
+                Dim row = DirectServers.LobbyRow(item, item.Name, item.Track, $"{item.Players}/{item.Capacity}", state, item.VersionRequirement)
                 rooms.Items.Add(row)
-                row.Selected = item.Id = prior OrElse (prior Is Nothing AndAlso results.Length = 1)
+                row.Selected = item.VersionRequirement Is Nothing AndAlso (item.Id = prior OrElse (prior Is Nothing AndAlso results.Length = 1))
             Next
-            onlineStatus.Text = If(results.Length = 0, "No compatible rooms.", $"{results.Length} found.")
+            onlineStatus.Text = If(results.Length = 0, "No open rooms found.", $"{results.Length} found.")
         Catch ex As Exception
             If Not IsDisposed AndAlso room Is Nothing Then
                 onlineStatus.Text = "Directory unavailable. Try again later."
@@ -481,6 +487,7 @@ Public Class DirectLobbyForm
     End Function
     Private Async Function OpenRoom(asHost As Boolean, Optional viaCode As Boolean = False) As Task
         If room IsNot Nothing Then Return
+        If Not asHost AndAlso Not viaCode AndAlso Not CanJoinListing() Then Return
         If viaCode AndAlso String.IsNullOrWhiteSpace(roomCode.Text) Then
             status.Text = "Enter the 12-character Internet room code." : Return
         End If
@@ -494,6 +501,7 @@ Public Class DirectLobbyForm
             RaiseEvent BeforeConnect()
             room = New DirectRoom(asHost, stockRoot, context.UserRoot, playerName.Text.Trim(), packageRoot,
                                   AddressOf ConfirmRoundAsync, context.GameRoot) With {
+                                      .LauncherVersion = BuildInfo.Version,
                                       .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.Checked,
                                       .Internet = internet.Checked OrElse viaCode,
                                       .Password = If(viaCode OrElse Not internet.Checked, "", If(asHost, hostPassword.Text, password.Text)),

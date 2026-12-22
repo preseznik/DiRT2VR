@@ -10,6 +10,12 @@ function listing(input) {
       Capacity < 2 || Capacity > 8 || Players >= Capacity ||
       typeof Racing !== "boolean" || typeof Live !== "boolean") return null;
   const result = {Name, Track, Build, Certificate, Players, Capacity, Racing, Live};
+  // Display only. Older hosts advertise just the build fingerprint.
+  if (input.LauncherVersion != null) {
+    if (typeof input.LauncherVersion !== "string" ||
+        !/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/.test(input.LauncherVersion)) return null;
+    result.LauncherVersion = input.LauncherVersion;
+  }
   if (input.CodeId !== undefined || input.Locked !== undefined) {
     if (!hash(input.CodeId) || typeof input.Locked !== "boolean") return null;
     result.Locked = input.Locked;

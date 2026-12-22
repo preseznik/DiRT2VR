@@ -8,16 +8,20 @@ namespace DiRT2VR.Multiplayer;
 
 public sealed record InternetListing(string Id, string Name, string Track, string Build, string Certificate,
     int Players, int Capacity, bool Racing, bool Live, string? Region = null, int? EdgePing = null,
-    bool Locked = false, string? CodeId = null)
+    bool Locked = false, string? CodeId = null, string? LauncherVersion = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? VersionRequirement { get; internal init; }
     internal static bool ValidName(string? s,int limit) => LobbyConnection.ValidText(s,limit) &&
         !s!.Contains('<') && !s.Contains('>') && !System.Text.RegularExpressions.Regex.IsMatch(s,@"\p{C}");
     internal bool Valid => Id is {Length:32} && Id.All(char.IsAsciiHexDigit) &&
+        Build is {Length:64} && Build.All(char.IsAsciiHexDigit) &&
         Certificate is {Length:64} && Certificate.All(char.IsAsciiHexDigit) &&
         ValidName(Name,32) && ValidName(Track,96) && Capacity is >=2 and <=Grid.Limit && Players>=1 && Players<Capacity &&
         (Region==null || Region is "EU" or "US" or "NA" or "SA" or "AS" or "AF" or "OC" or "AN");
     public override string ToString() => $"{Players}/{Capacity} · {Name} · {Track}" +
-        (Locked ? " · Password" : "") + (Racing ? " · Racing" : "") + (Live ? " · Mid-race" : "") + (Region==null ? "" : $" · {Region}");
+        (Locked ? " · Password" : "") + (Racing ? " · Racing" : "") + (Live ? " · Mid-race" : "") + (Region==null ? "" : $" · {Region}") +
+        (VersionRequirement==null ? "" : $" · {VersionRequirement}");
 }
 
 // The only public endpoint is resolved on Join. Hosts choose Internet mode separately
@@ -48,8 +52,7 @@ public static class InternetRooms
         try {
             var data=await session.Send(HttpMethod.Get,$"{Rooms}/code/{CodeId(code)}",cancel);
             var room=JsonSerializer.Deserialize<InternetListing>(data);
-            if (room is not { Valid:true } || room.Build!=build) throw new IOException("This room needs a different launcher build.");
-            return room;
+            return RequireCompatible(room,build);
         }
         catch (HttpRequestException e) when (e.StatusCode==HttpStatusCode.NotFound) {
             throw new IOException("Check the room code. The lobby may be closed or full.",e);
@@ -63,13 +66,23 @@ public static class InternetRooms
     {
         var data=await session.Send(HttpMethod.Get,Rooms,cancel);
         var rows=JsonSerializer.Deserialize<InternetListing[]>(data) ?? [];
-        return rows.Take(128).Where(r=>r is {Valid:true} && r.Build==build).ToArray();
+        return rows.Take(128).Where(r=>r is {Valid:true}).Select(r=>r with {
+            VersionRequirement=LobbyVersions.Requirement(build,r.Build,r.LauncherVersion)
+        }).ToArray();
+    }
+
+    internal static InternetListing RequireCompatible(InternetListing? room,string build)
+    {
+        if (room is not {Valid:true}) throw new IOException("Select a valid Internet lobby.");
+        if (LobbyVersions.Requirement(build,room.Build,room.LauncherVersion) is { } requirement)
+            throw new IOException($"Incompatible lobby. {requirement}. Use the host’s Experimental package.");
+        return room;
     }
 
     sealed record Target(string Address,string Certificate);
     internal static async Task<IPAddress> Resolve(DirectorySession session,InternetListing room,CancellationToken cancel)
     {
-        if (!room.Valid) throw new IOException("Invalid Internet lobby.");
+        if (!room.Valid || room.VersionRequirement!=null) throw new IOException("Invalid or incompatible Internet lobby.");
         var response=await session.Send(HttpMethod.Get,$"{Rooms}/{room.Id}",cancel);
         var target=JsonSerializer.Deserialize<Target>(response);
         if (target?.Certificate!=room.Certificate || !IPAddress.TryParse(target.Address,out var ip) ||

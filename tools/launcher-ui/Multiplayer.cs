@@ -125,12 +125,20 @@ public sealed partial class Shell
         void Describe() {
             bool online=internet.IsOn;
             var selected=servers.SelectedData as InternetListing;
-            Show(passwordArea,online && selected?.Locked==true);
-            joinButton.IsEnabled=!online || selected!=null;
-            summary.Text=online ? (selected?.Locked==true ? "Enter the lobby password below." :
-                servers.Items.Count>0 ? $"{servers.Items.Count} available" : "") : feedback.Text;
+            bool joinable=online ? selected is {VersionRequirement:null} : DiscoveredLobby.CanJoin(found,ip.Text);
+            Show(passwordArea,online && joinable && selected?.Locked==true);
+            joinButton.IsEnabled=joinable;
+            summary.Text=online ? (joinable && selected?.Locked==true ? "Enter the lobby password below." :
+                servers.Items.Count>0 ? $"{servers.Items.Count} found" : "") : feedback.Text;
             empty.Text=search.Text.Length>0?"No matching lobbies.":online?"Refresh to find Internet lobbies.":"Refresh to find LAN lobbies, or enter a host address below.";
             Show(empty,servers.Items.Count==0);
+        }
+        void SetCompatibility(ListBoxItem row,string? requirement) {
+            if(requirement==null)return;
+            row.IsEnabled=false;
+            row.Opacity=0.64;
+            row.ToolTip=requirement;
+            ToolTipService.SetShowOnDisabled(row,true);
         }
         void ReloadServers() {
             var previous=servers.SelectedData;
@@ -141,18 +149,21 @@ public sealed partial class Shell
                 foreach(var room in rooms) {
                     if(!room.ToString().Contains(filter,StringComparison.OrdinalIgnoreCase))continue;
                     var row=servers.AddRow(room,room.Name,room.Track,$"{room.Players}/{room.Capacity}",
-                        room.Racing ? room.Live?"Mid-race":"Racing" : "Lobby",room.Locked?"Password":"Open",room.Region??"—");
-                    if(previous is InternetListing old && old.Id==room.Id)row.IsSelected=true;
+                        room.VersionRequirement ?? (room.Racing ? room.Live?"Mid-race":"Racing" : "Lobby"),room.Locked?"Password":"Open",room.Region??"—");
+                    SetCompatibility(row,room.VersionRequirement);
+                    if(row.IsEnabled && previous is InternetListing old && old.Id==room.Id)row.IsSelected=true;
                 }
             } else {
                 headers.Content=TableList.Cells("Host","LAN address","Drivers","Status");
                 foreach(var host in found) {
                     if(!host.ToString().Contains(filter,StringComparison.OrdinalIgnoreCase))continue;
-                    var row=servers.AddRow(host,host.Name,host.Address.ToString(),$"{host.Players}/{host.Capacity}",host.Racing?"Racing":"Lobby");
-                    if(host.Address.ToString()==ip.Text.Trim())row.IsSelected=true;
+                    var row=servers.AddRow(host,host.Name,host.Address.ToString(),$"{host.Players}/{host.Capacity}",host.VersionRequirement ?? (host.Racing?"Racing":"Lobby"));
+                    SetCompatibility(row,host.VersionRequirement);
+                    if(row.IsEnabled && host.Address.ToString()==ip.Text.Trim())row.IsSelected=true;
                 }
             }
-            if(servers.Items.Count==1 && previous==null && (internet.IsOn || string.IsNullOrWhiteSpace(ip.Text)))
+            if(servers.Items.Count==1 && servers.Items[0] is ListBoxItem {IsEnabled:true} &&
+               previous==null && (internet.IsOn || string.IsNullOrWhiteSpace(ip.Text)))
                 servers.SelectedIndex=0;
             Describe();
         }
@@ -160,6 +171,7 @@ public sealed partial class Shell
         ip.TextChanged+=(_,_)=>{
             if(servers.SelectedData is DiscoveredLobby local && local.Address.ToString()!=ip.Text.Trim())
                 servers.SelectedIndex=-1;
+            Describe();
         };
         servers.SelectionChanged+=(_,_)=>{
             password.Clear();

@@ -6,6 +6,10 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.11 — 2026-12-22 — Experimental
+
+- Both launchers now show incompatible Direct lobbies in grey on LAN and Internet. The lobby status shows the host’s required version when available, and joining stays disabled until the builds match.
+
 ## 0.19.10 — 2026-12-21 — Experimental
 
 - Fixed Direct multiplayer being disabled when CUSTOM tracks or cars were enabled in Race setup. Modern and Classic now keep those choices separate from the lobby.

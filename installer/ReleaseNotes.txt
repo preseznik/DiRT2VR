@@ -1,8 +1,9 @@
-DiRT2VR 0.19.10 — Experimental
+DiRT2VR 0.19.11 — Experimental
 
 LATEST CHANGES (since 0.19.8 Experimental)
 
-- You can leave CUSTOM tracks and cars enabled in Race setup. Direct multiplayer uses the track and cars chosen in the lobby. Install the same Experimental package on every PC.
+- Modern and Classic now show Direct lobbies from other builds on LAN and Internet. Grey rooms require a different build. Check Status for the version you need and use the same Experimental package as the host.
+- You can leave CUSTOM tracks and cars enabled in Race setup. Direct multiplayer uses the track and cars chosen in the lobby.
 - Browse LAN and Internet rooms in a larger list. Modern also lets you filter by host or track.
 - Circuits remember your lap count when you switch to a stage and back. Point-to-point stages run once.
 - Guests only need to mark themselves ready once. The host can force a start with unready guests. Joining a lobby lets the host launch the game on your PC.

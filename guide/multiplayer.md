@@ -40,7 +40,7 @@ Use the same Experimental build on every PC. The previous 0.19.5 test build used
 
 Guests do not need port forwarding. Only join hosts you trust. The host can start the game on your PC even when you haven’t marked yourself ready. Try stock cars on desktop at Shibuya first. Drive three laps, compare lobby results, then start a second event in the same room. Save **race logs** on each PC before the next start if anything goes wrong.
 
-Cloudflare receives the host's public address, player name, track label, driver count, capacity, race state, password requirement, build and certificate fingerprints and a one-way lookup value for the invitation. Browsing uses a Windows signing key for this installation. The public list hides IP addresses. A compatible client can request a host address before admission. The host sees guest addresses. Only play with people you trust.
+Cloudflare receives the host's public address, player name, track label, driver count, capacity, race state, password requirement, launcher version, build and certificate fingerprints and a one-way lookup value for the invitation. Browsing uses a Windows signing key for this installation. The public list hides IP addresses. A compatible client can request a host address before admission. The host sees guest addresses. Only play with people you trust.
 
 The host launcher carries chat and race traffic over encrypted connections. The directory receives no password, room code or gameplay. A listing does not prove that the host is reachable. Rooms can disappear when full, loading or unable to admit another guest. A stale listing expires after three minutes. If the directory goes offline, keep existing connections open. Internet racing between separate networks is still unverified. Host upload speed and connection delays can affect all drivers.
 
@@ -88,7 +88,9 @@ Use **Manage** to install matching custom packs on every PC before opening the l
 
 ### Setup and troubleshooting
 
-**Missing lobby or build mismatch?** Use the same Experimental package on every PC. The LAN browser can show a lobby from a different build, but Direct checks compatibility when you join. The Internet browser hides incompatible lobbies. Room codes still require a compatible build.
+**Grey lobby?** The LAN and Internet lists show open Direct rooms from other builds. Check **Status** for the version you need, install the same Experimental package as the host and refresh the list. If the version is unknown, ask the host which package they use. Entering an IP address or room code still requires a compatible build.
+
+Very early two-player LAN rooms show a version range. Ask the host for their exact version. Hosts on older builds waiting alone may see **Connection closed** when a newer launcher checks their version. The room stays open.
 
 Direct keeps a private cache on each PC so multiplayer changes leave your normal game intact. A first stock race at Battersea with two different cars used about 4 GB in testing. Space depends on the grid and track. Allow about 12 GB if you play many stock combinations, plus space for custom content. After two weeks without a Direct race the launcher removes the cache. Direct uses a snapshot of the selected career. Progress stays in that copy. Allow the launcher and private game on Windows Private networks. Discovery uses UDP 39822, joining uses TCP 39822 and DiRT 2 uses UDP 39001 and 39002.
 

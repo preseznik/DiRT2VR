@@ -85,7 +85,7 @@ Namespace Wpf
             car.Items.AddRange(DirectStockCatalog.Cars.Values.Cast(Of Object)().ToArray())
             car.Items.AddRange(DirectCustomCar.Installed(context.GameRoot).Cast(Of Object)().ToArray())
             track.SelectedItem = DirectStockCatalog.Tracks(143) : car.SelectedItem = DirectStockCatalog.Cars(88)
-            servers = New DirectServers(context, address)
+            servers = New DirectServers(context, address, packageRoot)
             AddHandler copy.Click, Sub()
                                        Try
                                            If Not String.IsNullOrEmpty(room?.RoomCode) Then Clipboard.SetText(room.RoomCode)
@@ -335,7 +335,7 @@ Namespace Wpf
                 Dim results = Await InternetRooms.BrowseAsync(packageRoot, closingDirectory.Token)
                 If IsClosed OrElse room IsNot Nothing Then Return
                 rooms.AddRange(results)
-                status.Text = If(results.Length = 0, "No compatible rooms.", $"{results.Length} found.")
+                status.Text = If(results.Length = 0, "No open rooms found.", $"{results.Length} found.")
             Catch ex As Exception
                 If Not IsClosed AndAlso room Is Nothing Then
                     status.Text = "Directory unavailable. Try again later."
@@ -347,6 +347,9 @@ Namespace Wpf
             If viaCode AndAlso String.IsNullOrWhiteSpace(code) Then
                 status.Text = "Enter the 12-character Internet room code." : Return
             End If
+            If Not asHost AndAlso Not viaCode AndAlso If(internet.IsOn,
+                selected Is Nothing OrElse selected.VersionRequirement IsNot Nothing,
+                Not DiscoveredLobby.CanJoin(servers.found, address.Text)) Then Return
             If internet.IsOn AndAlso asHost Then
                 If Confirm(Me, $"List your name '{playerName.Text.Trim()}', track and driver count on the Internet? Joining players can see your public IP. {If(secret.Length = 0, "Anyone can join this open lobby.", "Players need your password or private room code.")}",
                                    "Host Internet lobby", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) <> MessageBoxResult.Yes Then Return
@@ -357,6 +360,7 @@ Namespace Wpf
                 RaiseEvent BeforeConnect()
                 room = New DirectRoom(asHost, stockRoot, context.UserRoot, playerName.Text.Trim(), packageRoot,
                                       AddressOf ConfirmRoundAsync, context.GameRoot) With {
+                                          .LauncherVersion = BuildInfo.Version,
                                           .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.IsOn,
                                           .Internet = internet.IsOn OrElse viaCode,
                                           .Password = If(viaCode OrElse Not internet.IsOn, "", secret),
@@ -451,6 +455,7 @@ Namespace Wpf
     End Class
 
     Friend Class DirectServers
+        Private ReadOnly packageRoot As String
         Private ReadOnly entry As TextBox
         Private ReadOnly directoryName As String
         Friend ReadOnly favorites As New ComboBox With {.Name = "DirectFavorites", .Width = 145}
@@ -459,7 +464,8 @@ Namespace Wpf
         Friend ReadOnly feedback As New Label With {.Name = "DirectDiscoveryStatus"}
         Private ReadOnly closing As New CancellationTokenSource()
 
-        Public Sub New(context As InstallContext, address As TextBox)
+        Public Sub New(context As InstallContext, address As TextBox, package As String)
+            packageRoot = package
             entry = address
             directoryName = Path.Combine(context.UserRoot, "direct-servers")
             Try
@@ -523,7 +529,7 @@ Namespace Wpf
             searching = True
             feedback.Text = "Searching…"
             Try
-                Dim hosts = Await DirectDiscovery.FindAsync(LanBrowser.Targets().Select(Function(target) target.Address), closing.Token)
+                Dim hosts = Await DirectDiscovery.FindAsync(LanBrowser.Targets().Select(Function(target) target.Address), closing.Token, packageRoot)
                 If closing.IsCancellationRequested Then Return
                 found.Clear()
                 found.AddRange(hosts)

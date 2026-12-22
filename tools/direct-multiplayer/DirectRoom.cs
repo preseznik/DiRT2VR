@@ -76,6 +76,7 @@ public sealed partial class DirectRoom : IDisposable
     }
     public string? LastRunDirectory => race?.RunDirectory ?? previousRunDirectory;
     public string Status { get; private set; } = "";
+    public string? LauncherVersion { get; init; }
     public event Action? Changed;
     public event Action<string>? Chat;
     public event Action? LocalGameClosed;
@@ -112,16 +113,16 @@ public sealed partial class DirectRoom : IDisposable
                 SetStatus(Internet ? (Password.Length==0 ? "Open Internet lobby." : "Password-protected Internet lobby.") :
                     "Waiting for players. Host IP: "+string.Join(", ",Dns.GetHostAddresses(Dns.GetHostName()).Where(LobbyConnection.IsPrivate)));
                 Advertise();
+                var build=InternetRooms.Build(identity);
                 if (internet!=null) {
-                    var build=InternetRooms.Build(identity);
                     listing=InternetRooms.Maintain(InternetRooms.Shared,()=> {
                         if (advertised is not { } ad || ad.Players>=ad.Capacity) return null;
                         var track=Grid.Layout!=null ? "Custom circuit" : DirectStockCatalog.Tracks.GetValueOrDefault(Grid.Track)?.Name;
                         return new("",name,InternetListing.ValidName(track,96) ? track! : "Direct",build,internet.Pin,
                             ad.Players,ad.Capacity,ad.Racing,LiveEntryEnabled && DirectLiveEntry.Supports(Grid),
-                            Locked:Password.Length!=0,CodeId:InternetRooms.CodeId(internet.Code));
+                            Locked:Password.Length!=0,CodeId:InternetRooms.CodeId(internet.Code),LauncherVersion:LauncherVersion);
                     },s=>{DirectoryStatus=s; Changed?.Invoke();},stop.Token);
-                } else _=DirectDiscovery.AdvertiseAsync(name,()=>advertised,stop.Token);
+                } else _=DirectDiscovery.AdvertiseAsync(name,()=>advertised,stop.Token,build,LauncherVersion);
                 _=CheckSetupAsync();
                 while (!stop.IsCancellationRequested)
                 {
@@ -136,8 +137,8 @@ public sealed partial class DirectRoom : IDisposable
                     var build=InternetRooms.Build(identity);
                     var code=address.Length==0 ? null : InternetTransport.NormalizeCode(address);
                     SetStatus(code==null ? "Looking up the selected Internet lobby…" : "Looking up room code…");
-                    var room=code==null ? SelectedRoom : await InternetRooms.ByCode(InternetRooms.Shared,build,code,stop.Token);
-                    if (room is not {Valid:true} || room.Build!=build) throw new IOException("Select a compatible Internet lobby.");
+                    var room=code==null ? InternetRooms.RequireCompatible(SelectedRoom,build) :
+                        await InternetRooms.ByCode(InternetRooms.Shared,build,code,stop.Token);
                     if (code==null && room.Locked && Password.Length==0) throw new IOException("Enter the lobby password.");
                     internet=new InternetTransport(room.Certificate,code,password:room.Locked ? Password : "");
                     ip=await InternetRooms.Resolve(InternetRooms.Shared,room,stop.Token);
@@ -280,7 +281,7 @@ public sealed partial class DirectRoom : IDisposable
                     SetStatus("Lost connection to the host. "+failure);
                 }
             }
-            else if (!disposed && !launching && !Connected && failure!=null && !(IsHost && Internet))
+            else if (!disposed && !launching && !Connected && failure!=null && !(IsHost && (Internet || failure=="Connection closed.")))
                 SetStatus(Internet && failure=="Connection closed." ? "Host closed the connection. Refresh the list." : failure);
         }
     }
