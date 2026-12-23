@@ -1,16 +1,24 @@
-DiRT2VR 0.19.12 — Experimental
+DiRT2VR 0.19.13 — Experimental
 
-LATEST CHANGES (since 0.19.11 Experimental)
+WHEEL ROTATION (since 0.19.12 Experimental)
 
-- Hosts can turn off Player collisions for a non-contact race. The option starts on in each new Direct lobby. Everyone can see the host's choice.
-- The in-game leaderboard now shows each driver's Direct lobby name instead of “Stage1Direct”. Long names are shortened on the HUD. The lobby and race results keep your full name.
+In Modern and Classic, open Controls → Driving → Configure driving controls… → Wheel rotation….
 
-Use the same Experimental package on every PC.
+- Physical wheel rotation is the lock-to-lock setting in your wheel software (SEN on Fanatec).
+- In-game steering range shows how far you turn for full lock, with cockpit matching on or off. With a 900° wheel and a 360° in-game range, the car reaches full lock at 180° left or right.
+- Match cockpit wheel 1:1 (hide driver) lets the cockpit wheel follow yours past full steering lock. Leave it off to keep the driver's hands visible.
+
+Choose Apply, then Save driving controls and relaunch. For Direct multiplayer, use the same Experimental build on every PC.
 
 ============================================================
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.12 — Experimental
+
+- Hosts can turn off Player collisions for a non-contact race. The option starts on in each new Direct lobby. Everyone can see the host's choice.
+- The in-game leaderboard now shows each driver's Direct lobby name instead of “Stage1Direct”. Long names are shortened on the HUD. The lobby and race results keep your full name.
 
 0.19.11 — Experimental
 
