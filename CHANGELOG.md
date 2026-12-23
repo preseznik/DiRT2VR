@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- The **Wheel rotation** dialog now puts both steering sliders together and explains that **In-game steering range** works with **Match cockpit wheel 1:1 (hide driver)** on or off. It shows how far to turn left or right for full lock in both Modern and Classic.
+
 ## 0.19.12 — 2026-12-22 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.12)

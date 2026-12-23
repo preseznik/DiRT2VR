@@ -30,9 +30,9 @@ To change just one action, select it and choose **Bind keyboard…** or **Bind d
 
 Enable **Use launcher driving bindings**, bind **Steer Left** and **Steer Right** to opposite directions of the same wheel axis, then open **Wheel rotation…**.
 
-- Set **Your wheel's rotation** to the lock-to-lock range in your wheel software or the **SEN** setting on a Fanatec wheelbase.
-- Turn on **Match cockpit wheel 1:1 (hide driver)** to see the wheel turn with your hands in VR or desktop DX11 cockpit view. A 900° wheel has 450° of travel each way. The driver is hidden in this view because the hands have a limited animation range. Matching is off by default. It leaves handling and force feedback alone.
-- **Steering rotation in DiRT 2** sets how far you turn for full steering lock. Leave it unchanged to keep your current steering response. With a 900° wheel and 540° in DiRT 2, the car reaches full lock at 270° either way and the matched cockpit wheel can keep turning to 450°.
+- Set **Physical wheel rotation** to the lock-to-lock range in your wheel software or the **SEN** setting on a Fanatec wheelbase.
+- **In-game steering range** sets how far you turn your physical wheel to reach full steering lock, with cockpit matching on or off. For example, with a 900° physical wheel and a 360° in-game range, the car reaches full lock at 180° left or right.
+- **Match cockpit wheel 1:1 (hide driver)** makes the cockpit wheel follow your physical wheel even past full steering lock in VR and desktop DX11 cockpit view. In the 900° example, the matched cockpit wheel can turn to 450° left or right. Turning matching on hides the driver and hands while keeping steering response and force feedback the same. Leave it off to keep the original driver and wheel animation.
 
 Choose **Apply**, then **Save driving controls** and relaunch. Presets keep both settings. If the bound wheel is unavailable, the game keeps its own animation. Physical wheel testing is still pending.
 

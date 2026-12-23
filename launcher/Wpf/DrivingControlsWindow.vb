@@ -213,15 +213,15 @@ Namespace Wpf
             Dim wheel As New Modern.ValueSlider("WheelRotationHardware", DrivingControls.MinimumWheelRotation, DrivingControls.MaximumWheelRotation, wheelValue, "°") With {.Width = 470}
             Dim match As New CheckBox With {.Name = "MatchCockpitWheel", .Text = "Match cockpit wheel 1:1 (hide driver)",
                 .IsOn = settings.MatchCockpitWheel, .IsEnabled = enabledBox.IsOn AndAlso settings.CockpitWheelSource() IsNot Nothing}
-            Dim matchRow As New WrapPanel
+            Dim matchRow As New WrapPanel With {.Margin = New Thickness(0, 10, 0, 0)}
             matchRow.Children.Add(match)
             Mark(matchRow, match)
-            Dim matchNote = "The cockpit wheel turns with yours even past full steering lock. The driver is hidden in this view. Steering sensitivity stays the same."
+            Dim matchNote = "When on, the cockpit wheel follows yours past full lock and the driver is hidden."
             If Not match.IsEnabled Then matchNote = If(enabledBox.IsOn, "Bind Steer Left and Steer Right to opposite halves of the same wheel axis to enable matching.", "Turn on Use launcher driving bindings to enable matching.")
             Dim game As New Modern.ValueSlider("WheelRotationGame", 90, wheelValue, gameValue, "°") With {.Width = 470}
             Dim result As New Label
             Dim errorLabel As New Label
-            Dim show = Sub() result.Text = $"Full steering lock at {game.Value}° lock to lock: {Math.Round(CDec(game.Value) / wheel.Value, 2):P0} of your wheel's travel (Steer Left/Right saturation)."
+            Dim show = Sub() result.Text = $"About {game.Value / 2D:0.#}° left or right for full lock ({Math.Round(CDec(game.Value) / wheel.Value, 2):P0} of wheel travel). Works with cockpit matching on or off."
             AddHandler wheel.ValueChanged, Sub()
                                                game.Maximum = wheel.Value
                                                show()
@@ -244,10 +244,10 @@ Namespace Wpf
                                         End Try
                                     End Sub
             panel.Children.AddRange({New Label With {.Text = "Wheel: " & device},
-                New Label With {.Text = "Your wheel's rotation, lock to lock"}, wheel,
-                New Label With {.Text = note}, matchRow,
-                New Label With {.Text = matchNote},
-                New Label With {.Text = "Steering rotation in DiRT 2, lock to lock"}, game, result, errorLabel})
+                New Label With {.Text = "Physical wheel rotation (lock to lock)"}, wheel,
+                New Label With {.Text = note},
+                New Label With {.Text = "In-game steering range (lock to lock)", .Margin = New Thickness(0, 10, 0, 0)}, game, result,
+                matchRow, New Label With {.Text = matchNote}, errorLabel})
             dialog.Layout("Wheel rotation", 610, 470, panel, apply, New Button With {.Text = "Cancel", .IsCancel = True})
             If Not dialog.Prompt(Me) Then Return
             RefreshRows("Steer Left")

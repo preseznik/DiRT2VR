@@ -231,12 +231,12 @@ Public Class DrivingControlsForm
             Dim matchRow As New FlowLayoutPanel With {.AutoSize = True, .WrapContents = False, .Margin = New Padding(0, 8, 0, 0)}
             matchRow.Controls.Add(match)
             If NewFeatures.IsNew(match.Name) Then matchRow.Controls.Add(New NewMark With {.Anchor = AnchorStyles.Left})
-            Dim matchNote = "The cockpit wheel turns with yours even past full steering lock. The driver is hidden in this view. Steering sensitivity stays the same."
+            Dim matchNote = "When on, the cockpit wheel follows yours past full lock and the driver is hidden."
             If Not match.Enabled Then matchNote = If(enabledBox.Checked, "Bind Steer Left and Steer Right to opposite halves of the same wheel axis to enable matching.", "Turn on Use launcher driving bindings to enable matching.")
             Dim game As New ValueSlider("WheelRotationGame", 90, wheelValue, gameValue, "°") With {.Width = 470}
             Dim result As New Label With {.AutoSize = True, .MaximumSize = New Size(470, 0), .Margin = New Padding(3, 8, 3, 8)}
             Dim errorLabel As New Label With {.AutoSize = True, .MaximumSize = New Size(470, 0)}
-            Dim show = Sub() result.Text = $"Full steering lock at {game.Value}° lock to lock: {Math.Round(CDec(game.Value) / wheel.Value, 2):P0} of your wheel's travel (Steer Left/Right saturation)."
+            Dim show = Sub() result.Text = $"About {game.Value / 2D:0.#}° left or right for full lock ({Math.Round(CDec(game.Value) / wheel.Value, 2):P0} of wheel travel). Works with cockpit matching on or off."
             AddHandler wheel.ValueChanged, Sub()
                                                game.Maximum = wheel.Value
                                                show()
@@ -259,10 +259,10 @@ Public Class DrivingControlsForm
                                         End Try
                                     End Sub
             panel.Controls.AddRange({New Label With {.Text = "Wheel: " & device, .AutoSize = True, .MaximumSize = New Size(470, 0)},
-                New Label With {.Text = "Your wheel's rotation, lock to lock", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, wheel,
-                New Label With {.Text = note, .AutoSize = True, .MaximumSize = New Size(470, 0)}, matchRow,
+                New Label With {.Text = "Physical wheel rotation (lock to lock)", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, wheel,
+                New Label With {.Text = note, .AutoSize = True, .MaximumSize = New Size(470, 0)},
+                New Label With {.Text = "In-game steering range (lock to lock)", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, game, result, matchRow,
                 New Label With {.Text = matchNote, .AutoSize = True, .MaximumSize = New Size(470, 0)},
-                New Label With {.Text = "Steering rotation in DiRT 2, lock to lock", .AutoSize = True, .Margin = New Padding(3, 10, 3, 0)}, game, result,
                 apply, errorLabel})
             dialog.Controls.Add(panel)
             If dialog.ShowDialog(Me) <> DialogResult.OK Then Return

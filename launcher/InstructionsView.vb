@@ -144,7 +144,7 @@ Controller buttons still reach DiRT 2. Avoid combinations that also trigger driv
 Driving controls
 Xbox preset also fills missing keyboard bindings with the game's default keys, while preserving your custom keyboard assignments. Apply the preset again and save if an earlier preset left keyboard controls blank.
 
-Wheel rotation… requires Steer Left and Steer Right bound to your wheel. Set Your wheel's rotation to the lock-to-lock range in your wheel software (SEN on Fanatec). With launcher driving bindings enabled and both directions on the same axis, Match cockpit wheel 1:1 (hide driver) turns the cockpit wheel with yours and hides the driver in cockpit view. Steering rotation in DiRT 2 sets how far you turn for full steering lock. Leave that slider alone to keep your steering response. Choose Apply, Save driving controls and relaunch.
+Wheel rotation… requires Steer Left and Steer Right bound to your wheel. Set Physical wheel rotation to the lock-to-lock range in your wheel software (SEN on Fanatec). In-game steering range sets how far you turn for full steering lock and works with cockpit matching on or off. With launcher driving bindings enabled and both directions on the same axis, Match cockpit wheel 1:1 (hide driver) lets the cockpit wheel follow yours even past full steering lock and hides the driver. Choose Apply, Save driving controls and relaunch.
 
 Transmission (experimental) uses Automatic, Manual sequential, Manual H-pattern or Manual H-pattern + clutch for your car in every launcher mode, without changing your career's saved setting. + clutch needs a Clutch binding. Use game setting keeps the saved choice; the Ferrari F2004 always uses sequential. Save and relaunch to apply.
 
