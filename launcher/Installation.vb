@@ -178,7 +178,11 @@ Public Module Worker
             Case "prepare-direct-menus", "prepare-direct-menus-movies", "prepare-direct-photo-menus", "prepare-direct-photo-menus-movies", "prepare-photo-menus", "prepare-photo-menus-movies"
                 ' Assets were verified during event preparation; custom-session
                 ' overlays (e.g. Nordschleife progress) are already active here.
-                If replayId IsNot Nothing Then ReplaySession.ReadPrepared(context, replayId, verifyContent:=False)
+                If replayId IsNot Nothing Then
+                    ' The replay's race start is checked against its track, which may be an External layout.
+                    CustomTracks.TrackPacks.DiscoverExternal(context.GameRoot, BuildInfo.Version)
+                    ReplaySession.ReadPrepared(context, replayId, verifyContent:=False)
+                End If
                 Dim directSession = operation.StartsWith("prepare-direct-", StringComparison.Ordinal)
                 Call (New DirectMenus(context)).Prepare(operation.EndsWith("-movies", StringComparison.Ordinal), savedReplay:=replayId IsNot Nothing, recordReplay:=If(directSession, ReplaySession.RecordingEnabled(context), True), directSession:=directSession, photoMode:=operation.Contains("photo", StringComparison.Ordinal))
             Case "recover"

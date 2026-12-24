@@ -108,8 +108,10 @@ Public Class Session
             Dim library As New ReplayLibrary(context)
             Dim replay = library.RequireOwned(library.PathFor(replayId))
             settings.TrackId = replay.Content.TrackId : settings.CarCode = replay.Content.Cars(0)
-            settings.Opponents = replay.EventConfig().Root.Element("track").Elements("car").Sum(Function(c) CInt(c.Attribute("number"))) - 1
-            settings.LaunchMode = If(settings.Opponents = 0, "practice", "race")
+            Dim opponents = CarLiveries.OpponentCount(replay.EventConfig())
+            settings.LaunchMode = If(opponents = 0, "practice", "race")
+            ' A practice drive keeps the saved number, as a live one does: settings allow only one to seven.
+            If opponents > 0 Then settings.Opponents = opponents
             settings.Laps = replay.Laps
             settings.RaceStart = replay.RaceStart
             settings.CarGrade = replay.CarGrade
