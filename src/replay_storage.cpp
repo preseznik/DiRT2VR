@@ -129,6 +129,7 @@ bool ReplayStorageRequested() {
  const auto length=GetEnvironmentVariableW(L"DIRT2VR_REPLAY_DIRECTORY",path,MAX_PATH);
  return length>0 && length<MAX_PATH;
 }
+bool InstallPlaybackStart();
 bool EnableReplayStorage() {
  if(!ReplayStorageRequested())return true;
  wchar_t path[MAX_PATH]{},full[MAX_PATH]{},mode[12]{};
@@ -151,8 +152,9 @@ bool EnableReplayStorage() {
  {constexpr unsigned char bytes[]{0x55,0x8b,0xec,0x83,0xe4,0xf0,0x81,0xec,0x34,0x1,0x0,0x0};if(std::memcmp(base+0x394c20,bytes,sizeof bytes))return false;}
  {constexpr unsigned char bytes[]{0x83,0xec,0x24,0x53,0x55,0x56,0x57,0x8b,0xf9,0x8b,0x8f,0x60};if(std::memcmp(base+0x394e10,bytes,sizeof bytes))return false;}
  {constexpr unsigned char bytes[]{0x83,0xec,0x18,0x53,0x55,0x56,0x57,0x8b,0xf9,0x8b,0x8f,0xe8};if(std::memcmp(base+0x394ef0,bytes,sizeof bytes))return false;}
+ {constexpr unsigned char bytes[]{0x56,0x8b,0xf1,0x8b,0x46,0x1c,0x83,0xf8,0x1,0xf,0x84,0x7c,0x0,0x0,0x0};if(std::memcmp(base+0x92ed90,bytes,sizeof bytes))return false;}
  directory=full;loading=!wcscmp(mode,L"load");configured=true;
- hooksReady=InstallAudioProbe() && InstallSurfaceHooks(loading) && (!loading || (InstallAnimationProbe() && InstallMessageProbe()));
+ hooksReady=InstallAudioProbe() && InstallSurfaceHooks(loading) && (!loading || (InstallAnimationProbe() && InstallMessageProbe() && InstallPlaybackStart()));
  if(!hooksReady)ReportFailure("Saved replay hooks are unavailable for this game build.");
  return hooksReady;
 }
@@ -203,14 +205,28 @@ BOOL CALLBACK CloseReplayWindow(HWND window,LPARAM) {
  if(pid==GetCurrentProcessId() && IsWindowVisible(window))PostMessageW(window,WM_CLOSE,0,0);
  return TRUE;
 }
+void StopPlayback() {
+ playbackFailed=true;
+ ReportFailure("This saved replay can't be played, so the game was closed. If a mod changed this car's cameras after the recording, undo that and try again; otherwise record a new run.");
+ EnumWindows(CloseReplayWindow,0);
+}
 void ReplayStorageUpdate(void(__thiscall* original)(void*,const double*),void* root,const double* dt) {
  if(playbackFailed){EnumWindows(CloseReplayWindow,0);return;}
  if(!archivePlayback){original(root,dt);return;}
  __try {original(root,dt);}
- __except(StorageFault(GetExceptionInformation())) {
-  playbackFailed=true;
-  ReportFailure("This saved replay contains an unsupported native record. Playback was stopped and the game is closing.");
-  EnumWindows(CloseReplayWindow,0);
- }
+ __except(StorageFault(GetExceptionInformation())) {StopPlayback();}
+}
+// Starting playback reads the first frame, outside the update guarded above.
+using StartPlayback=bool(__thiscall*)(void*);
+StartPlayback originalStartPlayback{};
+bool __fastcall PlaybackStart(void* recorder,void*) {
+ if(playbackFailed)return false;
+ if(!archivePlayback)return originalStartPlayback(recorder);
+ __try {return originalStartPlayback(recorder);}
+ __except(StorageFault(GetExceptionInformation())) {StopPlayback();return false;}
+}
+bool InstallPlaybackStart() {
+ auto target=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr))+0x92ed90;
+ return MH_CreateHook(target,reinterpret_cast<void*>(PlaybackStart),reinterpret_cast<void**>(&originalStartPlayback))==MH_OK && EnableRecordedHook(target)==MH_OK;
 }
 }

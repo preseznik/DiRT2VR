@@ -31,7 +31,7 @@ Saved replays
 In Launcher → Replays, switch Record full replays ON before launching Direct practice or Race. It starts OFF, including after updating; changes save immediately and apply on the next launch. OFF skips full-race recording and saving while keeping instant replay, rewind and saved-replay playback available. Normal Launch retains the game's own replays.
 With recording on, Full Replay is available in the finish menu and Save last replay keeps the completed run in the library. Auto-save completed runs starts off; enabling it keeps every completed attempt. Otherwise the latest unsaved run is replaced when another run finishes. Auto-save is unavailable while recording is off.
 Play or Play in VR checks all recorded cars and the track before launch. Files are compressed automatically; Open folder shows their location in this installation's local DiRT2VR user-data directory. Delete removes a selected saved replay. Auto-save has no storage limit. This experimental player only supports recordings made by this installation; Normal Launch recording and replay sharing are not supported yet.
-Some older recordings lack portable particle-effect data. If playback reports an unsupported native record and closes, record a new run with the updated launcher.
+If the launcher says that a saved replay can't be played, check for a mod that changed the car's cameras after the recording and undo it. Some older recordings lack portable particle-effect data; record a new run with the updated launcher.
 
 Saving settings
 Save settings, then launch a new session. Quit the game normally so temporary files are restored. The background manager keeps running if you close the launcher window.
