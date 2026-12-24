@@ -247,7 +247,8 @@ Public Module Worker
             start.ArgumentList.Add(arg)
         Next
         If replayId IsNot Nothing Then
-            ReplaySession.ReadPrepared(context, replayId, verifyContent:=operation <> "prepare-direct-menus" AndAlso operation <> "prepare-direct-menus-movies")
+            ' The menus steps come after the session's own track files are in place: only the first step checks the originals.
+            ReplaySession.ReadPrepared(context, replayId, verifyContent:=Not operation.StartsWith("prepare-direct-", StringComparison.Ordinal))
             start.ArgumentList.Add("--replay-id") : start.ArgumentList.Add(replayId)
         End If
         If workId IsNot Nothing Then
