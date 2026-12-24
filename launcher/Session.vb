@@ -509,6 +509,7 @@ Public Class Session
         Progress("Preparing controls and replay settings…")
         PikesPerformance.Configure(context, start, settings)
         NordschleifeProgress.Configure(start, settings)
+        PackSounds.Configure(start, settings)
         driving.ConfigureProcess(context, start, start.Environment.ContainsKey("DIRT2VR_HEADSET") AndAlso start.Environment("DIRT2VR_HEADSET") = "1")
         FlashbackLaunch.Configure(start, settings)
         SteeringAnimationLaunch.Configure(start, settings)

@@ -8,6 +8,7 @@
 #include "ffb_stop.h"
 #include "rumble.h"
 #include "f04_audio.h"
+#include "pack_sounds.h"
 #include "cockpit_start.h"
 #include "scene_camera.h"
 #include "flashback.h"
@@ -37,6 +38,7 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     if(!EnableBackgroundPlay()) { Log("background play: incompatible process"); return false; }
     if(!EnableDrivingControls()) { Log("driving controls: incompatible process"); return false; }
     if(!EnableLegacyEngineAudio()) { Log("engine audio: incompatible process"); return false; }
+    if(!EnablePackSounds()) Log("pack sounds: unavailable; the track stays without its own sounds");
     if(!EnableTransmission()) { Log("transmission: incompatible process"); return false; }
     // Unlike the overrides above, the game's own FFB default is a safe fallback.
     if(!EnableForceFeedback()) Log("force feedback: keep-on unavailable; game default kept");

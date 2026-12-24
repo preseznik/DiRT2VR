@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Track packs can bring their own sounds:** a custom track pack can now have sounds that belong to a place, such as a fire, a helicopter that circles the track or shells that burst beside the road. The game's own audio plays them in Direct practice, races and replays, on desktop and in VR: they follow your effects volume, get quieter with distance and are silent while the game is paused. Stock tracks and packs without sounds stay as they were. Such a pack needs this launcher version or later. Pack makers: see [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md). Tried in one desktop practice session and one race on a test track, where a recording of the game's sound has the helicopter and the shell bursts at the right place and time. Nobody has heard it in the game yet, and it has not been tried in replays or VR.
+
 ## 0.19.13 — 2026-12-23 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.13)

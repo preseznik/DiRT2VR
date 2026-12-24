@@ -20,6 +20,8 @@ constexpr float kSceneryMotionMarker=-987654.25f;
 // Device and context hooks for desktop sessions, where the trace hooks are not installed; in headset
 // sessions trace.cpp forwards its Map/Unmap/DrawIndexed hooks here instead.
 void AttachSceneryMotion(ID3D11Device* device,ID3D11DeviceContext* context,bool ownDrawHooks);
+// The clock every moving part goes by, in seconds; negative while there is no moving part.
+double SceneryMotionSeconds();
 // Observers for the trace hooks (headset sessions).
 void SceneryMotionMapped(ID3D11Resource* resource,D3D11_MAP mode,const D3D11_MAPPED_SUBRESOURCE* mapped);
 void SceneryMotionUnmapped(ID3D11Resource* resource);

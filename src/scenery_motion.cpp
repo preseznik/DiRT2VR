@@ -174,7 +174,7 @@ void Register(ID3D11Buffer* buffer,const D3D11_BUFFER_DESC& desc,const void* byt
     const int index=int(movers.size());
     if(FAILED(buffer->SetPrivateData(kMoverTag,sizeof index,&index)))return;
     movers.push_back(m);marked.insert(buffer);
-    if(!active.exchange(true)){QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&started);}
+    if(!active){QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&started);active=true;}
     if(movers.size()<=4 || movers.size()%50==0)Log("scenery motion: registered part %d kind=%d stride=%u motion=%d railways=%zu",index,kind,stride,m.motion,railways.size());
 }
 
@@ -260,6 +260,8 @@ void AttachSceneryMotion(ID3D11Device* device,ID3D11DeviceContext* context,bool 
         drawHooks=true;
     });
 }
+
+double SceneryMotionSeconds() { return active ? Seconds() : -1; }
 
 void SceneryMotionMapped(ID3D11Resource* resource,D3D11_MAP mode,const D3D11_MAPPED_SUBRESOURCE* mapped) {
     UINT size{};

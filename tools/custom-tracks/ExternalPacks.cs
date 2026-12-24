@@ -31,7 +31,7 @@ public sealed record ExternalLayout(string Id, string Name, string Folder, strin
     string RaceStart = "grid", ExternalReplacement[]? RaceSession = null,
     int GridMaximumOpponents = 0, ExternalReplacement[]? GridRaceSession = null, ExternalBorrow[]? Borrow = null,
     ExternalRegistration? Registration = null, ExternalSplice[]? Splice = null, ExternalCondition[]? Conditions = null,
-    ExternalReplacement[]? VrSession = null);
+    ExternalReplacement[]? VrSession = null, ExternalSound[]? Sounds = null);
 // VrSession: packed layout files replaced by lighter versions in VR sessions only (desktop keeps the originals).
 // Optional own engine sound: DiRT 2 ramp-engine samples in payload/audio/dictionaries/d2ve_<code>/
 // (NESSamples.dic and <Bank>.wip) played through payload/audio/cars/<code>engine.ini.
@@ -193,6 +193,7 @@ public static class ExternalPacks
                         string asset = SafeFiles.Inside(folder, file.Path);
                         if (!File.Exists(asset) || new FileInfo(asset).Length != file.Bytes) throw new IOException("Missing or incomplete pack file: " + file.Path);
                     }
+                    foreach (var layout in manifest.Layouts) if (layout.Sounds is not null) ExternalSounds.CheckFiles(folder, layout.Sounds);
                     if (kind == "car" && new[] { "cars/", "interiors/" }.Any(prefix => { string target = SafeFiles.Inside(game, prefix + manifest.Car!.Code); return Directory.Exists(target) && SafeFiles.Tree(target).Any(); }))
                         problem = "This car code is already used by an installed car. The external pack cannot replace it.";
                 }
@@ -236,7 +237,7 @@ public static class ExternalPacks
         foreach (var file in m.Files)
         {
             SafeFiles.Relative(file.Path);
-            if (!file.Path.StartsWith("payload/", StringComparison.Ordinal) || !DataExtension(file.Path)) throw new IOException("Only prepared game data is allowed in external payloads.");
+            if (!file.Path.StartsWith("payload/", StringComparison.Ordinal) || !DataExtension(file.Path) && !ExternalSounds.IsFile(file.Path)) throw new IOException("Only prepared game data is allowed in external payloads.");
         }
         if (m.Dependencies is null || m.Dependencies.Length > 512 || m.Dependencies.Any(d => d is null || !SafeFiles.Digest(d.Sha256)) ||
             m.Dependencies.Select(d => d.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != m.Dependencies.Length) throw new IOException("Invalid external dependencies.");
@@ -371,6 +372,7 @@ public static class ExternalPacks
                     used.Add(item.File);
                 }
             }
+            if (layout.Sounds is not null) ExternalSounds.Validate(layout.Sounds, m.Files, used);
             if (layout.Registration is not null)
             {
                 // Registered in the player's own pinned files at launch, never also replaced by a shipped copy.
