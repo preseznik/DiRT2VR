@@ -80,8 +80,10 @@ Public Module BestLapStore
         End Select
     End Function
     Friend Function CompatibleVersion(layoutId As String, saved As String, current As String) As Boolean
-        ' Nordschleife 1.0.1 adds race grids; the timed course and finish line are unchanged.
-        Return saved = current OrElse TrackPacks.Nordschleife.IsLayout(layoutId) AndAlso current = "1.0.1" AndAlso saved = "1.0.0"
+        ' Nordschleife 1.0.1 adds race grids, Polhov Gradec 1.0.1 (an External pack) draws its far hills; the timed courses
+        ' and finish lines are unchanged.
+        Return saved = current OrElse saved = "1.0.0" AndAlso current = "1.0.1" AndAlso
+            (TrackPacks.Nordschleife.IsLayout(layoutId) OrElse layoutId.StartsWith("external-track-polhov-gradec/", StringComparison.Ordinal))
     End Function
     Public Function Best(context As InstallContext, layoutId As String, version As String, Optional customCar As Boolean = False) As BestLapRecord
         Return Load(context, customCar, True).Records.Concat(Load(context, customCar).Records).Where(Function(r) TimedLayout(r.LayoutId) = TimedLayout(layoutId) AndAlso
@@ -95,7 +97,8 @@ Public Module BestLapStore
         Dim bestTime = Best(context, lap.LayoutId, lap.PackVersion, customCar)
         If bestTime IsNot Nothing AndAlso bestTime.Milliseconds <= lap.Milliseconds Then Return personalBest
         Dim history = Load(context, customCar)
-        history.Records.RemoveAll(Function(r) TimedLayout(r.LayoutId) = TimedLayout(lap.LayoutId) AndAlso CompatibleVersion(lap.LayoutId, r.PackVersion, lap.PackVersion) AndAlso r.CarConversionVersion = lap.CarConversionVersion)
+        ' Another version's record stays, for a player who goes back to that version (its replays need it).
+        history.Records.RemoveAll(Function(r) TimedLayout(r.LayoutId) = TimedLayout(lap.LayoutId) AndAlso r.PackVersion = lap.PackVersion AndAlso r.CarConversionVersion = lap.CarConversionVersion)
         history.Records.Add(lap)
         Files.SaveJson(HistoryPath(context, customCar), history)
         Return True
