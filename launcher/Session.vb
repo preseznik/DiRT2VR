@@ -573,7 +573,7 @@ Public Class Session
                 Dim nextProcessCheck = DateTime.MinValue
                 Dim deadline = DateTime.UtcNow.AddSeconds(30)
                 Do
-                    PumpInput()
+                    WindowMessages.HandleWaiting()
                     poll?.Invoke()
                     If DateTime.UtcNow >= nextProcessCheck Then
                         ' Readiness is independent of focus permission and its 30-second expiry.
@@ -644,12 +644,6 @@ Public Class Session
     Private Shared Function ConfirmClassic(request As VrLayerRecoveryRequest) As VrLayerRecoveryChoice
         Return VrLayerRecoveryForm.Confirm(request)
     End Function
-
-    Private Shared Sub PumpInput()
-        Dim frame As New System.Windows.Threading.DispatcherFrame()
-        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, New Action(Sub() frame.Continue = False))
-        System.Windows.Threading.Dispatcher.PushFrame(frame)
-    End Sub
 
     Private Function ProbeRuntime(logFolder As String, runtime As VrRuntimeInfo) As Boolean
         Dim executable = VrPreflight.VerifiedProbe(context.GameRoot)
