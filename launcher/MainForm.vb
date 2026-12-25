@@ -56,6 +56,8 @@ Public Partial Class MainForm
     Private ReadOnly opponents As New ValueSlider("Opponents", 1, 7, 7) With {.AccessibleName = "AI opponents"}
     Private ReadOnly laps As New ValueSlider("Laps", 1, 20, 1) With {.AccessibleName = "Laps"}
     Private ReadOnly borderless As New CheckBox With {.Text = "Borderless fullscreen (desktop only)", .Name = "BorderlessDesktop", .AutoSize = True}
+    Private ReadOnly desktopResolution As ComboBox = Choice("DesktopResolution")
+    Private resolutionChoices As List(Of String)
     Private ReadOnly desktopVSync As New CheckBox With {.Text = "On", .Name = "DesktopVSync", .AutoSize = True}
     Private ReadOnly desktopBloom As New CheckBox With {.Text = "On", .Name = "DesktopBloom", .AutoSize = True}
     Private ReadOnly trackDepthOfField As New CheckBox With {.Text = "On", .Name = "TrackDepthOfField", .AutoSize = True}
@@ -848,6 +850,16 @@ Public Partial Class MainForm
         Dim columns As New ResponsiveColumns() : content.Controls.Add(columns)
         Dim desktop = Section(columns.First, "Desktop")
         borderless.Text = "On" : borderless.Checked = settings.BorderlessDesktop : Field(desktop, "Borderless fullscreen", borderless)
+        Dim offered = DesktopResolutions.Offered(DesktopResolutions.Modes(), DesktopResolutions.Desktop())
+        resolutionChoices = DesktopResolutions.Choices(settings.DesktopResolution, offered)
+        For Each value In resolutionChoices
+            desktopResolution.Items.Add(DesktopResolutions.Label(value, offered))
+        Next
+        desktopResolution.SelectedIndex = resolutionChoices.IndexOf(settings.DesktopResolution)
+        desktopResolution.Enabled = Not borderless.Checked
+        AddHandler borderless.CheckedChanged, Sub() desktopResolution.Enabled = Not borderless.Checked
+        Field(desktop, "Resolution", desktopResolution)
+        Tip(desktopResolution, "The size of the game's picture on your monitor: the window's size when windowed, or the fullscreen mode." & vbCrLf & "Game setting keeps the one chosen in DiRT 2. Borderless fullscreen always uses the desktop resolution. Save and relaunch to apply.")
         desktopVSync.Checked = settings.DesktopVSync : Field(desktop, "VSync", desktopVSync)
         desktopBloom.Checked = settings.DesktopBloom : Field(desktop, "Bloom", desktopBloom)
         desktopAnisotropy.Value = Array.IndexOf(AnisotropicFiltering.Levels, settings.DesktopAnisotropy)
@@ -971,7 +983,7 @@ Public Partial Class MainForm
         sound.Controls.Add(headSoundHint)
         Dim defaults As New Button With {.Text = "Restore defaults", .Name = "GraphicsDefaults", .AutoSize = True}
         AddHandler defaults.Click, Sub()
-                                       borderless.Checked = False : desktopVSync.Checked = True
+                                       borderless.Checked = False : desktopResolution.SelectedIndex = 0 : desktopVSync.Checked = True
                                        desktopBloom.Checked = True : vrBloom.Checked = True
                                        trackDepthOfField.Checked = True
                                        desktopAnisotropy.Value = 0 : vrAnisotropy.Value = 0
@@ -1305,6 +1317,7 @@ Public Partial Class MainForm
         settings.SkipIntroduction = skipIntroduction.Checked
         settings.SkipStartupMovies = skipStartupMovies.Checked
         settings.BorderlessDesktop = borderless.Checked
+        settings.DesktopResolution = resolutionChoices(desktopResolution.SelectedIndex)
         settings.DesktopVSync = desktopVSync.Checked
         settings.DesktopBloom = desktopBloom.Checked : settings.VrBloom = vrBloom.Checked
         settings.TrackDepthOfField = trackDepthOfField.Checked

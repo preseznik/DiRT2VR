@@ -61,6 +61,8 @@ Namespace Wpf
         Private ReadOnly opponents As New Modern.ValueSlider("Opponents", 1, 7, 7)
         Private ReadOnly laps As New Modern.ValueSlider("Laps", 1, 20, 1)
         Private ReadOnly borderless As New CheckBox With {.Text = "Borderless fullscreen (desktop only)", .Name = "BorderlessDesktop"}
+        Private ReadOnly desktopResolution As ComboBox = Choice("DesktopResolution")
+        Private resolutionChoices As List(Of String)
         Private ReadOnly desktopVSync As New CheckBox With {.Text = "On", .Name = "DesktopVSync"}
         Private ReadOnly desktopBloom As New CheckBox With {.Text = "On", .Name = "DesktopBloom"}
         Private ReadOnly trackDepthOfField As New CheckBox With {.Text = "On", .Name = "TrackDepthOfField"}
@@ -662,6 +664,16 @@ Namespace Wpf
             Dim columns As New Columns() : content.Children.Add(columns)
             Dim desktop = Section(columns.Left, "Desktop")
             borderless.Text = "On" : borderless.IsOn = settings.BorderlessDesktop : Field(desktop, "Borderless fullscreen", borderless)
+            Dim offered = DesktopResolutions.Offered(DesktopResolutions.Modes(), DesktopResolutions.Desktop())
+            resolutionChoices = DesktopResolutions.Choices(settings.DesktopResolution, offered)
+            For Each value In resolutionChoices
+                desktopResolution.Items.Add(DesktopResolutions.Label(value, offered))
+            Next
+            desktopResolution.SelectedIndex = resolutionChoices.IndexOf(settings.DesktopResolution)
+            desktopResolution.IsEnabled = Not borderless.IsOn
+            AddHandler borderless.Toggled, Sub() desktopResolution.IsEnabled = Not borderless.IsOn
+            Field(desktop, "Resolution", desktopResolution)
+            Tip(desktopResolution, "The size of the game's picture on your monitor: the window's size when windowed, or the fullscreen mode." & vbCrLf & "Game setting keeps the one chosen in DiRT 2. Borderless fullscreen always uses the desktop resolution. Save and relaunch to apply.")
             desktopVSync.IsOn = settings.DesktopVSync : Field(desktop, "VSync", desktopVSync)
             desktopBloom.IsOn = settings.DesktopBloom : Field(desktop, "Bloom", desktopBloom)
             desktopAnisotropy.Value = Array.IndexOf(AnisotropicFiltering.Levels, settings.DesktopAnisotropy)
@@ -782,7 +794,7 @@ Namespace Wpf
             sound.Children.Add(headSoundHint)
             Dim defaults As New Button With {.Text = "Restore defaults", .Name = "GraphicsDefaults"}
             AddHandler defaults.Click, Sub()
-                                           borderless.IsOn = False : desktopVSync.IsOn = True
+                                           borderless.IsOn = False : desktopResolution.SelectedIndex = 0 : desktopVSync.IsOn = True
                                            desktopBloom.IsOn = True : vrBloom.IsOn = True
                                            trackDepthOfField.IsOn = True
                                            desktopAnisotropy.Value = 0 : vrAnisotropy.Value = 0
@@ -916,6 +928,7 @@ Namespace Wpf
             settings.SkipIntroduction = skipIntroduction.IsOn
             settings.SkipStartupMovies = skipStartupMovies.IsOn
             settings.BorderlessDesktop = borderless.IsOn
+            settings.DesktopResolution = resolutionChoices(desktopResolution.SelectedIndex)
             settings.DesktopVSync = desktopVSync.IsOn
             settings.DesktopBloom = desktopBloom.IsOn : settings.VrBloom = vrBloom.IsOn
             settings.TrackDepthOfField = trackDepthOfField.IsOn

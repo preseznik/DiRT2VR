@@ -190,18 +190,27 @@ Public Class Session
                         graphics.Recover() : Worker.Invoke(context, "recover")
                         Progress("Checking graphics files…", "Checking")
                         FilterLaunch.ValidateFiles(context, filterSnapshot)
+                        Dim size = DesktopResolutions.Parse(settings.DesktopResolution)
+                        Dim modes As List(Of DisplayMode) = Nothing
                         If settings.BorderlessDesktop Then
                             desktopBounds = New Drawing.Rectangle(0, 0, GetSystemMetrics(0), GetSystemMetrics(1))
                             If desktopBounds.Value.IsEmpty Then Throw New IOException("The primary display is unavailable.")
+                            size = desktopBounds.Value.Size
+                        ElseIf Not size.IsEmpty Then
+                            modes = DesktopResolutions.Modes()
+                            If Not DesktopResolutions.Offered(modes, DesktopResolutions.Desktop()).Contains(size) Then
+                                displayWarning = $"Your main display doesn't offer {size.Width} × {size.Height}, so the game's own resolution is used. Choose another under Graphics → Main → Desktop."
+                                size = Drawing.Size.Empty
+                            End If
                         End If
                         rumbleTelemetry = Nothing
                         If File.Exists(context.GraphicsPath) OrElse settings.BorderlessDesktop Then
                             Progress("Applying desktop graphics settings…")
-                            graphics.PrepareDesktop(desktopBounds.GetValueOrDefault().Width, desktopBounds.GetValueOrDefault().Height, settings.DesktopVSync, settings)
+                            graphics.PrepareDesktop(size.Width, size.Height, settings.DesktopVSync, settings, modes)
                             rumbleTelemetry = graphics.Telemetry
                         Else
                             ' Let a first Normal Launch create its graphics file; apply the preference on the next session.
-                            displayWarning = "Run the game once to create graphics settings; desktop VSync will apply on your next launch."
+                            displayWarning = "Run the game once to create graphics settings; desktop VSync and resolution will apply on your next launch."
                         End If
                         Dim returnToMenus = RunDesktop()
                         Status("Restoring") : graphics.Recover() : Worker.Invoke(context, "recover")

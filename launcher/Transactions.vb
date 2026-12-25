@@ -294,10 +294,21 @@ Public Class GraphicsTransaction
         Next
         PrepareChanges(specs, If(rumble, settings, Nothing))
     End Sub
-    Public Sub PrepareDesktop(Optional width As Integer = 0, Optional height As Integer = 0, Optional vsync As Boolean = True, Optional rumble As VrSettings = Nothing)
+    ' A size without display modes is borderless: the game runs windowed. With them, the player's own
+    ' windowed or fullscreen choice stays, and fullscreen gets a refresh rate the size supports.
+    Public Sub PrepareDesktop(Optional width As Integer = 0, Optional height As Integer = 0, Optional vsync As Boolean = True, Optional rumble As VrSettings = Nothing, Optional modes As IReadOnlyList(Of DisplayMode) = Nothing)
         If width < 0 OrElse height < 0 OrElse (width = 0) <> (height = 0) Then Throw New IOException("The primary display has no usable resolution.")
         Dim changes As New List(Of String) From {"graphics_card/resolution|vsync|" & If(vsync, "1", "0")}
-        If width > 0 Then changes.AddRange({$"graphics_card/resolution|width|{width}", $"graphics_card/resolution|height|{height}", "graphics_card/resolution|fullscreen|false"})
+        If width > 0 Then changes.AddRange({$"graphics_card/resolution|width|{width}", $"graphics_card/resolution|height|{height}"})
+        If width > 0 AndAlso modes Is Nothing Then changes.Add("graphics_card/resolution|fullscreen|false")
+        If width > 0 AndAlso modes IsNot Nothing AndAlso File.Exists(context.GraphicsPath) Then
+            Dim resolution = XmlPatches.Read(File.ReadAllBytes(context.GraphicsPath)).SelectSingleNode("/hardware_settings_config/graphics_card/resolution")
+            Dim saved As Integer
+            If resolution?.SelectSingleNode("@fullscreen")?.Value = "true" AndAlso Integer.TryParse(resolution.SelectSingleNode("refreshRate/@rate")?.Value, saved) Then
+                Dim rate = DesktopResolutions.RefreshRate(modes, New Drawing.Size(width, height), saved)
+                If rate > 0 AndAlso rate <> saved Then changes.Add("graphics_card/resolution/refreshRate|rate|" & rate.ToString(Globalization.CultureInfo.InvariantCulture))
+            End If
+        End If
         PrepareChanges(changes, rumble)
     End Sub
     Private Sub PrepareChanges(specs As IEnumerable(Of String), rumble As VrSettings)

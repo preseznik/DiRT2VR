@@ -25,7 +25,7 @@ Public Module NewFeatures
         {"ModernInterface", "0.19.4"}, {"DirectInternet", "0.19.4"}, {"DirectJoinCode", "0.19.4"}, {"DirectHostPassword", "0.19.4"},
         {"DirectPlayerCollisions", "0.19.11"},
         {"DirectStationaryDq", "0.19.8"},
-        {"VrHeadSound", "0.19.13"},
+        {"VrHeadSound", "0.19.13"}, {"DesktopResolution", "0.19.13"},
         {"VrRenderScale", "0.18.8"}, {"ForceFeedbackOn", "0.18.6"}, {"SeatMode", "0.18.4"}, {"ExtendedGrass", "0.18.0"}, {"DesktopCockpitFov", "0.18.0"}, {"VrPerformanceDisplay", "0.18.0"}, {"VrPaddockZoom", "0.18.0"}, {"DrivingTransmission", "0.18.0"},
         {"DrivingSavePreset", "0.18.0"}, {"DrivingLoadPreset", "0.18.0"}, {"DrivingWheelRotation", "0.18.0"}}
     ' Added after LastStable or a later release, so first shipped after LastStable.

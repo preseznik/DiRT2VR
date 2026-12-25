@@ -126,6 +126,8 @@ Public Class VrSettings
     Public Property SeatKeys As List(Of SeatKey) = SeatActions.DefaultKeys()
     Public Property Bindings As New List(Of ControllerBinding)
     Public Property BorderlessDesktop As Boolean = False
+    ' "game", or a size such as "1920x1080" for windowed and exclusive fullscreen play; see DesktopResolutions.
+    Public Property DesktopResolution As String = DesktopResolutions.GameSetting
     Public Property DesktopVSync As Boolean = True
     Public Property DesktopBloom As Boolean = True
     Public Property TrackDepthOfField As Boolean = True
@@ -272,6 +274,7 @@ Public Class VrSettings
         If Not {"left", "right", "always"}.Contains(ChaseMouseMode) Then Throw New IOException("Choose Hold left, Hold right or Always on for chase-camera mouse look.")
         If ChaseMouseSensitivity < 25 OrElse ChaseMouseSensitivity > 300 OrElse ChaseStickSensitivity < 25 OrElse ChaseStickSensitivity > 300 Then Throw New IOException("Choose chase-camera sensitivity between 25% and 300%.")
         If ChaseMaxZoomOut < 180 OrElse ChaseMaxZoomOut > 1000 OrElse ChaseMaxZoomOut Mod 10 <> 0 Then Throw New IOException("Choose maximum chase zoom out between 180% and 1000%, in 10% steps.")
+        DesktopResolutions.Parse(DesktopResolution) ' Rejects anything but Game setting or a size.
         If Not {0, 2, 4, 8}.Contains(VrMsaa) Then Throw New IOException("Choose Off, 2×, 4× or 8× VR anti-aliasing.")
         If Not AnisotropicFiltering.Levels.Contains(DesktopAnisotropy) OrElse Not AnisotropicFiltering.Levels.Contains(VrAnisotropy) Then Throw New IOException("Choose Game, Off, 2×, 4×, 8× or 16× anisotropic filtering.")
         If Not DesktopShadows.Distances.Contains(DesktopShadowDistance) Then Throw New IOException("Choose Game or a listed shadow distance up to 640 m.")

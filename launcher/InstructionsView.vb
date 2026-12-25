@@ -41,6 +41,9 @@ Skip startup logo movies affects single-player launches. LAN ignores it to prese
         "Borderless fullscreen
 Fills the primary monitor at its current desktop resolution. It applies to desktop Normal Launch, Practice, Race and HOST/JOIN, not Launch VR. The VR mirror remains windowed. Windows resolution and refresh rate stay unchanged. A higher resolution may cost performance.
 
+Resolution
+The window's size when the game runs in a window, or the screen mode in exclusive fullscreen. Game setting keeps the resolution chosen in DiRT 2. The list has your main monitor's sizes up to the desktop resolution. Choose windowed or fullscreen in DiRT 2's own graphics options. Borderless fullscreen always uses the desktop resolution, so the list is greyed out while it is on. If your monitor lacks the chosen size, the game's own resolution is used and the launcher tells you. VR and Direct lobbies are not affected. Save and relaunch to apply; the original resolution is restored after play.
+
 VSync
 On by default for desktop play, independently of borderless. Turn it off to allow uncapped rendering. The preference is temporary and the original game setting is restored after play. VR keeps its own timing and VSync setup.
 
