@@ -194,7 +194,9 @@ public static class ExternalPacks
                         if (!File.Exists(asset) || new FileInfo(asset).Length != file.Bytes) throw new IOException("Missing or incomplete pack file: " + file.Path);
                     }
                     foreach (var layout in manifest.Layouts) if (layout.Sounds is not null) ExternalSounds.CheckFiles(folder, layout.Sounds);
-                    if (kind == "car" && new[] { "cars/", "interiors/" }.Any(prefix => { string target = SafeFiles.Inside(game, prefix + manifest.Car!.Code); return Directory.Exists(target) && SafeFiles.Tree(target).Any(); }))
+                    // Until a session is restored, the car's folders may hold the pack's own copies.
+                    // Preparing a session still refuses to write over anything it finds there.
+                    if (kind == "car" && !ExternalSession.Pending(game) && new[] { "cars/", "interiors/" }.Any(prefix => { string target = SafeFiles.Inside(game, prefix + manifest.Car!.Code); return Directory.Exists(target) && SafeFiles.Tree(target).Any(); }))
                         problem = "This car code is already used by an installed car. The external pack cannot replace it.";
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or OverflowException)

@@ -89,6 +89,8 @@ Public Module Worker
                     CustomCars.CarPack.RequireMode(trackId, operation <> "prepare-desktop", If(opponents = 0, "practice", "race"), opponents)
                     Run(context, "recover")
                 End If
+                ' The administrator retry starts from the original files, not from what the first attempt left.
+                If CustomTracks.ExternalSession.Pending(context.GameRoot) Then Run(context, "recover")
                 CustomTracks.TrackPacks.DiscoverExternal(context.GameRoot, BuildInfo.Version)
                 CarGrades.Validate(carGrade)
                 Dim preparedConfig As Byte() = Nothing
@@ -122,8 +124,6 @@ Public Module Worker
                         prepareCar = CustomCars.CarSession.Plan(context.GameRoot, trackId)
                     End If
                     CustomTracks.ExternalSession.PrepareContent(context.GameRoot, external, trackId, externalCar, race:=opponents > 0, raceStart:=raceStart, vr:=operation <> "prepare-desktop")
-                ElseIf CustomTracks.ExternalSession.Pending(context.GameRoot) Then
-                    Throw New IOException("Restore original files before launching; external content recovery is pending.")
                 End If
                 If CustomTracks.TrackPacks.IsLayout(trackId) Then
                     CustomTracks.TrackPacks.ForLayout(trackId).RequireMode(trackId, operation <> "prepare-desktop", If(opponents = 0, "practice", "race"), carCode, opponents, 1, raceStart)

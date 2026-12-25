@@ -70,7 +70,7 @@ public static class SafeFiles
             try
             {
                 if (readOnly) SetReadOnly(path, false);
-                File.Move(temporary, path, true);
+                Replace(temporary, path);
             }
             catch (Exception ex) { replaceFailure = ex; throw; }
             finally
@@ -94,6 +94,18 @@ public static class SafeFiles
                 if (failure != null) RecordCleanup(failure, ex);
                 else { Annotate(ex, temporary, "remove temporary file"); throw; }
             }
+        }
+    }
+    // Windows refuses to replace a file while any program has it open, as a virus scanner does
+    // for a moment after each write. Give it up to 1.5 s; missing rights show up earlier, when
+    // the temporary file is created.
+    private static void Replace(string temporary, string path)
+    {
+        const int sharingViolation = unchecked((int)0x80070020);
+        for (int wait = 50; ; wait *= 2)
+        {
+            try { File.Move(temporary, path, true); return; }
+            catch (Exception ex) when (wait <= 800 && (ex is UnauthorizedAccessException || ex.HResult == sharingViolation)) { Thread.Sleep(wait); }
         }
     }
     // Callers must establish ownership and validate any expected content hash first.
