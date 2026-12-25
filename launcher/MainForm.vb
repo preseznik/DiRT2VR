@@ -105,6 +105,8 @@ Public Partial Class MainForm
     Private ReadOnly bestTimes As New Button With {.Text = "Best times…", .Name = "BestTimes", .AutoSize = True}
     Private ReadOnly mirrors As New ComboBox With {.DropDownStyle = ComboBoxStyle.DropDownList, .Dock = DockStyle.Top, .DropDownWidth = 230, .Name = "Mirrors"}
     Private ReadOnly hudFollow As New CheckBox With {.Text = "HUD follows view", .Name = "HudFollowView", .AutoSize = True}
+    Private ReadOnly headSound As New CheckBox With {.Text = "On", .Name = "VrHeadSound", .AccessibleName = "Sounds stay in place when you turn your head", .AutoSize = True}
+    Private ReadOnly headSoundHint As New Label With {.Name = "VrHeadSoundHint", .AutoSize = True, .Text = "For headphones and the headset's own earphones. Turn it off if you listen through loudspeakers.", .MaximumSize = New Size(710, 0)}
     Private ReadOnly hudDistance As New ValueSlider("HudDistance", 2, 40, 2, " m", 2D)
     Private ReadOnly treeDetail As New ValueSlider("TreeDetail", 0, 5, 0, valueLabels:={"Game", "Ultra low", "Low", "Medium", "High", "Ultra"})
     Private ReadOnly objectDetail As New ValueSlider("ObjectDetail", 0, 5, 0, valueLabels:={"Game", "Ultra low", "Low", "Medium", "High", "Ultra"})
@@ -296,6 +298,7 @@ Public Partial Class MainForm
         Tip(hudPosition, "Show your race position on the VR HUD.")
         Tip(hudMap, "Show the route map on the VR HUD.")
         Tip(hudProgress, "Show how far through the stage you are on the VR HUD.")
+        Tip(headSound, "Sounds keep coming from where they are when you turn your head: a car on your left is heard ahead once you look at it." & vbCrLf & "Right for headphones and the headset's own earphones. If you listen through loudspeakers in the room, turn it off: they stand still by themselves." & vbCrLf & "Save and relaunch VR to apply. Desktop play is unchanged.")
         Tip(requestedResolution, "The scene size your current settings will request next launch." & vbCrLf & "The last-launch report shows what was actually used.")
         Tip(actualResolution, "Measured sizes from your last VR launch, not a live preview" & vbCrLf & "of unsaved changes. Game is the scene; headset is the sent image.")
         Tip(refreshLabel, "How often the headset updates its picture. Change this in" & vbCrLf & "your headset software. This is the last reported rate.")
@@ -963,6 +966,9 @@ Public Partial Class MainForm
             element.Margin = New Padding(0, 4, 16, 4) : hudElements.Controls.Add(element)
         Next
         Field(hud, "Show", hudElements)
+        Dim sound = Section(columns.Second, "VR sound")
+        headSound.Checked = settings.VrHeadSound : Field(sound, "Sounds stay in place", headSound)
+        sound.Controls.Add(headSoundHint)
         Dim defaults As New Button With {.Text = "Restore defaults", .Name = "GraphicsDefaults", .AutoSize = True}
         AddHandler defaults.Click, Sub()
                                        borderless.Checked = False : desktopVSync.Checked = True
@@ -979,6 +985,7 @@ Public Partial Class MainForm
                                        renderScale.Value = 100 : fieldOfView.Value = 100 : mirrors.SelectedIndex = 0
                                        desktopCockpitFov.Value = DesktopSeatTransaction.GameFov
                                        hudFollow.Checked = False : hudDistance.Value = 2
+                                       headSound.Checked = True
                                        treeDetail.Value = 0 : objectDetail.Value = 0 : hudGauges.Checked = False
                                        For Each element In {hudLapTime, hudPosition, hudMap, hudProgress}
                                            element.Checked = True
@@ -1319,6 +1326,7 @@ Public Partial Class MainForm
         settings.VrPhotoCrossEyed = vrPhotoCrossEyed.Checked
         settings.FieldOfView = CInt(fieldOfView.Value) : settings.Mirrors = {"game", "on", "off"}(mirrors.SelectedIndex)
         settings.HudFollowView = hudFollow.Checked
+        settings.VrHeadSound = headSound.Checked
         settings.HudDistance = hudDistance.Value / 2D
         settings.TreeDetail = treeDetail.Value : settings.ObjectDetail = objectDetail.Value
         settings.HudGauges = hudGauges.Checked : settings.HudLapTime = hudLapTime.Checked : settings.HudPosition = hudPosition.Checked

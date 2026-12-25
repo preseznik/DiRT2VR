@@ -369,6 +369,7 @@ Public Class Session
         start.Environment("DIRT2VR_HUD_FOLLOW") = If(settings.HudFollowView, "1", "0")
         start.Environment("DIRT2VR_HUD_DISTANCE") = settings.HudDistance.ToString(Globalization.CultureInfo.InvariantCulture)
         start.Environment("DIRT2VR_HUD_HIDE") = settings.HiddenHudElements.ToString(Globalization.CultureInfo.InvariantCulture)
+        start.Environment("DIRT2VR_HEAD_SOUND") = If(settings.VrHeadSound, "1", "0")
         ConfigureLogging(start, logFolder)
         If Not String.IsNullOrEmpty(channel) Then start.Environment("DIRT2VR_INPUT_CHANNEL") = channel
         start.Environment("DIRT2VR_KEYS") = $"{settings.ToggleKey}:{settings.ToggleModifiers},{settings.RecenterKey}:{settings.RecenterModifiers}"

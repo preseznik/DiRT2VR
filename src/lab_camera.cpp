@@ -1,4 +1,5 @@
 #include "lab_camera.h"
+#include "camera_math.h"
 #include "common.h"
 #include "scene_camera.h"
 #include <windows.h>
@@ -110,5 +111,40 @@ bool MatchingLabCamera(const float* a,const float* b) {
     if(!active.load())return false;
     std::lock_guard lock(mutex);
     return exportTick && GetTickCount64()-exportTick<500 && MatchingSceneCamera(a,exported.data()) && MatchingSceneCamera(b,exported.data());
+}
+
+void LabHeadTurn(std::array<XrView,2>& views) {
+    if(!Enabled())return;
+    static ULONGLONG polled{};static std::string last;
+    static bool turned{};static XrQuaternionf turn{0,0,0,1};
+    const auto now=GetTickCount64();
+    if(now-polled>=250) {
+        polled=now;
+        std::ifstream input(Output()/"head.request");
+        std::string text;
+        if(input)std::getline(input,text);
+        if(text!=last) {
+            last=text;
+            float yaw{},pitch{},roll{};
+            std::istringstream in(text);
+            turned=bool(in>>yaw>>pitch>>roll);
+            Log("lab head: %s yaw=%.1f pitch=%.1f roll=%.1f",turned?"turned":"as tracked",yaw,pitch,roll);
+            // Half angles in radians, as quaternions have them.
+            yaw*=.0087266463f;pitch*=.0087266463f;roll*=.0087266463f;
+            const float cy=std::cos(yaw),sy=std::sin(yaw),cp=std::cos(pitch),sp=std::sin(pitch),cr=std::cos(roll),sr=std::sin(roll);
+            turn={cy*sp*cr+sy*cp*sr,sy*cp*cr-cy*sp*sr,cy*cp*sr-sy*sp*cr,cy*cp*cr+sy*sp*sr};
+        }
+    }
+    if(!turned)return;
+    const auto product=[](const XrQuaternionf& a,const XrQuaternionf& b) {
+        return RelativePose({{-a.x,-a.y,-a.z,a.w},{0,0,0}},{b,{0,0,0}}).orientation;
+    };
+    // About the point between the eyes.
+    const auto centre=CenterPose(views);
+    const XrPosef head{product(centre.orientation,turn),centre.position};
+    for(auto& view:views) {
+        const auto own=RelativePose(centre,view.pose);
+        view.pose={product(head.orientation,own.orientation),OffsetPose(head,own.position).position};
+    }
 }
 }

@@ -110,6 +110,8 @@ Namespace Wpf
         Private ReadOnly bestTimes As New Button With {.Text = "Best times…", .Name = "BestTimes"}
         Private ReadOnly mirrors As New ComboBox With {.Name = "Mirrors"}
         Private ReadOnly hudFollow As New CheckBox With {.Text = "HUD follows view", .Name = "HudFollowView"}
+        Private ReadOnly headSound As New CheckBox With {.Text = "On", .Name = "VrHeadSound"}
+        Private ReadOnly headSoundHint As New Label With {.Name = "VrHeadSoundHint", .Text = "For headphones and the headset's own earphones. Turn it off if you listen through loudspeakers."}
         Private ReadOnly hudDistance As New Modern.ValueSlider("HudDistance", 2, 40, 2, " m", 2D)
         Private ReadOnly treeDetail As New Modern.ValueSlider("TreeDetail", 0, 5, 0, valueLabels:={"Game", "Ultra low", "Low", "Medium", "High", "Ultra"})
         Private ReadOnly objectDetail As New Modern.ValueSlider("ObjectDetail", 0, 5, 0, valueLabels:={"Game", "Ultra low", "Low", "Medium", "High", "Ultra"})
@@ -311,6 +313,7 @@ Namespace Wpf
             Tip(hudPosition, "Show your race position on the VR HUD.")
             Tip(hudMap, "Show the route map on the VR HUD.")
             Tip(hudProgress, "Show how far through the stage you are on the VR HUD.")
+            Tip(headSound, "Sounds keep coming from where they are when you turn your head: a car on your left is heard ahead once you look at it." & vbCrLf & "Right for headphones and the headset's own earphones. If you listen through loudspeakers in the room, turn it off: they stand still by themselves." & vbCrLf & "Save and relaunch VR to apply. Desktop play is unchanged.")
             Tip(requestedResolution, "The scene size your current settings will request next launch." & vbCrLf & "The last-launch report shows what was actually used.")
             Tip(actualResolution, "Measured sizes from your last VR launch, not a live preview" & vbCrLf & "of unsaved changes. Game is the scene; headset is the sent image.")
             Tip(refreshLabel, "How often the headset updates its picture. Change this in" & vbCrLf & "your headset software. This is the last reported rate.")
@@ -774,6 +777,9 @@ Namespace Wpf
                 hudElements.Children.Add(element)
             Next
             Field(hud, "Show", hudElements)
+            Dim sound = Section(columns.Right, "VR sound")
+            headSound.IsOn = settings.VrHeadSound : Field(sound, "Sounds stay in place", headSound)
+            sound.Children.Add(headSoundHint)
             Dim defaults As New Button With {.Text = "Restore defaults", .Name = "GraphicsDefaults"}
             AddHandler defaults.Click, Sub()
                                            borderless.IsOn = False : desktopVSync.IsOn = True
@@ -790,6 +796,7 @@ Namespace Wpf
                                            renderScale.Value = 100 : fieldOfView.Value = 100 : mirrors.SelectedIndex = 0
                                            desktopCockpitFov.Value = DesktopSeatTransaction.GameFov
                                            hudFollow.IsOn = False : hudDistance.Value = 2
+                                           headSound.IsOn = True
                                            treeDetail.Value = 0 : objectDetail.Value = 0 : hudGauges.IsOn = False
                                            For Each element In {hudLapTime, hudPosition, hudMap, hudProgress}
                                                element.IsOn = True
@@ -930,6 +937,7 @@ Namespace Wpf
             settings.VrPhotoCrossEyed = vrPhotoCrossEyed.IsOn
             settings.FieldOfView = CInt(fieldOfView.Value) : settings.Mirrors = {"game", "on", "off"}(mirrors.SelectedIndex)
             settings.HudFollowView = hudFollow.IsOn
+            settings.VrHeadSound = headSound.IsOn
             settings.HudDistance = hudDistance.Value / 2D
             settings.TreeDetail = treeDetail.Value : settings.ObjectDetail = objectDetail.Value
             settings.HudGauges = hudGauges.IsOn : settings.HudLapTime = hudLapTime.IsOn : settings.HudPosition = hudPosition.IsOn

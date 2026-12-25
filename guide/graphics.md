@@ -6,7 +6,7 @@ This guide covers the **Graphics** tab and both **Graphics** and **VR graphics**
 
 ## Main and Filters
 
-Graphics opens on **Main**, with the existing Desktop, VR rendering, Cockpit seat and VR HUD settings. **Filters** edits post-processing presets. Click a section title (▾) to collapse that section and again to expand it; the launcher remembers which sections you collapsed. Hover over a setting for a short explanation. Open **? → Instructions** for more detail and troubleshooting. Tabs adapt to wide and portrait windows; smaller windows scroll vertically while the action buttons remain available.
+Graphics opens on **Main**, with the Desktop, VR rendering, Cockpit seat, VR HUD and VR sound settings. **Filters** edits post-processing presets. Click a section title (▾) to collapse that section and again to expand it; the launcher remembers which sections you collapsed. Hover over a setting for a short explanation. Open **? → Instructions** for more detail and troubleshooting. Tabs adapt to wide and portrait windows; smaller windows scroll vertically while the action buttons remain available.
 
 **Filters (experimental):** choose **New** or **Save as**, then edit the preset's **Day** and **Night** adjustments. Choosing a preset in the editor, creating one or importing one selects it for **both Desktop and VR**. You can still choose different presets with the two launch selectors afterward. Click **Save settings**, then relaunch to apply. **Original** preserves the track's look. The game chooses Day or Night using its effect files, not your computer's clock.
 
@@ -41,6 +41,7 @@ The following settings apply to VR:
 | Follow view | Off | Keep the cockpit HUD fixed relative to the car at the selected distance. Enable to have it follow your head instead. |
 | Distance (VR HUD) | 1 m | Move the cockpit HUD between 1–20 metres in 0.5 m steps. Its apparent size stays constant. Applies to fixed and follow-view modes. |
 | Show HUD areas | Gauges off; others on | Show or hide gauges, lap/time, race position, route map and stage progress in the cockpit HUD. |
+| Sounds stay in place (VR sound) | On | Sounds keep coming from where they are when you turn your head. Turn it off if you listen through loudspeakers in the room. |
 
 Numeric settings use sliders with the current value beside them, including AI opponents and circuit laps. Drag a slider or use the arrow keys for one-step adjustments. The mouse wheel scrolls the page, even over a slider, a drop-down list or a number box, so scrolling never changes a setting; an open drop-down list still scrolls with the wheel. These percentages scale width and height, not total pixels: 80% VR render scale uses approximately 64% of the pixels of 100%. **Restore defaults** restores the VR baseline, turns both Bloom toggles and desktop VSync on and borderless off; save afterward.
 
@@ -61,6 +62,14 @@ Field-of-view cropping keeps a narrower cockpit view rather than stretching the 
 The cockpit HUD is a transparent panel showing the game's race information. **VR HUD → Distance** changes its depth without shrinking the text. **Recenter** places the fixed HUD ahead of your seated position at that distance. Save and relaunch VR to apply. **Follow view** is off by default; Restore defaults also resets distance to 1 m. Pause menus still use their separate virtual screen. Desktop HUD capture and automated rendering checks pass, but headset placement and distance changes still need testing.
 
 Under **Follow view**, uncheck the HUD areas you want hidden. These controls mask areas of the standard race HUD, so another overlay in the same area is hidden too. They do not change menus, the virtual screen, desktop play or the centre of the HUD. Save and relaunch to apply. Restore defaults hides the speedometer/gear/revs area and shows the other areas. Existing saved choices are preserved on upgrade. Alternative HUD layouts and headset use still need validation.
+
+### VR sound
+
+**VR sound → Sounds stay in place** keeps every sound where it comes from when you turn your head: a car on your left is heard straight ahead once you look at it. It is on by default, which is right for headphones and your headset's own earphones, because they turn with your head.
+
+**If you listen through loudspeakers in the room, turn it off.** They stand still by themselves, so with the setting on, sounds would move the wrong way.
+
+It works in every view, in replays and with the flat screen, and includes the echoes from walls and buildings. The co-driver, the wind, the HUD's sounds and race music have no place in the world and sound as before. Turning your head counts, leaning doesn't. **Recenter** sets straight ahead for picture and sound together. Save and relaunch VR to apply. Desktop play is unchanged. So far it has been measured from the driver's seat with a simulated headset; nobody has heard it in a real one yet.
 
 ## Road sheen, shadows and texture filtering
 

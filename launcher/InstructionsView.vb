@@ -105,6 +105,9 @@ Crowds are off by default in VR. Enable Graphics → Main → VR rendering → C
 Particles (experimental)
 Particles are off by default in VR. Enable Graphics → Main → VR rendering → Particles, save and relaunch to show dust, kick-up, sparks and the water splashing over the windscreen, at the game's High particle quality. Particles need more memory than DiRT 2 normally has, so a VR session with particles also applies Large Address Aware (Advanced → Memory), even when that option is off; the original game program is restored after play. Desktop particle settings are unchanged.
 
+Sounds stay in place
+Graphics → Main → VR sound → Sounds stay in place keeps every sound where it comes from when you turn your head. It is on by default, which is right for headphones and the headset's own earphones. If you listen through loudspeakers in the room, turn it off: they stand still by themselves. The co-driver, wind, HUD sounds and race music are unchanged. Save and relaunch VR to apply.
+
 Rendering baseline
 VR reduces motion blur, with particles, crowds and shadows off unless enabled in the launcher. Temporary graphics changes are restored after play. Changing crowds only inside the game does not change the launcher's choice for the next VR session.",
         "Distance

@@ -15,6 +15,7 @@
 #include "game_pause.h"
 #include "photo_mode.h"
 #include "lab_camera.h"
+#include "head_sound.h"
 #include "distance_blur.h"
 #include "photo_dof.h"
 #include "live_neural.h"
@@ -1033,8 +1034,10 @@ void HeadsetScreen() {
         // Drawn into each eye like the 3D scene (ProJict b3565ce9), at the screen's place in the room.
         if((eye==0 && !image.Update(back.Get())) || !image.Draw(target,w,h,QuadClipCorners(view,screen.pose,screen.size)))
             throw std::runtime_error("virtual screen copy");
-    },[&](const std::array<XrView,2>& views) {
+    },[&](std::array<XrView,2>& views) {
+        LabHeadTurn(views);
         PrepareHeadsetViews(views); screen.pose=ScreenPose(headsetReference,2.f);
+        HeadSoundPose(RelativePose(headsetReference,CenterPose(views)).orientation);
     },&screen);
     static auto csv=TraceFile(Output()/"screen-frames.csv");
     static bool header=false;
@@ -1354,7 +1357,8 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
             }
         }
         if(eye==1) gpu.End();
-    },[&](const std::array<XrView,2>& views) {
+    },[&](std::array<XrView,2>& views) {
+        LabHeadTurn(views);
         for(const auto& view:views) {
             std::array<float,16> projection{}; projection[11]=-1;
             ApplyFov(projection.data(),view.fov);
@@ -1380,6 +1384,7 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
                 }
             }
         } else PrepareHeadsetViews(views,cockpit);
+        HeadSoundPose(RelativePose(photo?photoReference:headsetReference,CenterPose(views)).orientation);
         if(trailer) {
             trailerTrackedPose=RelativePose(headsetReference,CenterPose(views));
             trailerTrackedFrame=f;

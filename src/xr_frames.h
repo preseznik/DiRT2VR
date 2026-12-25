@@ -22,7 +22,7 @@ public:
         std::vector<Microsoft::WRL::ComPtr<ID3D11RenderTargetView>> targets;
     };
     using Draw = std::function<void(unsigned,const XrView&,ID3D11RenderTargetView*,uint32_t,uint32_t)>;
-    using Prepare = std::function<void(const std::array<XrView,2>&)>;
+    using Prepare = std::function<void(std::array<XrView,2>&)>; // May move the views; they are drawn and submitted as it leaves them.
     struct Screen {
         XrPosef pose{{0,0,0,1},{0,0,-2}};
         XrExtent2Df size{2.4f,1.8f};

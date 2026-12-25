@@ -202,6 +202,8 @@ Public Class VrSettings
     End Property
     Public Property FieldOfView As Integer = 100
     Public Property HudFollowView As Boolean = False
+    ' The game's sounds turn against the head, so they stay where they are: right in headphones, wrong on loudspeakers.
+    Public Property VrHeadSound As Boolean = True
     Public Property HudDistance As Decimal = 1D
     Public Property HudGauges As Boolean = False
     Public Property HudLapTime As Boolean = True

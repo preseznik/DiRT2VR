@@ -1,4 +1,6 @@
 #pragma once
+#include <openxr/openxr.h>
+#include <array>
 
 namespace vr {
 // Lab only (diagnostic logging with DIRT2VR_CAPTURE_REQUESTS=1): while camera.request exists in the
@@ -14,4 +16,8 @@ bool LabCameraActive();
 float* LabCameraExport(void* owner,const float* native);
 // The renderer's camera is the requested view.
 bool MatchingLabCamera(const float* a,const float* b);
+// SteamVR's simulated headset cannot turn its head. While head.request exists beside camera.request it is
+// turned from where it is tracked, before anything uses the views: "yaw pitch roll" in degrees, positive
+// to the left, up and over to the left.
+void LabHeadTurn(std::array<XrView,2>& views);
 }

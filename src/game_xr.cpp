@@ -63,7 +63,7 @@ bool GameXr::Tick(const XrFrames::Draw& draw,const XrFrames::Prepare& prepare,co
     else {
         vr::PollTestMessage();
         XrFrames::Overlay combined;combined.enabled=false;
-        submitted=frames_->Tick(draw,[&](const std::array<XrView,2>& views) {
+        submitted=frames_->Tick(draw,[&](std::array<XrView,2>& views) {
             if(prepare)prepare(views);
             const bool seatActive=panel && panel->enabled && panel->draw;
             vr::PrepareTestMessage(seatActive);
