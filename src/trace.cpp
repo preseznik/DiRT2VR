@@ -2053,6 +2053,7 @@ HRESULT STDMETHODCALLTYPE DesktopCapturePresent(IDXGISwapChain* swapchain,UINT i
     LabCameraPoll();
     SeatDesktopFrame(swapchain);
     const auto f=frame.fetch_add(1);
+    SceneryMotionPresented();
     if(TakeCaptureRequest(f,false)) {
         Screenshot(swapchain,f);
         requestedCaptureFrame=~uint64_t{};
@@ -2100,6 +2101,7 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swapchain,UINT interval,UINT f
     LARGE_INTEGER now{},frequency{}; QueryPerformanceCounter(&now); QueryPerformanceFrequency(&frequency);
     static long long previous{};
     const auto f=frame.fetch_add(1);
+    SceneryMotionPresented();
     const double ms=previous ? 1000.0*(now.QuadPart-previous)/frequency.QuadPart : 0;
     previous=now.QuadPart;
     auto d=draws.exchange(0), c=dispatches.exchange(0);

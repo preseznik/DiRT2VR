@@ -1,8 +1,8 @@
 #pragma once
 #include <d3d11.h>
 
-// Moving scenery on external tracks: wind-turbine rotors that turn and a train that follows its
-// railway. Stock DiRT 2 cannot animate track meshes, so the pack builder writes each moving part as its
+// Moving scenery on external tracks: wind-turbine rotors that turn, a train that follows its railway and
+// smoke that faces the player. Stock DiRT 2 cannot animate track meshes, so the pack builder writes each moving part as its
 // own world-space mesh whose first vertices carry a marker and the part's motion (never indexed, so
 // never drawn). When the game creates such a vertex buffer it is registered here; for the draws that
 // use it, the object shader's cb0 `model` (offset 0, row vectors) becomes L * model, where L is the
@@ -15,6 +15,8 @@
 //                       y right, z up), v3 = (radius cm, speed cm/s, 0), v4 = (railway points, 0, 0),
 //                       then that many railway points (Unreal cm, closed loop) when this mesh carries them.
 //   motion: 0 car body, 1 fixed part, 2 wheel, 3 side rod, 4 bogie.
+//   kind 3, cards:      smoke, fire and the like, drawn by object_laser.fx with vertices of our own (scenery_cards.h)
+//                       and the shader's own movement of the picture (speedU, speedV) switched off.
 namespace vr {
 constexpr float kSceneryMotionMarker=-987654.25f;
 // Device and context hooks for desktop sessions, where the trace hooks are not installed; in headset
@@ -22,19 +24,22 @@ constexpr float kSceneryMotionMarker=-987654.25f;
 void AttachSceneryMotion(ID3D11Device* device,ID3D11DeviceContext* context,bool ownDrawHooks);
 // The clock every moving part goes by, in seconds; negative while there is no moving part.
 double SceneryMotionSeconds();
+// A frame is done. Until the next one all scenery stands still, so both eyes see the same moment.
+void SceneryMotionPresented();
 // Observers for the trace hooks (headset sessions).
 void SceneryMotionMapped(ID3D11Resource* resource,D3D11_MAP mode,const D3D11_MAPPED_SUBRESOURCE* mapped);
 void SceneryMotionUnmapped(ID3D11Resource* resource);
+// What the game had bound where a moved draw takes something of its own.
+struct SceneryMotionBound { ID3D11Buffer* constants{};ID3D11Buffer* vertices{};UINT stride{},offset{}; };
+bool SceneryMotionPrepare(ID3D11DeviceContext* context,SceneryMotionBound& game);
+void SceneryMotionRestore(ID3D11DeviceContext* context,SceneryMotionBound& game);
 // Draws the indexed call with moved scenery when its vertex buffer is a registered moving part; returns
 // false (nothing drawn) otherwise. `draw` issues the original call.
-template<class Draw> bool SceneryMotionDraw(ID3D11DeviceContext* context,Draw&& draw);
-bool SceneryMotionPrepare(ID3D11DeviceContext* context,ID3D11Buffer*& original,ID3D11Buffer*& moved);
-void SceneryMotionRestore(ID3D11DeviceContext* context,ID3D11Buffer* original);
 template<class Draw> bool SceneryMotionDraw(ID3D11DeviceContext* context,Draw&& draw) {
-    ID3D11Buffer* original{};ID3D11Buffer* moved{};
-    if(!SceneryMotionPrepare(context,original,moved))return false;
+    SceneryMotionBound game;
+    if(!SceneryMotionPrepare(context,game))return false;
     draw();
-    SceneryMotionRestore(context,original);
+    SceneryMotionRestore(context,game);
     return true;
 }
 }

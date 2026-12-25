@@ -1,4 +1,5 @@
 #include "scenery_motion.h"
+#include "scenery_cards.h"
 #include "car_tracker.h"
 #include "live_neural.h"
 #include "common.h"
@@ -19,6 +20,8 @@ namespace {
 // Private data on a registered vertex buffer: its mover index. It goes with the buffer, so a released
 // buffer whose address is reused never matches.
 constexpr GUID kMoverTag{0x5d1c3a71,0x2b8e,0x4f0a,{0x9c,0x41,0x6e,0x2d,0x7b,0x13,0x88,0x5f}};
+// The CardSet of a buffer with cards; it goes with the buffer too.
+constexpr GUID kCardsTag{0x5d1c3a72,0x2b8e,0x4f0a,{0x9c,0x41,0x6e,0x2d,0x7b,0x13,0x88,0x5f}};
 constexpr double kPi=3.14159265358979323846;
 
 // Row-vector 4x4 (world = p * M), as the object shaders read cb0 `model` and as System.Numerics builds them.
@@ -58,6 +61,27 @@ struct Mover {
     int railway{-1};Mat reference;
 };
 
+// A pack's cards and the vertex buffers they are drawn from.
+class CardSet final : public IUnknown {
+public:
+    explicit CardSet(std::unique_ptr<SceneryCards> c):cards(std::move(c)) {}
+    STDMETHODIMP QueryInterface(REFIID id,void** out) override {
+        if(!out)return E_POINTER;
+        *out=id==__uuidof(IUnknown) ? this : nullptr;
+        if(*out)AddRef();
+        return *out ? S_OK : E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return ++references_; }
+    STDMETHODIMP_(ULONG) Release() override { const ULONG left=--references_;if(!left)delete this;return left; }
+    std::unique_ptr<SceneryCards> cards;
+    // One for each place a frame is seen from: a mirror has its own, but the headset's eyes share one. Turned to each eye by
+    // itself, a card near by would look bent.
+    struct View { ComPtr<ID3D11Buffer> vertices;double eye[3]{};uint64_t frame{}; };
+    std::array<View,4> views;size_t next{};
+private:
+    std::atomic<ULONG> references_{1};
+};
+
 std::mutex mutex;
 std::vector<Mover> movers;
 std::vector<Railway> railways;
@@ -76,18 +100,27 @@ thread_local bool writingOwn{};
 ComPtr<ID3D11Device> replacementDevice;
 // Diagnostics: moved draws, and marked draws left as they are for want of a cb0 copy or a railway.
 double Seconds();
-unsigned movedDraws{},unshadowedDraws{},unreadyDraws{};
+unsigned movedDraws{},unshadowedDraws{},unreadyDraws{},placedCards{};
 ULONGLONG reported{};
 void Report() {
     const auto now=GetTickCount64();
     if(now-reported<10000)return;
     reported=now;
-    Log("scenery motion: parts=%zu railways=%zu moved=%u without-cb0=%u not-ready=%u t=%.1fs",movers.size(),railways.size(),movedDraws,unshadowedDraws,unreadyDraws,Seconds());
+    Log("scenery motion: parts=%zu railways=%zu moved=%u without-cb0=%u not-ready=%u cards-placed=%u t=%.1fs",movers.size(),railways.size(),movedDraws,unshadowedDraws,unreadyDraws,placedCards,Seconds());
 }
 
 double Seconds() {
     LARGE_INTEGER now{};QueryPerformanceCounter(&now);
     return double(now.QuadPart-started.QuadPart)/double(frequency.QuadPart);
+}
+// Frames shown so far; stays 0 where nobody counts them (desktop sessions without a Present hook).
+std::atomic<uint64_t> presented{};
+// The time the scenery is drawn for: the same for the whole of a frame, where frames are counted.
+double FrameSeconds() {
+    static uint64_t frame{};static double seconds{};
+    const auto now=presented.load();
+    if(!now || now!=frame){frame=now;seconds=Seconds();}
+    return seconds;
 }
 
 // The train's poses, as the pack builder parks it (Structures.Train) and GoRacer moves it.
@@ -138,7 +171,7 @@ void Register(ID3D11Buffer* buffer,const D3D11_BUFFER_DESC& desc,const void* byt
     float v0[3];std::memcpy(v0,bytes,sizeof v0);
     if(v0[0]!=kSceneryMotionMarker)return;
     const UINT stride=UINT(v0[1]);const int kind=int(v0[2]);
-    if(stride<12 || stride>256 || float(stride)!=v0[1] || (kind!=1 && kind!=2))return;
+    if(stride<12 || stride>256 || float(stride)!=v0[1] || kind<1 || kind>3)return;
     auto vertex=[&](UINT i,double out[3]) {
         if(UINT64(i)*stride+12>desc.ByteWidth)return false;
         float f[3];std::memcpy(f,static_cast<const unsigned char*>(bytes)+UINT64(i)*stride,sizeof f);
@@ -150,6 +183,12 @@ void Register(ID3D11Buffer* buffer,const D3D11_BUFFER_DESC& desc,const void* byt
         double rate[3];
         if(!vertex(1,m.hub) || !vertex(2,m.axis) || !vertex(3,rate))return;
         m.rpm=rate[0];
+    } else if(kind==3) {
+        auto cards=SceneryCards::Read(bytes,desc.ByteWidth,stride);
+        if(!cards){Log("scenery motion: a set of cards that does not read");return;}
+        Log("scenery motion: %zu cards",cards->Count());
+        ComPtr<CardSet> set;set.Attach(new CardSet(std::move(cards)));
+        if(FAILED(buffer->SetPrivateDataInterface(kCardsTag,set.Get())))return;
     } else {
         double head[3],rate[3],count[3];
         if(!vertex(1,head) || !vertex(2,m.part) || !vertex(3,rate) || !vertex(4,count))return;
@@ -233,6 +272,37 @@ void STDMETHODCALLTYPE OwnDrawIndexed(ID3D11DeviceContext* c,UINT n,UINT start,I
     if(!SceneryMotionDraw(c,[&]{realDrawIndexed(c,n,start,base);}))realDrawIndexed(c,n,start,base);
 }
 
+// Buffers of our own are dynamic and rewritten with WRITE_DISCARD: the driver renames them (UpdateSubresource into a
+// default buffer cost about 1 ms of GPU time per eye pair in the fake-headset lab run).
+ComPtr<ID3D11Buffer> Buffer(ID3D11Device* device,size_t size,UINT bind) {
+    const D3D11_BUFFER_DESC desc{UINT(size),D3D11_USAGE_DYNAMIC,bind,D3D11_CPU_ACCESS_WRITE,0,0};
+    ComPtr<ID3D11Buffer> buffer;
+    return SUCCEEDED(device->CreateBuffer(&desc,nullptr,&buffer)) ? buffer : nullptr;
+}
+bool Fill(ID3D11DeviceContext* context,ID3D11Buffer* buffer,const void* bytes,size_t size) {
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    writingOwn=true;
+    const bool filled=SUCCEEDED(context->Map(buffer,0,D3D11_MAP_WRITE_DISCARD,0,&mapped));
+    if(filled){std::memcpy(mapped.pData,bytes,size);context->Unmap(buffer,0);}
+    writingOwn=false;
+    return filled;
+}
+// The vertices to draw a set of cards from, for a player at `eye`: this frame's, if it has been drawn from there before.
+ID3D11Buffer* CardVertices(ID3D11DeviceContext* context,CardSet& set,const double eye[3],double seconds,double clock) {
+    const auto frame=presented.load();
+    for(const auto& view:set.views)
+        if(frame && view.frame==frame && std::hypot(view.eye[0]-eye[0],view.eye[1]-eye[1],view.eye[2]-eye[2])<.2)return view.vertices.Get();
+    auto& view=set.views[frame ? set.next++%set.views.size() : 0];
+    const auto& bytes=set.cards->Place(eye,seconds,clock);
+    ComPtr<ID3D11Device> device;context->GetDevice(&device);
+    view.frame=0;
+    if(!view.vertices)view.vertices=Buffer(device.Get(),bytes.size(),D3D11_BIND_VERTEX_BUFFER);
+    if(!view.vertices || !Fill(context,view.vertices.Get(),bytes.data(),bytes.size()))return nullptr;
+    view.frame=frame;std::copy(eye,eye+3,view.eye);
+    ++placedCards;
+    return view.vertices.Get();
+}
+
 template<class F> bool Hook(void* object,unsigned index,void* replacement,F& original) {
     auto target=(*static_cast<void***>(object))[index];
     auto status=MH_CreateHook(target,replacement,reinterpret_cast<void**>(&original));
@@ -262,6 +332,7 @@ void AttachSceneryMotion(ID3D11Device* device,ID3D11DeviceContext* context,bool 
 }
 
 double SceneryMotionSeconds() { return active ? Seconds() : -1; }
+void SceneryMotionPresented() { ++presented; }
 
 void SceneryMotionMapped(ID3D11Resource* resource,D3D11_MAP mode,const D3D11_MAPPED_SUBRESOURCE* mapped) {
     UINT size{};
@@ -278,10 +349,11 @@ void SceneryMotionUnmapped(ID3D11Resource* resource) {
     pending.erase(found);
 }
 
-bool SceneryMotionPrepare(ID3D11DeviceContext* context,ID3D11Buffer*& original,ID3D11Buffer*& moved) {
+bool SceneryMotionPrepare(ID3D11DeviceContext* context,SceneryMotionBound& game) {
     if(!active || !currentVertices)return false;
     std::array<unsigned char,512> data;UINT size{};
-    ComPtr<ID3D11Buffer> globals,replacement;
+    ComPtr<ID3D11Buffer> globals,replacement;ComPtr<CardSet> cards;
+    double seconds{},clock{},eye[3]{};
     {
     std::lock_guard lock(mutex);
     ID3D11Buffer* vertices=currentVertices;
@@ -292,26 +364,30 @@ bool SceneryMotionPrepare(ID3D11DeviceContext* context,ID3D11Buffer*& original,I
     }
     Mover& mover=movers[index];
     Report();
+    seconds=FrameSeconds();
     Mat motion;
-    if(!Ready(mover) || !Motion(mover,Seconds(),motion)){++unreadyDraws;return false;}
+    if(mover.kind==3) {
+        bytes=sizeof(CardSet*);
+        if(FAILED(vertices->GetPrivateData(kCardsTag,&bytes,cards.GetAddressOf())) || !cards){++unreadyDraws;return false;}
+    } else if(!Ready(mover) || !Motion(mover,seconds,motion)){++unreadyDraws;return false;}
     context->VSGetConstantBuffers(0,1,&globals);
     if(!globals){++unshadowedDraws;return false;}
     const auto shadow=shadows.find(globals.Get());
     if(shadow==shadows.end() || shadow->second.size<64){++unshadowedDraws;return false;}
-    ComPtr<ID3D11Device> device;context->GetDevice(&device);
-    if(replacementDevice.Get()!=device.Get()){replacements.clear();replacementDevice=device;}
     size=shadow->second.size;
-    auto& cached=replacements[size];
-    // Dynamic, rewritten with WRITE_DISCARD per draw: the driver renames it (UpdateSubresource into a
-    // default buffer cost about 1 ms of GPU time per eye pair in the fake-headset lab run).
-    if(!cached) {
-        D3D11_BUFFER_DESC desc{size,D3D11_USAGE_DYNAMIC,D3D11_BIND_CONSTANT_BUFFER,D3D11_CPU_ACCESS_WRITE,0,0};
-        if(FAILED(device->CreateBuffer(&desc,nullptr,&cached)))return false;
-    }
-    replacement=cached;
     data=shadow->second.data;
+    if(cards) {
+        // cb0 of object_laser.fx: `timer`, `speedU`, `speedV` from 320 on. The camera's cb3: `eyePositionWS` at 384.
+        ComPtr<ID3D11Buffer> camera;context->VSGetConstantBuffers(3,1,&camera);
+        const auto seen=camera ? shadows.find(camera.Get()) : shadows.end();
+        if(size<332 || seen==shadows.end() || seen->second.size<396){++unshadowedDraws;return false;}
+        float f[3];std::memcpy(f,data.data()+320,sizeof f);
+        clock=f[0];f[1]=f[2]=0;std::memcpy(data.data()+320,f,sizeof f);
+        std::memcpy(f,seen->second.data.data()+384,sizeof f);
+        std::copy(f,f+3,eye);
+    }
     // cb0 `model` at 0 and, in the velocity passes, `prevModel` at 256 (no motion blur for moved parts).
-    for(UINT offset:{0u,256u}) {
+    else for(UINT offset:{0u,256u}) {
         if(offset+64>size)break;
         float f[16];std::memcpy(f,data.data()+offset,sizeof f);
         Mat m;for(int i=0;i<16;++i)m.m[i/4][i%4]=f[i];
@@ -319,21 +395,29 @@ bool SceneryMotionPrepare(ID3D11DeviceContext* context,ID3D11Buffer*& original,I
         for(int i=0;i<16;++i)f[i]=float(m.m[i/4][i%4]);
         std::memcpy(data.data()+offset,f,sizeof f);
     }
+    ComPtr<ID3D11Device> device;context->GetDevice(&device);
+    if(replacementDevice.Get()!=device.Get()){replacements.clear();replacementDevice=device;}
+    auto& cached=replacements[size];
+    if(!cached && !(cached=Buffer(device.Get(),size,D3D11_BIND_CONSTANT_BUFFER)))return false;
+    replacement=cached;
     ++movedDraws;
     }
     // Outside the lock: the Map/Unmap observers take it, and skip this buffer anyway.
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    writingOwn=true;
-    const HRESULT hr=context->Map(replacement.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped);
-    if(SUCCEEDED(hr)){std::memcpy(mapped.pData,data.data(),size);context->Unmap(replacement.Get(),0);}
-    writingOwn=false;
-    if(FAILED(hr))return false;
-    original=globals.Detach();moved=replacement.Get();
-    context->VSSetConstantBuffers(0,1,&moved);
+    ID3D11Buffer* placed=cards ? CardVertices(context,*cards.Get(),eye,seconds,clock) : nullptr;
+    if((cards && !placed) || !Fill(context,replacement.Get(),data.data(),size))return false;
+    game.constants=globals.Detach();
+    context->VSSetConstantBuffers(0,1,replacement.GetAddressOf());
+    if(placed) {
+        context->IAGetVertexBuffers(0,1,&game.vertices,&game.stride,&game.offset);
+        realSetVertices(context,0,1,&placed,&game.stride,&game.offset);
+    }
     return true;
 }
-void SceneryMotionRestore(ID3D11DeviceContext* context,ID3D11Buffer* original) {
-    context->VSSetConstantBuffers(0,1,&original);
-    if(original)original->Release();
+void SceneryMotionRestore(ID3D11DeviceContext* context,SceneryMotionBound& game) {
+    context->VSSetConstantBuffers(0,1,&game.constants);
+    if(game.constants)game.constants->Release();
+    if(!game.vertices)return;
+    realSetVertices(context,0,1,&game.vertices,&game.stride,&game.offset);
+    game.vertices->Release();
 }
 }
