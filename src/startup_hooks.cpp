@@ -23,6 +23,7 @@
 #include "photo_mode.h"
 #include "water_ripples.h"
 #include "running_feet.h"
+#include "scene_worker.h"
 namespace vr { bool EnableSeatAdjustment(); bool DesktopSeatRequested(); bool EnableLanMemory(); }
 #include "common.h"
 
@@ -52,6 +53,9 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     // The game's first ripple update skips two of three texture uploads, so puddles
     // flicker on first approach on desktop as in VR. VR also enables it in trace.cpp.
     if(!EnableWaterRippleInitialization()) Log("water ripples: first-use fix unavailable; game behaviour kept");
+    // The game can close when a race starts after its picture has changed size, on desktop as in VR.
+    if(!EnableSceneWorkerWait()) Log("scene worker: wait unavailable; game behaviour kept");
+    if(headset && !KeepVrPictureSize()) Log("VR picture size: may still follow the window");
     // A foot-powered car pack still drives without it: its driver then only stands on the road.
     if(!EnableRunningFeet()) Log("running feet: unavailable; the driver stands still");
     // The desktop seat panel needs the startup camera lookup to identify the car.
