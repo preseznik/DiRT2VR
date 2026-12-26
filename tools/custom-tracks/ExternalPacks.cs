@@ -182,7 +182,8 @@ public static class ExternalPacks
                     if (!File.Exists(path)) throw new IOException("Missing manifest.json. Place a complete prepared DiRT2VR pack in this folder.");
                     if (new FileInfo(path).Length > 2 * 1024 * 1024) throw new IOException("External manifest exceeds 2 MiB.");
                     byte[] bytes = File.ReadAllBytes(path);
-                    manifest = JsonSerializer.Deserialize<ExternalManifest>(bytes, Json) ?? throw new IOException("Empty external manifest.");
+                    try { manifest = JsonSerializer.Deserialize<ExternalManifest>(bytes, Json) ?? throw new IOException("Empty external manifest."); }
+                    catch (JsonException) { RequireLauncher(NeededLauncher(bytes), launcherVersion); throw; }
                     hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
                     Validate(manifest, kind, id, launcherVersion);
                     manifest = manifest with {
@@ -222,13 +223,24 @@ public static class ExternalPacks
             foreach (var pack in group) pack.Problem = "Another external car pack claims the same car code. Remove the conflicting copy, then Refresh.";
         return results.ToArray();
     }
+    // A pack for a later launcher can hold what this one doesn't know: it asks for the update before anything else in it is judged.
+    sealed record LauncherNeed(string? MinimumLauncher);
+    static string? NeededLauncher(byte[] manifest)
+    {
+        try { return JsonSerializer.Deserialize<LauncherNeed>(manifest, SafeFiles.Json)?.MinimumLauncher; }
+        catch (JsonException) { return null; } // Damaged: the reason the whole manifest couldn't be read stands.
+    }
+    static void RequireLauncher(string? minimum, string launcher)
+    {
+        if (minimum is not null && SafeFiles.Version(minimum) && System.Version.Parse(minimum) > System.Version.Parse(launcher)) throw new IOException("Update DiRT2VR to " + minimum + " or later for this pack.");
+    }
     public static void Validate(ExternalManifest m, string kind, string folderId, string launcher)
     {
         static bool Text(string? s, int maximum, bool empty = false) => s is not null && (empty || !string.IsNullOrWhiteSpace(s)) && s.Length <= maximum && !s.Any(char.IsControl);
+        RequireLauncher(m.MinimumLauncher, launcher);
         if (m.Schema != 1 || m.Kind != kind || !Slug(m.Id) || m.Id != folderId || m.Id == "f04" || TrackPacks.BuiltIn.Any(p => p.Id == m.Id) ||
             !Text(m.Name, 100) || !Text(m.Author, 100) || !Text(m.Description, 1000, true) || !SafeFiles.Version(m.Version) || !SafeFiles.Version(m.MinimumLauncher))
             throw new IOException("Unsupported external manifest identity or format.");
-        if (System.Version.Parse(m.MinimumLauncher) > System.Version.Parse(launcher)) throw new IOException("Update DiRT2VR to " + m.MinimumLauncher + " or later for this pack.");
         if (m.Modes is null || m.Modes.Length is < 1 or > 4 || m.Modes.Distinct().Count() != m.Modes.Length || m.Modes.Any(x => !new[] { "desktop-solo", "desktop-race", "vr-solo", "vr-race" }.Contains(x)))
             throw new IOException("Unsupported external launch modes.");
         if (m.Modes.Any(mode => mode.StartsWith("vr-", StringComparison.Ordinal) && !m.Modes.Contains("desktop-" + mode[3..])))

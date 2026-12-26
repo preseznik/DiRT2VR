@@ -22,7 +22,7 @@ Public Class CustomTrackPanel
     Private ReadOnly installHint As New Label With {.AutoSize = True}
     Private ReadOnly bestTime As New Label With {.Name = "CustomBestTime", .AutoSize = True}
     Private ReadOnly bestTimes As New Button With {.Name = "CustomBestTimes", .Text = "Best times…", .AutoSize = True}
-    Private ReadOnly unavailable As New Label With {.Name = "CustomPackUnavailable", .AutoSize = False}
+    Private ReadOnly unavailable As New Label With {.Name = "CustomPackUnavailable", .AutoSize = True}
     Private ReadOnly layouts As New ComboBox With {.Name = "CustomTrackLayout", .DropDownStyle = ComboBoxStyle.DropDownList}
     Private ReadOnly condition As New Label With {.Name = "CustomTrackCondition", .AutoSize = False, .TextAlign = ContentAlignment.MiddleLeft}
     Private ReadOnly launchMode As New ComboBox With {.Name = "CustomLaunchMode", .DropDownStyle = ComboBoxStyle.DropDownList}

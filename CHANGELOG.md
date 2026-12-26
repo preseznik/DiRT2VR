@@ -7,6 +7,7 @@ Version headings identify distribution builds; published packages include a GitH
 ## Unreleased
 
 - **Separate sounds for a lighting choice:** a lighting choice of a custom track pack can now have sounds of its own, for example an owl at night instead of birdsong. They are played instead of the track's usual sounds. Such a pack needs this launcher version or later; all other packs sound as before. Pack makers: see [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md). Checked with automated tests and in a night drive in Direct practice, where a recording of the game's sound has the owl. Nobody has heard it in the game yet.
+- **Packs made for a newer launcher:** when a custom track or car pack needs a newer DiRT2VR, the launcher now always asks you to update. Until now it showed a technical error message instead if the pack used something your version didn't know. The second line of that message is also no longer cut off in the Classic look. Checked with automated tests and in both looks of the launcher.
 
 ## 0.19.14 — 2026-12-26 — Experimental
 
