@@ -1,19 +1,23 @@
-DiRT2VR 0.19.13 — Experimental
+DiRT2VR 0.19.14 — Experimental
 
-WHEEL ROTATION (since 0.19.12 Experimental)
+LATEST CHANGES (since 0.19.13 Experimental)
 
-In Modern and Classic, open Controls → Driving → Configure driving controls… → Wheel rotation….
+- Sounds in VR stay in place when you turn your head: a car on your left is heard straight ahead once you look at it. This is on by default, which is right for headphones and the headset's own earphones. If you listen through loudspeakers in the room, turn it off: Graphics → Main → VR sound → Sounds stay in place. Not yet tried with a real headset.
+- Choose the desktop resolution in the launcher: Graphics → Main → Desktop → Resolution, for play in a window or in exclusive fullscreen. Game setting keeps the resolution chosen in DiRT 2.
+- Custom track packs can bring their own sounds, such as fires, helicopters and explosions, and smoke that always faces you. Packs that use them need this version or later.
+- Fixed saved replays that didn't start: staggered races on track packs, practice drives in VR, Nordschleife, and races on the Pikes Peak built from DiRT Rally. Play in VR no longer closes the game when both 3D options are off. Your recordings are fine, and no track needs a rebuild.
+- Fixed starts with a car from a car pack that stopped with “Unknown practice car”, and a launcher that stayed at “Running” after the game had closed.
 
-- Physical wheel rotation is the lock-to-lock setting in your wheel software (SEN on Fanatec).
-- In-game steering range shows how far you turn for full lock, with cockpit matching on or off. With a 900° wheel and a 360° in-game range, the car reaches full lock at 180° left or right.
-- Match cockpit wheel 1:1 (hide driver) lets the cockpit wheel follow yours past full steering lock. Leave it off to keep the driver's hands visible.
-
-Choose Apply, then Save driving controls and relaunch. For Direct multiplayer, use the same Experimental build on every PC.
+For Direct multiplayer, use the same Experimental build on every PC.
 
 ============================================================
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.13 — Experimental
+
+- The Wheel rotation dialog has both steering sliders together and explains how far to turn for full lock, with cockpit matching on or off.
 
 0.19.12 — Experimental
 
