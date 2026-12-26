@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Separate sounds for a lighting choice:** a lighting choice of a custom track pack can now have sounds of its own, for example an owl at night instead of birdsong. They are played instead of the track's usual sounds. Such a pack needs this launcher version or later; all other packs sound as before. Pack makers: see [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md). Checked with automated tests and in a night drive in Direct practice, where a recording of the game's sound has the owl. Nobody has heard it in the game yet.
+
 ## 0.19.14 — 2026-12-26 — Experimental
 
 - **Desktop resolution:** Graphics → Main → Desktop has a **Resolution** list, in Modern and Classic. It sets the window's size when the game runs in a window, or the screen mode in exclusive fullscreen, without opening the game's own menus. **Game setting** is the default and keeps the resolution chosen in DiRT 2. The list has your main monitor's sizes up to the desktop resolution. **Borderless fullscreen** still uses the desktop resolution. VR and Direct lobbies are not affected. Checked with automated tests and in the game: in a window at 1920 × 1080 and 2560 × 1440, and in exclusive fullscreen at 1920 × 1080. In exclusive fullscreen with DirectX 11 the game itself still asks for 60 Hz.

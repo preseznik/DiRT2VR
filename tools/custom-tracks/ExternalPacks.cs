@@ -24,8 +24,9 @@ public sealed record ExternalSplice(string Target, string Source, long Offset, i
 // night_lighting.xml instead of lighting.xml.
 // Files: the choice's own versions of some of the layout's packed files, installed in their place for its sessions
 // (e.g. the picture a track's ground takes its far shade from, drawn for this choice's sun).
+// Sounds: the choice's own list, played instead of the layout's (e.g. an owl at night, and no birdsong).
 public sealed record ExternalCondition(string Id, string Name, Dictionary<string, string>? Lighting = null, ExternalBorrow[]? Borrow = null, bool Night = false,
-    ExternalReplacement[]? Files = null);
+    ExternalReplacement[]? Files = null, ExternalSound[]? Sounds = null);
 public sealed record ExternalLayout(string Id, string Name, string Folder, string Condition,
     string Discipline, bool Circuit, int MaximumOpponents, ExternalReplacement[] Session,
     string RaceStart = "grid", ExternalReplacement[]? RaceSession = null,
@@ -66,7 +67,7 @@ public sealed class ExternalPack
     // Every listed layout: each manifest layout once per condition (the first under the layout's own id).
     public IEnumerable<(string Id, ExternalLayout Layout, ExternalCondition? Condition)> Variants() =>
         Manifest!.Layouts.SelectMany(l => l.Conditions is { Length: > 0 } conditions
-            ? conditions.Select((c, i) => (i == 0 ? LayoutId(l) : LayoutId(l) + "-" + c.Id, l with { Condition = c.Name }, (ExternalCondition?)c))
+            ? conditions.Select((c, i) => (i == 0 ? LayoutId(l) : LayoutId(l) + "-" + c.Id, l with { Condition = c.Name, Sounds = c.Sounds ?? l.Sounds }, (ExternalCondition?)c))
             : [(LayoutId(l), l, (ExternalCondition?)null)]);
     public ExternalLayout Layout(string id) => Variant(id).Layout;
     public ExternalCondition? Condition(string id) => Variant(id).Condition;
@@ -193,7 +194,7 @@ public static class ExternalPacks
                         string asset = SafeFiles.Inside(folder, file.Path);
                         if (!File.Exists(asset) || new FileInfo(asset).Length != file.Bytes) throw new IOException("Missing or incomplete pack file: " + file.Path);
                     }
-                    foreach (var layout in manifest.Layouts) if (layout.Sounds is not null) ExternalSounds.CheckFiles(folder, layout.Sounds);
+                    foreach (var sounds in manifest.Layouts.SelectMany(ExternalSounds.Lists)) ExternalSounds.CheckFiles(folder, sounds);
                     // Until a session is restored, the car's folders may hold the pack's own copies.
                     // Preparing a session still refuses to write over anything it finds there.
                     if (kind == "car" && !ExternalSession.Pending(game) && new[] { "cars/", "interiors/" }.Any(prefix => { string target = SafeFiles.Inside(game, prefix + manifest.Car!.Code); return Directory.Exists(target) && SafeFiles.Tree(target).Any(); }))
@@ -374,7 +375,7 @@ public static class ExternalPacks
                     used.Add(item.File);
                 }
             }
-            if (layout.Sounds is not null) ExternalSounds.Validate(layout.Sounds, m.Files, used);
+            foreach (var sounds in ExternalSounds.Lists(layout)) ExternalSounds.Validate(sounds, m.Files, used);
             if (layout.Registration is not null)
             {
                 // Registered in the player's own pinned files at launch, never also replaced by a shipped copy.

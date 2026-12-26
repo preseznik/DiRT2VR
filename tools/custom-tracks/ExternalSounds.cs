@@ -16,12 +16,16 @@ public static class ExternalSounds
 {
     public const string Folder = "payload/sounds/";
     public const int Maximum = 64;
-    // Of all the files one layout uses: they stay in the 32-bit game's memory for the whole session.
+    // Of all the files one list uses: they stay in the 32-bit game's memory for the whole session.
     public const long MaximumBytes = 8 * 1024 * 1024;
     // The samples of a WAV file: where they are, and how fast they play.
     public sealed record Wave(long Offset, int Bytes, int Rate) { public double Seconds => Bytes / 2.0 / Rate; }
 
     internal static bool IsFile(string path) => path.StartsWith(Folder, StringComparison.Ordinal) && Path.GetExtension(path) == ".wav";
+
+    // Every list a layout can play, one at a time: its own, and that of each lighting choice with one of its own.
+    internal static IEnumerable<ExternalSound[]> Lists(ExternalLayout layout) =>
+        new[] { layout.Sounds }.Concat((layout.Conditions ?? []).Select(c => c?.Sounds)).OfType<ExternalSound[]>();
 
     internal static void Validate(ExternalSound[] sounds, ExternalFile[] files, HashSet<string> used)
     {
@@ -41,7 +45,7 @@ public static class ExternalSounds
             used.Add(sound.File);
         }
         if (files.Where(f => sounds.Any(s => s.File == f.Path)).Sum(f => f.Bytes) > MaximumBytes)
-            throw new IOException("The sounds of one external layout exceed 8 MiB.");
+            throw new IOException("One list of external sounds exceeds 8 MiB.");
     }
 
     // Metres a second along the circle: the distance from the axis times the turning speed.
