@@ -1,15 +1,8 @@
-DiRT2VR 0.19.15 — Experimental
+DiRT2VR 0.19.16 — Experimental
 
-LATEST CHANGES (since 0.19.13 Experimental)
+LATEST CHANGES (since 0.19.15 Experimental)
 
-- Fixed a crash of DiRT 2 at the moment a race appears. It could happen after you made the game's window larger while the race was loading and, in VR, after a click on the window's title bar. In VR the picture also no longer turns blurry for the rest of the session after that. Direct multiplayer on the desktop doesn't have this fix. Not yet tried with a real headset.
-- Sounds in VR stay in place when you turn your head: a car on your left is heard straight ahead once you look at it. This is on by default, which is right for headphones and the headset's own earphones. If you listen through loudspeakers in the room, turn it off: Graphics → Main → VR sound → Sounds stay in place. Not yet tried with a real headset.
-- Choose the desktop resolution in the launcher: Graphics → Main → Desktop → Resolution, for play in a window or in exclusive fullscreen. Game setting keeps the resolution chosen in DiRT 2.
-- Custom track packs can bring their own sounds, such as fires, helicopters and explosions, with different ones for each lighting choice, and smoke that always faces you. Packs that use them need this version or later.
-- Car packs can bring a car without pedals whose driver runs it on foot. Packs made for it need this version or later.
-- Fixed saved replays that didn't start: staggered races on track packs, practice drives in VR, Nordschleife, and races on the Pikes Peak built from DiRT Rally. Play in VR no longer closes the game when both 3D options are off. Your recordings are fine, and no track needs a rebuild.
-- Fixed starts with a car from a car pack that stopped with “Unknown practice car”, and a launcher that stayed at “Running” after the game had closed.
-- When a track or car pack needs a newer DiRT2VR, the launcher now always asks you to update, instead of showing a technical error for some of them.
+- Custom tracks with smoke and fire of their own: grass behind the smoke is no longer drawn over it. This works on the desktop with DirectX 11 and in VR. Direct multiplayer on the desktop doesn't have this fix. No track needs a rebuild. Not yet tried with a real headset.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -17,6 +10,12 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.15 — Experimental
+
+- Fixed a crash of DiRT 2 at the moment a race appears, after the game's window had changed its size.
+- Sounds in VR stay in place when you turn your head. The launcher can set the desktop resolution. Custom track packs can bring their own sounds and smoke that always faces you, and car packs a driver on foot.
+- Fixed saved replays that didn't start, and starts with a car from a car pack that stopped with “Unknown practice car”.
 
 0.19.13 — Experimental
 
