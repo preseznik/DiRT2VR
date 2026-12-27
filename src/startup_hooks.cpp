@@ -24,6 +24,7 @@
 #include "water_ripples.h"
 #include "running_feet.h"
 #include "scene_worker.h"
+#include "grass_order.h"
 namespace vr { bool EnableSeatAdjustment(); bool DesktopSeatRequested(); bool EnableLanMemory(); }
 #include "common.h"
 
@@ -55,6 +56,8 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     if(!EnableWaterRippleInitialization()) Log("water ripples: first-use fix unavailable; game behaviour kept");
     // The game can close when a race starts after its picture has changed size, on desktop as in VR.
     if(!EnableSceneWorkerWait()) Log("scene worker: wait unavailable; game behaviour kept");
+    // Only tracks with smoke of their own are drawn differently; the others keep the game's order.
+    if(!EnableGrassOrder()) Log("grass order: unavailable; grass is drawn over a track's smoke");
     if(headset && !KeepVrPictureSize()) Log("VR picture size: may still follow the window");
     // A foot-powered car pack still drives without it: its driver then only stands on the road.
     if(!EnableRunningFeet()) Log("running feet: unavailable; the driver stands still");

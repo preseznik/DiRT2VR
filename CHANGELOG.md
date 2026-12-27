@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Grass over smoke on custom tracks:** on a track pack with smoke, fire or explosions of its own, a meadow or a grassy bank behind the smoke was painted over it, so the smoke looked cut off. The game draws its grass after such smoke. DiRT2VR now has it drawn before, on the desktop with DirectX 11 and in VR: smoke hides the grass behind it, and grass in front still hides the smoke. The game's own tracks and packs without such smoke are drawn as before. Direct multiplayer on the desktop doesn't have this fix. Checked with automated tests and in the game, driven by the game's AI: on the desktop, at dusk and at night, and with a simulated headset. Not yet tried with a real headset.
+
 ## 0.19.15 — 2026-12-26 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.15)

@@ -1,4 +1,5 @@
 #pragma once
+#include "grass_order.h"
 #include <d3d11.h>
 
 // Moving scenery on external tracks: wind-turbine rotors that turn, a train that follows its railway and
@@ -33,9 +34,14 @@ void SceneryMotionUnmapped(ID3D11Resource* resource);
 struct SceneryMotionBound { ID3D11Buffer* constants{};ID3D11Buffer* vertices{};UINT stride{},offset{}; };
 bool SceneryMotionPrepare(ID3D11DeviceContext* context,SceneryMotionBound& game);
 void SceneryMotionRestore(ID3D11DeviceContext* context,SceneryMotionBound& game);
-// Draws the indexed call with moved scenery when its vertex buffer is a registered moving part; returns
-// false (nothing drawn) otherwise. `draw` issues the original call.
+// Draws the indexed call with moved scenery when its vertex buffer is a registered moving part, and the grass with
+// its depths when it comes before cards; returns false (nothing drawn) otherwise. `draw` issues the original call.
 template<class Draw> bool SceneryMotionDraw(ID3D11DeviceContext* context,Draw&& draw) {
+    if(GrassAhead()) {
+        draw();
+        if(const GrassDepth depth{context})draw();
+        return true;
+    }
     SceneryMotionBound game;
     if(!SceneryMotionPrepare(context,game))return false;
     draw();

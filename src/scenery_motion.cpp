@@ -64,7 +64,8 @@ struct Mover {
 // A pack's cards and the vertex buffers they are drawn from.
 class CardSet final : public IUnknown {
 public:
-    explicit CardSet(std::unique_ptr<SceneryCards> c):cards(std::move(c)) {}
+    explicit CardSet(std::unique_ptr<SceneryCards> c):cards(std::move(c)) { GrassOrderCards(1); }
+    ~CardSet() { GrassOrderCards(-1); }
     STDMETHODIMP QueryInterface(REFIID id,void** out) override {
         if(!out)return E_POINTER;
         *out=id==__uuidof(IUnknown) ? this : nullptr;
