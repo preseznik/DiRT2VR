@@ -1,7 +1,8 @@
-DiRT2VR 0.19.16 — Experimental
+DiRT2VR 0.19.17 — Experimental
 
 LATEST CHANGES (since 0.19.15 Experimental)
 
+- The CUSTOM tracks list has two groups that collapse and expand: Built from source games and External downloads. Click a heading, or use the arrow keys and Space. Collapsing a group keeps your chosen track.
 - Custom tracks with smoke and fire of their own: grass behind the smoke is no longer drawn over it. This works on the desktop with DirectX 11 and in VR. Direct multiplayer on the desktop doesn't have this fix. No track needs a rebuild. Not yet tried with a real headset.
 
 For Direct multiplayer, use the same Experimental build on every PC.

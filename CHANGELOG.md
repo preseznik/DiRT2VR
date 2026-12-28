@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.17 — 2026-12-28 — Experimental
+
 - **Two groups in the custom track list:** CUSTOM tracks now lists **Built from source games** and **External downloads** under separate headings, in Modern and Classic. Click a heading to collapse or expand its group, or move to it with the arrow keys and press Space, Enter, Left or Right. Collapsing a group keeps your chosen track, and the heading then names it. The launcher remembers collapsed groups. The source filter, **Installed tracks only** and **Refresh** work as before; a group without matching tracks isn't shown. In a narrow Classic window the tracks stay in one dropdown, where external ones are now marked. Checked with automated tests and in pictures of both looks.
 
 ## 0.19.16 — 2026-12-27 — Experimental
