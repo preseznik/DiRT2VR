@@ -80,6 +80,16 @@
     </Setter>
   </Style>
 
+  <Style x:Key="FocusInside">
+    <Setter Property="Control.Template">
+      <Setter.Value>
+        <ControlTemplate>
+          <Border BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="{DynamicResource RadiusInner}" IsHitTestVisible="False"/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="TextBlock">
     <Setter Property="TextWrapping" Value="NoWrap"/>
   </Style>
@@ -751,6 +761,46 @@
     </Style.Triggers>
   </Style>
 
+  <Style x:Key="ListHeading" TargetType="ToggleButton">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}"/>
+    <Setter Property="FontSize" Value="15"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusInside}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Face" Background="{DynamicResource AccentDim}" Padding="8,8" CornerRadius="{DynamicResource RadiusInner}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <Path x:Name="Arrow" Data="M0,0 L4.5,4.5 9,0" Stroke="{DynamicResource Accent}" StrokeThickness="1.8" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,1,0,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding Name.Title}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="Choice" Grid.Column="1" Grid.Row="1" Text="{Binding Name.HiddenChoice, Mode=OneWay}" Margin="0,3,0,0" FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Arrow" Property="Data" Value="M0,0 L4.5,4.5 0,9"/>
+              <Setter TargetName="Arrow" Property="Margin" Value="3,0,0,0"/>
+            </Trigger>
+            <DataTrigger Binding="{Binding Name.HiddenChoice}" Value="">
+              <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+              <Setter TargetName="Choice" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style TargetType="ListBox">
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     <Setter Property="Background" Value="{DynamicResource Panel}"/>
@@ -764,6 +814,24 @@
               <ItemsPresenter/>
             </ScrollViewer>
           </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- A group of a list, collapsed by its heading. The name of the group is an object: see CustomTrackGroup. -->
+  <Style TargetType="GroupItem">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="GroupItem">
+          <StackPanel>
+            <ToggleButton Style="{StaticResource ListHeading}" IsChecked="{Binding Name.Collapsed}" AutomationProperties.Name="{Binding Name.Spoken, Mode=OneWay}"/>
+            <ItemsPresenter x:Name="Rows"/>
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Name.Collapsed}" Value="True">
+              <Setter TargetName="Rows" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>

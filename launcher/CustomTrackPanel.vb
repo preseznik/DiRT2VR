@@ -215,14 +215,12 @@ Public Class CustomTrackPanel
         detail.Controls.Add(actions)
         detail.Controls.Add(New Label With {.Text = "Turn CUSTOM tracks off to restore your original track, car and race selections.", .AutoSize = False})
         For Each pack In catalogue
-            browser.PackList.Items.Add(pack) : browser.Picker.Items.Add(pack)
             packStatuses(pack.Id) = If(pack.External IsNot Nothing, If(pack.Available, "External · Not verified", "Needs attention"), If(pack.Available, If(File.Exists(SafeFiles.Inside(context.GameRoot, TrackPacks.Get(pack.Id).Receipt)), "Installed", "Not installed"), "In development"))
         Next
         currentPack = catalogue.FirstOrDefault(Function(p) p.Id = preferences.SelectedPackId)
         If currentPack Is Nothing Then
             currentPack = New CustomTrackPack(preferences.SelectedPackId, "Unavailable pack", "Your saved pack is not supported by this launcher.", False, Array.Empty(Of Layout)())
             catalogue.Add(currentPack)
-            browser.PackList.Items.Add(currentPack) : browser.Picker.Items.Add(currentPack)
             packStatuses(currentPack.Id) = "Unavailable"
         End If
         AddHandler browser.PackList.DrawItem, AddressOf DrawPack
@@ -407,14 +405,12 @@ Public Class CustomTrackPanel
         loading = True
         browser.SuspendLayout()
         Try
-            If Not browser.PackList.Items.Cast(Of CustomTrackPack).SequenceEqual(visible) Then
-                browser.PackList.BeginUpdate() : browser.PackList.Items.Clear() : browser.PackList.Items.AddRange(visible)
-                browser.PackList.EndUpdate()
+            If Not browser.Picker.Items.Cast(Of CustomTrackPack).SequenceEqual(visible) Then
                 browser.Picker.BeginUpdate() : browser.Picker.Items.Clear() : browser.Picker.Items.AddRange(visible)
                 browser.Picker.EndUpdate()
             End If
-            browser.PackList.SelectedItem = currentPack : browser.Picker.SelectedItem = currentPack
             browser.SelectionVisible = visible.Contains(currentPack)
+            browser.PackList.SetTracks(visible, If(browser.SelectionVisible, currentPack, Nothing)) : browser.Picker.SelectedItem = currentPack
             browser.EmptyMessage.Text = If(visible.Length = 0, "No tracks match these filters.", "Your selected track is hidden. Choose a track or show all tracks.")
             Dim installed As HashSet(Of String) = Nothing
             catalogueInstalled.TryGetValue(currentPack.Id, installed)
@@ -649,7 +645,7 @@ Public Class CustomTrackPanel
     Private Sub DrawPack(sender As Object, e As DrawItemEventArgs)
         If e.Index < 0 Then Return
         Dim pack = DirectCast(browser.PackList.Items(e.Index), CustomTrackPack)
-        Dim selected = (e.State And DrawItemState.Selected) <> 0
+        Dim selected = pack Is currentPack ' Also while a heading has the focus.
         Dim background = If(selected, SystemColors.Highlight, BackColor)
         Dim foreground = If(selected, If(background.GetBrightness() < 0.5F, Color.White, Color.Black), ForeColor)
         Using brush As New SolidBrush(background)
@@ -669,13 +665,115 @@ Public Class CustomTrackPanel
     End Sub
 End Class
 
+' Tracks under collapsible headings, which are rows of their own. Moving to a heading keeps the
+' chosen track; a click, Space, Enter, Left and Right collapse or expand it.
+Public Class CustomTrackList
+    Inherits ListBox
+    <DllImport("user32.dll", EntryPoint:="SendMessageW")>
+    Private Shared Function SendMessage(window As IntPtr, message As UInteger, wParam As IntPtr, lParam As IntPtr) As IntPtr
+    End Function
+    Public ReadOnly Groups As New CustomTrackGroups
+    Public Event GroupToggled As EventHandler
+    Private packs As CustomTrackPack() = {}
+    Private pressed As CustomTrackGroup
+    Public Sub New()
+        DrawMode = DrawMode.OwnerDrawVariable
+    End Sub
+    ' Every track the filters show, and the chosen one if it is among them.
+    Public Sub SetTracks(visible As CustomTrackPack(), chosen As CustomTrackPack)
+        packs = visible : Groups.Choose(chosen) : Fill(chosen)
+    End Sub
+    Private Sub Fill(selected As Object)
+        Dim rows = Groups.Rows(packs)
+        If Not Items.Cast(Of Object).SequenceEqual(rows) Then
+            Dim top = TopIndex
+            BeginUpdate() : Items.Clear() : Items.AddRange(rows) : EndUpdate()
+            If top > 0 AndAlso top < rows.Length Then TopIndex = top
+        End If
+        MeasureRows()
+        ' The heading stands in for a chosen track that is hidden under it.
+        If selected IsNot Nothing AndAlso Not rows.Contains(selected) Then selected = Groups.Find(DirectCast(selected, CustomTrackPack))
+        SelectedItem = selected
+    End Sub
+    Private Sub Collapse(group As CustomTrackGroup, value As Boolean)
+        group.Collapsed = value : Fill(group)
+        RaiseEvent GroupToggled(Me, EventArgs.Empty)
+    End Sub
+    Private Function RowHeight(row As Object) As Integer
+        Dim group = TryCast(row, CustomTrackGroup)
+        Return Math.Min(255, Px(Me, If(group Is Nothing, 88, If(group.HiddenChoice = "", 36, 60)))) ' Windows allows no more.
+    End Function
+    Public ReadOnly Property RowsHeight As Integer
+        Get
+            Return Items.Cast(Of Object).Sum(AddressOf RowHeight)
+        End Get
+    End Property
+    ' Windows asks for a row's height only when the row is added.
+    Public Sub MeasureRows()
+        If Not IsHandleCreated Then Return
+        For i = 0 To Items.Count - 1
+            If GetItemHeight(i) = RowHeight(Items(i)) Then Continue For
+            SendMessage(Handle, &H1A0UI, New IntPtr(i), New IntPtr(RowHeight(Items(i)))) ' LB_SETITEMHEIGHT
+            Invalidate()
+        Next
+    End Sub
+    Protected Overrides Sub OnMeasureItem(e As MeasureItemEventArgs)
+        If e.Index >= 0 AndAlso e.Index < Items.Count Then e.ItemHeight = RowHeight(Items(e.Index))
+    End Sub
+    Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
+        MyBase.OnMouseDown(e)
+        pressed = If(e.Button = MouseButtons.Left, GroupAt(e.Location), Nothing)
+    End Sub
+    Protected Overrides Sub OnMouseUp(e As MouseEventArgs)
+        MyBase.OnMouseUp(e)
+        Dim group = pressed : pressed = Nothing
+        If group IsNot Nothing AndAlso GroupAt(e.Location) Is group Then Collapse(group, Not group.Collapsed)
+    End Sub
+    Private Function GroupAt(point As Point) As CustomTrackGroup
+        Dim index = IndexFromPoint(point)
+        Return If(index < 0 OrElse index >= Items.Count, Nothing, TryCast(Items(index), CustomTrackGroup))
+    End Function
+    Protected Overrides Function IsInputKey(keyData As Keys) As Boolean
+        Return (keyData = Keys.Enter AndAlso TypeOf SelectedItem Is CustomTrackGroup) OrElse MyBase.IsInputKey(keyData)
+    End Function
+    Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
+        Dim group = TryCast(SelectedItem, CustomTrackGroup)
+        If group IsNot Nothing AndAlso {Keys.Space, Keys.Enter, Keys.Left, Keys.Right}.Contains(e.KeyData) Then
+            Collapse(group, If(e.KeyData = Keys.Left OrElse e.KeyData = Keys.Right, e.KeyData = Keys.Left, Not group.Collapsed))
+            e.SuppressKeyPress = True
+        End If
+        MyBase.OnKeyDown(e)
+    End Sub
+    Protected Overrides Sub OnDrawItem(e As DrawItemEventArgs)
+        Dim group = If(e.Index < 0 OrElse e.Index >= Items.Count, Nothing, TryCast(Items(e.Index), CustomTrackGroup))
+        If group Is Nothing Then
+            MyBase.OnDrawItem(e) : Return
+        End If
+        Dim holdsChoice = group.HiddenChoice <> "", background = If(holdsChoice, SystemColors.Highlight, BackColor)
+        Dim foreground = If(holdsChoice, If(background.GetBrightness() < 0.5F, Color.White, Color.Black), If(LauncherAppearance.Modern, LauncherAppearance.Accent, ForeColor))
+        Using brush As New SolidBrush(background)
+            e.Graphics.FillRectangle(brush, e.Bounds)
+        End Using
+        Dim bounds = Rectangle.Inflate(e.Bounds, -Px(Me, 6), -Px(Me, 8))
+        Const layout = TextFormatFlags.Top Or TextFormatFlags.EndEllipsis Or TextFormatFlags.NoPrefix
+        Using bold As New Font(Font, FontStyle.Bold)
+            TextRenderer.DrawText(e.Graphics, If(group.Collapsed, "▸ ", "▾ ") & group.Title, bold, bounds, foreground, layout)
+        End Using
+        If holdsChoice Then
+            bounds.Offset(Px(Me, 16), Px(Me, 24)) : bounds.Width -= Px(Me, 16) : bounds.Height -= Px(Me, 24)
+            TextRenderer.DrawText(e.Graphics, group.HiddenChoice, Font, bounds, foreground, layout)
+        End If
+        e.DrawFocusRectangle()
+    End Sub
+End Class
+
 Public Class CustomTrackBrowser
     Inherits Panel
     Public ReadOnly Filters As New CustomTrackFilters
     Public ReadOnly EmptyMessage As New Label With {.AutoSize = True, .Name = "CustomTrackFilterMessage"}
     Public SelectionVisible As Boolean = True
-    Public ReadOnly PackList As New ListBox With {.Name = "CustomPackList", .DrawMode = DrawMode.OwnerDrawFixed, .IntegralHeight = False, .AccessibleName = "Track packs"}
-    Public ReadOnly Picker As New ComboBox With {.Name = "CustomPack", .DropDownStyle = ComboBoxStyle.DropDownList, .AccessibleName = "Track pack"}
+    Public ReadOnly PackList As New CustomTrackList With {.Name = "CustomPackList", .IntegralHeight = False, .AccessibleName = "Track packs"}
+    Public ReadOnly Picker As New ComboBox With {.Name = "CustomPack", .DropDownStyle = ComboBoxStyle.DropDownList, .FormattingEnabled = True, .AccessibleName = "Track pack"}
     Public ReadOnly Detail As New TrackBuildStack
     Private ReadOnly compact As SettingRow
     Private ReadOnly empty As New TrackBuildStack
@@ -690,6 +788,9 @@ Public Class CustomTrackBrowser
         Controls.AddRange({Filters, PackList, compact, Detail, empty})
         AddHandler Detail.SizeChanged, Sub() PerformLayout()
         AddHandler Filters.SizeChanged, Sub() PerformLayout()
+        AddHandler PackList.GroupToggled, Sub() PerformLayout()
+        ' The dropdown of a narrow window has no headings to collapse.
+        AddHandler Picker.Format, Sub(sender, e) e.Value = DirectCast(e.ListItem, CustomTrackPack).Name & If(PackList.Groups.Find(DirectCast(e.ListItem, CustomTrackPack)) Is PackList.Groups.External, " · External", "")
     End Sub
     Private Sub ViewportResized(sender As Object, e As EventArgs)
         PerformLayout()
@@ -712,7 +813,7 @@ Public Class CustomTrackBrowser
         End While
         ' Use the unscrolled position so scrolling the page cannot grow the list.
         offset -= viewport.AutoScrollPosition.Y
-        Return Math.Min(contentHeight, Math.Max(PackList.ItemHeight + Px(Me, 6), viewport.ClientSize.Height - viewport.Padding.Bottom - offset))
+        Return Math.Min(contentHeight, Math.Max(Px(Me, 94), viewport.ClientSize.Height - viewport.Padding.Bottom - offset))
     End Function
     Protected Overrides Sub Dispose(disposing As Boolean)
         If disposing AndAlso viewport IsNot Nothing Then RemoveHandler viewport.ClientSizeChanged, AddressOf ViewportResized
@@ -727,8 +828,8 @@ Public Class CustomTrackBrowser
             Filters.SetBounds(0, 0, Width, Filters.GetPreferredSize(New Size(Width, 0)).Height) : Filters.PerformLayout()
             Dim listTop = Filters.Bottom + Px(Me, 12)
             PackList.Visible = Not narrow : compact.Visible = narrow
-            PackList.ItemHeight = Px(Me, 88)
-            Dim listHeight = AvailableListHeight(listTop, PackList.Items.Count * PackList.ItemHeight + Px(Me, 6))
+            PackList.MeasureRows()
+            Dim listHeight = AvailableListHeight(listTop, PackList.RowsHeight + Px(Me, 6))
             PackList.SetBounds(0, listTop, listWidth, listHeight)
             compact.SetBounds(0, listTop, Width, compact.Height) : compact.PerformLayout()
             Dim left = If(narrow, 0, listWidth + gap), top = If(narrow, compact.Bottom + gap, listTop)

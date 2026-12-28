@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Two groups in the custom track list:** CUSTOM tracks now lists **Built from source games** and **External downloads** under separate headings, in Modern and Classic. Click a heading to collapse or expand its group, or move to it with the arrow keys and press Space, Enter, Left or Right. Collapsing a group keeps your chosen track, and the heading then names it. The launcher remembers collapsed groups. The source filter, **Installed tracks only** and **Refresh** work as before; a group without matching tracks isn't shown. In a narrow Classic window the tracks stay in one dropdown, where external ones are now marked. Checked with automated tests and in pictures of both looks.
+
 ## 0.19.16 — 2026-12-27 — Experimental
 
 - **Grass over smoke on custom tracks:** on a track pack with smoke, fire or explosions of its own, a meadow or a grassy bank behind the smoke was painted over it, so the smoke looked cut off. The game draws its grass after such smoke. DiRT2VR now has it drawn before, on the desktop with DirectX 11 and in VR: smoke hides the grass behind it, and grass in front still hides the smoke. The game's own tracks and packs without such smoke are drawn as before. Direct multiplayer on the desktop doesn't have this fix. Checked with automated tests and in the game, driven by the game's AI: on the desktop, at dusk and at night, and with a simulated headset. Not yet tried with a real headset.

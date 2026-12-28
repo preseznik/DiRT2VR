@@ -1,5 +1,8 @@
+Imports System.ComponentModel
 Imports System.Windows
 Imports System.Windows.Controls
+Imports System.Windows.Data
+Imports System.Windows.Input
 Imports DiRT2VR.Modern
 Imports Button = DiRT2VR.Modern.CommandButton
 Imports Label = DiRT2VR.Modern.Notice
@@ -216,14 +219,12 @@ Namespace Wpf
             detail.Children.Add(New Label With {.Text = "Turn CUSTOM tracks off to restore your original track, car and race selections."})
             browser.PackList.Describe = Function(pack) pack.Name & "   ·   " & packStatuses.GetValueOrDefault(pack.Id, "") & vbLf & PackDescription(pack)
             For Each pack In catalogue
-                browser.PackList.Items.Add(pack)
                 packStatuses(pack.Id) = If(pack.External IsNot Nothing, If(pack.Available, "External · Not verified", "Needs attention"), If(pack.Available, If(File.Exists(SafeFiles.Inside(context.GameRoot, TrackPacks.Get(pack.Id).Receipt)), "Installed", "Not installed"), "In development"))
             Next
             currentPack = catalogue.FirstOrDefault(Function(p) p.Id = preferences.SelectedPackId)
             If currentPack Is Nothing Then
                 currentPack = New CustomTrackPack(preferences.SelectedPackId, "Unavailable pack", "Your saved pack is not supported by this launcher.", False, Array.Empty(Of Layout)())
                 catalogue.Add(currentPack)
-                browser.PackList.Items.Add(currentPack)
                 packStatuses(currentPack.Id) = "Unavailable"
             End If
             AddHandler browser.PackList.SelectionChanged, Async Sub() Await SelectPack(TryCast(browser.PackList.SelectedItem, CustomTrackPack))
@@ -401,11 +402,10 @@ Namespace Wpf
             Dim selectedLayout = If(TryCast(layouts.SelectedItem, LayoutItem)?.Value.Id, preferences.ForPack(currentPack.Id).LayoutId)
             loading = True
             Try
-                If Not browser.PackList.Items.Cast(Of CustomTrackPack).SequenceEqual(visible) Then
-                    browser.PackList.Items.Clear() : browser.PackList.Items.AddRange(visible)
-                End If
+                If Not browser.PackList.Items.Cast(Of CustomTrackPack).SequenceEqual(visible) Then browser.PackList.SetTracks(visible)
                 browser.PackList.SelectedItem = currentPack
                 browser.SelectionVisible = visible.Contains(currentPack)
+                browser.PackList.Groups.Choose(If(browser.SelectionVisible, currentPack, Nothing))
                 browser.EmptyMessage.Text = If(visible.Length = 0, "No tracks match these filters.", "Your selected track is hidden. Choose a track or show all tracks.")
                 Dim installed As HashSet(Of String) = Nothing
                 catalogueInstalled.TryGetValue(currentPack.Id, installed)
@@ -643,12 +643,42 @@ Namespace Wpf
     Friend Class CustomTrackBrowser
         Inherits StackPanel
         Public ReadOnly Filters As New CustomTrackFilters()
+        ' Tracks under collapsible headings, which Theme.xaml draws. The up and down keys also
+        ' stop at the headings; Space, Enter, Left and Right collapse or expand them.
         Friend Class PackListBox
             Inherits ListBox
+            Private Class ByGroup
+                Inherits GroupDescription
+                Private ReadOnly groups As CustomTrackGroups
+                Public Sub New(value As CustomTrackGroups)
+                    groups = value
+                End Sub
+                Public Overrides Function GroupNameFromItem(item As Object, level As Integer, culture As Globalization.CultureInfo) As Object
+                    Return groups.Find(DirectCast(item, CustomTrackPack))
+                End Function
+            End Class
+            Public ReadOnly Groups As New CustomTrackGroups
             Public Property Describe As Func(Of CustomTrackPack, String)
             Public Sub New()
                 SetResourceReference(StyleProperty, GetType(ListBox))
                 ScrollViewer.SetHorizontalScrollBarVisibility(Me, ScrollBarVisibility.Disabled)
+                ScrollViewer.SetCanContentScroll(Me, False) ' By pixel; by item would jump a whole group.
+                IsSynchronizedWithCurrentItem = False
+                GroupStyle.Add(New GroupStyle())
+            End Sub
+            Public Sub SetTracks(packs As CustomTrackPack())
+                Dim view As New ListCollectionView(packs)
+                view.GroupDescriptions.Add(New ByGroup(Groups))
+                ItemsSource = view
+            End Sub
+            Protected Overrides Sub OnKeyDown(e As KeyEventArgs)
+                Dim heading = TryCast(TryCast(TryCast(e.OriginalSource, FrameworkElement)?.DataContext, CollectionViewGroup)?.Name, CustomTrackGroup)
+                If heading IsNot Nothing AndAlso {Key.Enter, Key.Left, Key.Right}.Contains(e.Key) Then
+                    heading.Collapsed = If(e.Key = Key.Enter, Not heading.Collapsed, e.Key = Key.Left)
+                    e.Handled = True
+                Else
+                    MyBase.OnKeyDown(e)
+                End If
             End Sub
             Protected Overrides Sub PrepareContainerForItemOverride(element As DependencyObject, item As Object)
                 MyBase.PrepareContainerForItemOverride(element, item)

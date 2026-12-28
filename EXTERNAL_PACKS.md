@@ -17,7 +17,7 @@ DiRT2VR/custom-cars/external/<pack-id>/manifest.json
 DiRT2VR/custom-cars/external/<pack-id>/payload/...
 ```
 
-Use **CUSTOM tracks → External folders…** to open either location. **Refresh** rescans them; restarting the launcher also discovers packs. A valid track appears under **External**. The launcher keeps damaged packs visible and blocks their launch. It never executes pack scripts. Only share assets you are entitled to distribute.
+Use **CUSTOM tracks → External folders…** to open either location. **Refresh** rescans them; restarting the launcher also discovers packs. A valid track appears under **External downloads**. The launcher keeps damaged packs visible and blocks their launch. It never executes pack scripts. Only share assets you are entitled to distribute.
 
 Keep supported conversions in their existing locations. Copying a supported conversion requires its complete installed track files and its corresponding `DiRT2VR/custom-tracks/<supported-id>` folder, including the receipt. Copying only a receipt is insufficient. Existing version and compatibility checks still apply. Do not place supported receipts in an external folder or reuse their identities for an external pack.
 
