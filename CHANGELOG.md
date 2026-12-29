@@ -10,6 +10,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 - **Direct multiplayer, DiRT 2 closing while it loads:** the check that removes NVIDIA's shader cache for DiRT 2 once it has grown too large (512 MB) now also runs before Direct races and the warm-up arena. So far only the other launches had it. If DiRT 2 crashes while a Direct game starts, the lobby now says so, with the error code and the folder of the logs. Until now it said only that DiRT 2 did not reach the race start or, with a second DiRT 2 open on the same PC, asked you to close DiRT 2 before changing custom tracks. Checked with automated tests and in the game on one PC.
 
+- **Safer multiplayer on the desktop:** the DiRT community warns of a security fault in DiRT 2's own LAN play that a malicious player could misuse. The details aren't public, so this version doesn't fix it, but it makes misuse harder: during desktop LAN and Direct multiplayer, Windows now stops DiRT 2 from starting other programs. VR isn't changed, because headset software can need to start its own. Before an Internet lobby without a password is listed, the launcher now warns that strangers can join. Only play with people you trust: see **Play safely** in the multiplayer guide. Checked in the game on one PC: desktop Direct races with two players' games side by side, and starting a LAN host. DiRT 2 never tried to start another program there. Not yet played between separate PCs with this change.
+
 ## 0.19.19 — 2026-12-29 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.19)

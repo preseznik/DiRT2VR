@@ -518,8 +518,8 @@ Public Class DirectLobbyForm
             status.Text = "Enter the 12-character Internet room code." : Return
         End If
         If internet.Checked AndAlso asHost Then
-            If MessageBox.Show(Me, $"List your name '{playerName.Text.Trim()}', track and driver count on the Internet? Joining players can see your public IP. {If(hostPassword.Text.Length = 0, "Anyone can join this open lobby.", "Players need your password or private room code.")}",
-                               "Host Internet lobby", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Return
+            If MessageBox.Show(Me, InternetHosting.Question(playerName.Text, hostPassword.Text), "Host Internet lobby", MessageBoxButtons.YesNo,
+                               If(hostPassword.Text.Length = 0, MessageBoxIcon.Warning, MessageBoxIcon.Question), MessageBoxDefaultButton.Button2) <> DialogResult.Yes Then Return
         End If
         joinedHostSaved = False
         networkClosed = False

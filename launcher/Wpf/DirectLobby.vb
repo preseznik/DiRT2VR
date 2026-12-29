@@ -361,8 +361,8 @@ Namespace Wpf
                 selected Is Nothing OrElse selected.VersionRequirement IsNot Nothing,
                 Not DiscoveredLobby.CanJoin(servers.found, address.Text)) Then Return
             If internet.IsOn AndAlso asHost Then
-                If Confirm(Me, $"List your name '{playerName.Text.Trim()}', track and driver count on the Internet? Joining players can see your public IP. {If(secret.Length = 0, "Anyone can join this open lobby.", "Players need your password or private room code.")}",
-                                   "Host Internet lobby", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) <> MessageBoxResult.Yes Then Return
+                If Confirm(Me, InternetHosting.Question(playerName.Text, secret), "Host Internet lobby", MessageBoxButton.YesNo,
+                           If(secret.Length = 0, MessageBoxImage.Warning, MessageBoxImage.Question), MessageBoxResult.No) <> MessageBoxResult.Yes Then Return
             End If
             joinedHostSaved = False
             networkClosed = False

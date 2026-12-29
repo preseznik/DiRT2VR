@@ -579,6 +579,7 @@ Public Class Session
                         ' Readiness is independent of focus permission and its 30-second expiry.
                         If Not gameWindowReady AndAlso GameWindow.Find(IO.Path.Combine(context.GameRoot, "dirt2_game.exe")) <> IntPtr.Zero Then
                             gameWindowReady = True
+                            If settings.LaunchMode = "lan" AndAlso ProgramLimit.Applies(start.Environment) Then ProgramLimit.Apply(IO.Path.Combine(context.GameRoot, "dirt2_game.exe"))
                             Progress("Game window opened", "Running")
                         End If
                         recording.Poll()

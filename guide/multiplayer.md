@@ -4,6 +4,15 @@
 
 Use the supported game and the same launcher build on every PC. For LAN, connect everyone to the same private network. For play across networks, use [Internet lobbies](#internet-lobbies-experimental) in Direct.
 
+## Play safely
+
+**Only play with people you know and trust, in every multiplayer mode.** The DiRT community warns of a security fault in DiRT 2's own LAN play that a malicious player could use to run harmful software on your PC. We don't know the details, so assume that DiRT2VR's LAN and Direct multiplayer are affected too.
+
+- Set a password for Internet lobbies, and share it and the room code privately.
+- On shared networks such as Radmin VPN, don't host for or join strangers.
+- Don't run the launcher or DiRT 2 as administrator.
+- In desktop multiplayer, DiRT2VR has Windows stop DiRT 2 from starting other programs. That makes misuse harder, but doesn't remove the fault. It doesn't apply in VR, because headset software can need to start its own programs.
+
 ## Direct lobby (Super Experimental)
 
 Direct is available in Experimental builds. A room can hold **two to eight drivers**, including the host, up to the selected track’s starting grid limit. Use a separate PC for each driver. **Races across more than two PCs, mid-race driving across separate PCs and in-game chat still need testing.** By default everyone starts together. You can join a running lobby to follow the race and drive in the next one. For friends on different networks, see [Internet lobbies](#internet-lobbies-experimental).
@@ -60,7 +69,7 @@ Use the same Experimental build on every PC. The previous 0.19.5 test build used
 #### Host
 
 1. You need a reachable public IPv4 address. Allow the launcher through your firewall and forward **TCP 39823** on your router to the host PC only. Leave the game’s UDP ports and TCP 39822 private. Hosting may be unavailable behind carrier-grade NAT.
-2. Select **HOST** and **Internet**. Choose a public nickname. Leave the password blank for an open lobby. To restrict browser access, enter a unique game password.
+2. Select **HOST** and **Internet**. Choose a public nickname. To restrict browser access, enter a unique game password. Without a password anyone can join, strangers too, and the launcher warns you before it lists the lobby. See [Play safely](#play-safely).
 3. Choose **Host lobby** and review the public listing. Once listed, you can use **Copy code** to invite someone privately. **The code admits its holder even when a password is set.** Share it only with trusted players. Closing the room invalidates the code.
 
 #### Join

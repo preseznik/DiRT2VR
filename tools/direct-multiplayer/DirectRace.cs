@@ -239,6 +239,7 @@ public class DirectRace
             RunDirectory = run;
             // Resolve the launched game even if the lobby closes during wrapper startup.
             using var game = FindGame(exe,began) ?? throw new IOException("The private DiRT 2 game did not start. Logs: "+run);
+            if (ProgramLimit.Applies(env)) ProgramLimit.Apply(game);
             return Supervise(game,run,host,ticketReady,cancel,grid.Drivers.Length,status,started,telemetry,chat);
         }
         catch (IOException ex) { failure = ex; throw; }
