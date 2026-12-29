@@ -31,8 +31,8 @@ In a room with three or more drivers, leave the launchers open if the games lose
 
 While the lobby fills up, drivers can meet in a scrapyard bowl with swinging wrecking balls. Joining it is optional, and nothing in there counts.
 
-1. The arena is a separate download. In the lobby choose **Download arena (18.6 MB)**; when it is done, the button reads **Warm up**. You need it once: an update of DiRT2VR keeps it, unless the arena itself has changed. The host and everyone who wants to warm up need it. Without it you still join the lobby and the race as usual.
-2. Choose your car, then **Warm up**. The arena needs the host and at least one guest. It opens a few seconds after both have joined the warm-up, and DiRT 2 starts on those PCs only. If you chose **Launch in VR on this PC**, you warm up in VR.
+1. The arena is a separate download. As soon as you have opened or joined a lobby, choose **Download arena (18.6 MB)**; when it is done, the button reads **Warm up**. You need it once: an update of DiRT2VR keeps it, unless the arena itself has changed. The host and everyone who wants to warm up need it. Without it you still join the lobby and the race as usual.
+2. Choose your car, then **Warm up**. The arena needs the host and at least one guest. A host can choose it while still alone in the lobby. The arena opens a few seconds after both have joined the warm-up, and DiRT 2 starts on those PCs only. If you chose **Launch in VR on this PC**, you warm up in VR.
 3. Drive as you like. There is no finish to reach. The balls hang in the same place for everyone and knock cars away. Cars stay solid in the arena, also when they are slow, so you can ram each other whatever the host chose for the race.
 4. Everyone else stays in the lobby. The host can still change the track, laps and rules, and new drivers can join.
 5. When the host chooses **Start race**, the arena closes on every PC and the race starts for **everyone in the lobby**, from the arena and from the launcher. Drivers in the warm-up count as ready. **Force start** also takes guests who are still choosing.

@@ -129,7 +129,7 @@ public sealed partial class Shell
                 capacity.Text=(room.Internet?"Internet":"LAN")+" lobby   ·   "+room.OccupiedSeats+" / "+room.Grid.Capacity+" drivers";
                 note.Text=state;roster.Text=drivers;applicant.Text=request;
                 message.IsEnabled=room.Connected;
-                Show(warmup,room.Connected && !room.Starting && !room.WaitingForNextRace);
+                Show(warmup,room.WarmupOffered);
                 warmupState.Text=room.WarmupStatus;
                 Show(warmupState,warmupState.Text.Length>0);
                 Show(circuit,room.Grid.IsCircuit);

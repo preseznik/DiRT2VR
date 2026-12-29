@@ -345,7 +345,7 @@ Public Class DirectLobbyForm
             End If
             playerName.Enabled = host.Enabled : address.Enabled = host.Enabled
             stockFolder.Enabled = host.Enabled
-            Dim warmUpOffered = connected AndAlso Not room.Starting AndAlso Not room.WaitingForNextRace
+            Dim warmUpOffered = room IsNot Nothing AndAlso room.WarmupOffered
             warmUpGroup.Visible = warmUpOffered
             ' Shown for the first time, it slips in front of a Force start that is still hidden.
             warmUpGroup.Parent.Controls.SetChildIndex(warmUpGroup, 3)

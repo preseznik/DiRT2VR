@@ -60,15 +60,17 @@ public sealed partial class DirectRoom
     long clockAhead;
     TimeSpan clockTrip=TimeSpan.MaxValue;
 
+    // From the moment a lobby is open: a host still alone in it can get the arena and be the first to join the warm-up.
+    public bool WarmupOffered => (IsHost || Connected) && !launching && !WaitingForNextRace && !disposed;
     // A guest who has just left waits for their own game to close, or the host would take its end for a second goodbye.
-    public bool CanWarmUp => arenaLayout!=null && Connected && !launching && !raceWanted && !disposed && LocalPlayer.Setup==true && (IsHost || arena==null);
+    public bool CanWarmUp => arenaLayout!=null && WarmupOffered && !raceWanted && LocalPlayer.Setup==true && (IsHost || arena==null);
     public bool WarmingUp => warming.Contains(LocalSeat);
     bool ArenaMissing => arenaSearched && arenaLayout==null && DownloadArena!=null;
     // The lobby's one button for the warm-up: get the arena, go there, leave it.
     public (string Text,bool Enabled) WarmupButton =>
         WarmingUp ? ("Leave the warm-up",true) :
         arenaDownload!=null ? ("Cancel download",true) :
-        ArenaMissing ? ($"Download arena ({ArenaSource.Megabytes})",Connected && !launching && !raceWanted && !disposed) :
+        ArenaMissing ? ($"Download arena ({ArenaSource.Megabytes})",WarmupOffered && !raceWanted) :
         ("Warm up",CanWarmUp);
     public Task UseWarmupButton()
     {
@@ -92,10 +94,12 @@ public sealed partial class DirectRoom
         {
             if (arenaDownload!=null) return $"Downloading the arena: {arenaPercent} %";
             if (arenaProblem!=null) return arenaProblem;
-            if (!Connected || launching) return "";
+            if (!WarmupOffered) return "";
             if (raceWanted) return "Closing the arena on all PCs. The race starts next."+(arena is { Worker:true } && arenaClosing!=null ? " "+arenaClosing : "");
             if (arena is { Worker:true,Ending:not null } && arenaClosing!=null) return arenaClosing;
             if (arenaStatus!=null) return arenaStatus;
+            // To a host still alone, nothing else says why the button stays grey.
+            if (arenaLayout!=null && !Connected && LocalPlayer.Setup==false) return SetupError ?? "";
             if (arena is { Worker:true }) return "";
             if (IsHost && WarmingUp && arena==null && Entrants().Length<Math.Min(warming.Count,arenaLayout?.Positions ?? 0))
                 return "The arena opens once every PC’s setup and custom cars are checked.";
