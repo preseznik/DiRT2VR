@@ -8,17 +8,39 @@ LastDriverWin originalLastDriverWin{};
 
 using Disqualify=void(__thiscall*)(void*,int);
 Disqualify originalDisqualify{};
+bool freeDriving{};
 
 void __fastcall ApplyPenalty(void* self,void*,int reason) {
     // The local timer loop dispatches five reasons. Skip only its stationary
     // timer before the game marks and broadcasts a DNF. Never rewrite results.
-    if(reason==1 && _ReturnAddress()==reinterpret_cast<void*>(At(0x86047B)) &&
+    // The warm-up arena has no route to keep to, so there none of them counts.
+    if((reason==1 || (freeDriving && reason>=0 && reason<5)) && _ReturnAddress()==reinterpret_cast<void*>(At(0x86047B)) &&
        verifiedDrivingSession.load(std::memory_order_acquire)) {
         static std::atomic_flag reported=ATOMIC_FLAG_INIT;
-        if(!reported.test_and_set())Log("DIRECT_RACE stationary_dq suppressed=1\r\n");
+        if(!reported.test_and_set())Log(freeDriving ? "DIRECT_RACE free_driving suppressed=1\r\n" : "DIRECT_RACE stationary_dq suppressed=1\r\n");
         return;
     }
     originalDisqualify(self,reason);
+}
+
+using SolidCheck=void(__thiscall*)(void*,int,int);
+SolidCheck originalSolidCheck{};
+
+void __fastcall KeepSolid(void* self,void*,int passed,int reason) {
+    // The game turns a player's car into a ghost for nine reasons. Four suit
+    // only a race: 1 the way along the route, 2 under 16 km/h for 2 s, 3 under
+    // 48 km/h for 7 s, 4 a lap behind. The arena has no route and its drivers
+    // bump each other, so there none of these counts.
+    if((passed&255)==0 && reason>=0 && reason<9) {
+        static std::atomic<unsigned> reported{};
+        if(!(reported.fetch_or(1u<<reason)&(1u<<reason))) {
+            char line[64]{};
+            sprintf_s(line,"DIRECT_RACE ghost_reason=%d kept=%d\r\n",reason,reason<1 || reason>4);
+            Log(line);
+        }
+        if(reason>=1 && reason<=4)passed=1;
+    }
+    originalSolidCheck(self,passed,reason);
 }
 
 bool InstallPenaltyRule() {
@@ -26,7 +48,12 @@ bool InstallPenaltyRule() {
     if(setting.empty() || setting==L"1")return true;
     constexpr unsigned char disqualify[]{0x8B,0x41,0x64,0xC6,0x41,0x6E,0x01,0x8B,0x88,0xEC,0x01,0x00,0x00};
     constexpr unsigned char timerCall[]{0x76,0x08,0x57,0x8B,0xCE,0xE8,0x25,0x28,0xFF,0xFF,0x83,0xC7,0x01};
-    return setting==L"0" &&
+    constexpr unsigned char solidCheck[]{0x56,0x8B,0xF1,0x57,0x8B,0x7E,0x10,0x85,0xFF,0x0F,0x84,0xC8,0x00,0x00,0x00,0x53,0x8A,0x5C,0x24,0x10};
+    freeDriving=setting==L"free";
+    if(freeDriving && (!trace::ReadableEqual(reinterpret_cast<void*>(At(0x81E1E0)),solidCheck,sizeof(solidCheck)) ||
+        MH_CreateHook(reinterpret_cast<void*>(At(0x81E1E0)),reinterpret_cast<void*>(KeepSolid),
+                      reinterpret_cast<void**>(&originalSolidCheck))!=MH_OK))return false;
+    return (setting==L"0" || freeDriving) &&
         trace::ReadableEqual(reinterpret_cast<void*>(At(0x852CA0)),disqualify,sizeof(disqualify)) &&
         trace::ReadableEqual(reinterpret_cast<void*>(At(0x860471)),timerCall,sizeof(timerCall)) &&
         MH_CreateHook(reinterpret_cast<void*>(At(0x852CA0)),reinterpret_cast<void*>(ApplyPenalty),

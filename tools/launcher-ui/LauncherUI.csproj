@@ -6,6 +6,7 @@
     <RootNamespace>DiRT2VR.Modern</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="warm-up.jpg" />
     <ProjectReference Include="../direct-multiplayer/DirectMultiplayer.csproj" />
   </ItemGroup>
 </Project>

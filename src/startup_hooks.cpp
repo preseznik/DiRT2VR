@@ -23,6 +23,7 @@
 #include "photo_mode.h"
 #include "water_ripples.h"
 #include "running_feet.h"
+#include "ball_hits.h"
 #include "scene_worker.h"
 #include "grass_order.h"
 namespace vr { bool EnableSeatAdjustment(); bool DesktopSeatRequested(); bool EnableLanMemory(); }
@@ -61,6 +62,8 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     if(headset && !KeepVrPictureSize()) Log("VR picture size: may still follow the window");
     // A foot-powered car pack still drives without it: its driver then only stands on the road.
     if(!EnableRunningFeet()) Log("running feet: unavailable; the driver stands still");
+    // Only a track with wrecking balls has any for it to give.
+    if(!EnableBallHits()) Log("ball hits: unavailable; wrecking balls swing through the cars");
     // The desktop seat panel needs the startup camera lookup to identify the car.
     const bool desktopSeat=!headset && direct && DesktopSeatRequested();
     const bool playerCameraReady=!(cockpit || steering || chase || replayProbe || photo || desktopSeat) || EnableCockpitStart(cockpit);

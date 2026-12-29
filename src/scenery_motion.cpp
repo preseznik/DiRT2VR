@@ -1,5 +1,6 @@
 #include "scenery_motion.h"
 #include "scenery_cards.h"
+#include "ball_hits.h"
 #include "car_tracker.h"
 #include "live_neural.h"
 #include "common.h"
@@ -59,6 +60,25 @@ struct Mover {
     double hub[3]{},axis[3]{},rpm{};
     int motion{};double distance{},wheelbase{},part[3]{},radius{},speed{};
     int railway{-1};Mat reference;
+    SwingingBall ball;
+};
+
+// Goes with a wrecking ball's vertex buffer: no buffer, no ball for the cars to meet.
+constexpr GUID kBallTag{0x5d1c3a73,0x2b8e,0x4f0a,{0x9c,0x41,0x6e,0x2d,0x7b,0x13,0x88,0x5f}};
+class BallTag final : public IUnknown {
+public:
+    explicit BallTag(const SwingingBall& ball) { AddBall(this,ball); }
+    ~BallTag() { RemoveBall(this); }
+    STDMETHODIMP QueryInterface(REFIID id,void** out) override {
+        if(!out)return E_POINTER;
+        *out=id==__uuidof(IUnknown) ? this : nullptr;
+        if(*out)AddRef();
+        return *out ? S_OK : E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return ++references_; }
+    STDMETHODIMP_(ULONG) Release() override { const ULONG left=--references_;if(!left)delete this;return left; }
+private:
+    std::atomic<ULONG> references_{1};
 };
 
 // A pack's cards and the vertex buffers they are drawn from.
@@ -161,9 +181,28 @@ bool Motion(const Mover& m,double seconds,Mat& out) {
         out=Mul(Mul(Translation(-m.hub[0],-m.hub[1],-m.hub[2]),AxisAngle(m.axis[0],m.axis[1],m.axis[2],a)),Translation(m.hub[0],m.hub[1],m.hub[2]));
         return true;
     }
+    if(m.kind==4) {
+        const auto& p=m.ball.pivot;const auto& k=m.ball.axis;
+        out=Mul(Mul(Translation(-p[0],-p[1],-p[2]),AxisAngle(k[0],k[1],k[2],m.ball.Angle(seconds))),Translation(p[0],p[1],p[2]));
+        return true;
+    }
     if(m.kind!=2 || m.railway<0 || m.railway>=int(railways.size()))return false;
     out=Mul(m.reference,TrainPart(m,railways[m.railway],m.distance+m.speed*seconds));
     return true;
+}
+
+// The clock starts with the first moving part. Where several players see the same balls swing, the launcher gives the moment it
+// starts for all of them (100 ns since 1601, by this PC's own clock).
+void StartClock() {
+    QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&started);
+    wchar_t text[32]{};
+    const auto length=GetEnvironmentVariableW(L"DIRT2VR_SCENERY_EPOCH",text,32);
+    if(!length || length>=32)return;
+    FILETIME file{};GetSystemTimePreciseAsFileTime(&file);
+    const double since=double((LONGLONG(file.dwHighDateTime)<<32 | file.dwLowDateTime)-_wtoi64(text))/1e7;
+    if(std::abs(since)>86400){Log("scenery motion: a start time that is not from today");return;}
+    started.QuadPart-=LONGLONG(since*double(frequency.QuadPart));
+    Log("scenery motion: shared clock, %.3f s in",since);
 }
 
 // Registers a vertex buffer whose first vertices carry the marker.
@@ -172,7 +211,7 @@ void Register(ID3D11Buffer* buffer,const D3D11_BUFFER_DESC& desc,const void* byt
     float v0[3];std::memcpy(v0,bytes,sizeof v0);
     if(v0[0]!=kSceneryMotionMarker)return;
     const UINT stride=UINT(v0[1]);const int kind=int(v0[2]);
-    if(stride<12 || stride>256 || float(stride)!=v0[1] || kind<1 || kind>3)return;
+    if(stride<12 || stride>256 || float(stride)!=v0[1] || kind<1 || kind>4)return;
     auto vertex=[&](UINT i,double out[3]) {
         if(UINT64(i)*stride+12>desc.ByteWidth)return false;
         float f[3];std::memcpy(f,static_cast<const unsigned char*>(bytes)+UINT64(i)*stride,sizeof f);
@@ -190,6 +229,13 @@ void Register(ID3D11Buffer* buffer,const D3D11_BUFFER_DESC& desc,const void* byt
         Log("scenery motion: %zu cards",cards->Count());
         ComPtr<CardSet> set;set.Attach(new CardSet(std::move(cards)));
         if(FAILED(buffer->SetPrivateDataInterface(kCardsTag,set.Get())))return;
+    } else if(kind==4) {
+        double swing[3],size[3];auto& b=m.ball;
+        if(!vertex(1,b.pivot.data()) || !vertex(2,b.axis.data()) || !vertex(3,swing) || !vertex(4,b.centre.data()) || !vertex(5,size))return;
+        b.amplitude=swing[0]*kPi/180;b.period=swing[1];b.phase=swing[2];b.radius=size[0];b.pushes=size[1]>0;
+        if(!b.Valid()){Log("scenery motion: a wrecking ball that does not read");return;}
+        ComPtr<BallTag> tag;tag.Attach(new BallTag(b));
+        if(FAILED(buffer->SetPrivateDataInterface(kBallTag,tag.Get())))return;
     } else {
         double head[3],rate[3],count[3];
         if(!vertex(1,head) || !vertex(2,m.part) || !vertex(3,rate) || !vertex(4,count))return;
@@ -214,7 +260,7 @@ void Register(ID3D11Buffer* buffer,const D3D11_BUFFER_DESC& desc,const void* byt
     const int index=int(movers.size());
     if(FAILED(buffer->SetPrivateData(kMoverTag,sizeof index,&index)))return;
     movers.push_back(m);marked.insert(buffer);
-    if(!active){QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&started);active=true;}
+    if(!active){StartClock();active=true;}
     if(movers.size()<=4 || movers.size()%50==0)Log("scenery motion: registered part %d kind=%d stride=%u motion=%d railways=%zu",index,kind,stride,m.motion,railways.size());
 }
 

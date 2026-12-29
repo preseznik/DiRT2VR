@@ -6,7 +6,8 @@ namespace DiRT2VR.CustomTracks;
 // A sound of a layout's own, played by DiRT2VR through the game's audio engine in Direct sessions (src/pack_sounds.cpp).
 // File: a 16-bit mono PCM WAV under payload/sounds/, read from the pack and never installed into the game.
 // Position in game metres; full volume up to Near, silent from Reach on. Without Every it is a loop; with it, it plays
-// once every Every seconds, first at At, on the clock that runs the moving effects.
+// once every Every seconds, first at At, on the clock that runs the moving effects. With Every -1 it plays where and when a
+// wrecking ball hits a car, louder for a harder hit.
 public sealed record ExternalSound(string File, double[] Position, double Near, double Reach, double Volume = 1,
     double Every = 0, double At = 0, ExternalTurn? Turn = null);
 // Position goes round Hub on Axis with the pack's moving scenery: the three numbers a turning part carries.
@@ -16,6 +17,7 @@ public static class ExternalSounds
 {
     public const string Folder = "payload/sounds/";
     public const int Maximum = 64;
+    public const double OnHit = -1;
     // Of all the files one list uses: they stay in the 32-bit game's memory for the whole session.
     public const long MaximumBytes = 8 * 1024 * 1024;
     // The samples of a WAV file: where they are, and how fast they play.
@@ -37,7 +39,7 @@ public static class ExternalSounds
             if (sound?.File is null || !IsFile(sound.File) || !files.Any(f => f.Path == sound.File))
                 throw new IOException("External sound needs a WAV file of the pack under " + Folder + ".");
             if (!Point(sound.Position) || !Within(sound.Near, 1, 5000) || !Within(sound.Reach, 1, 5000) || sound.Near >= sound.Reach || !Within(sound.Volume, .001, 1) ||
-                sound.Every != 0 && !Within(sound.Every, .5, 3600) || !(sound.At == 0 || sound.At > 0 && sound.At < sound.Every))
+                sound.Every is not (0 or OnHit) && !Within(sound.Every, .5, 3600) || !(sound.At == 0 || sound.At > 0 && sound.At < sound.Every))
                 throw new IOException("Invalid place, reach, volume or time of external sound: " + sound.File);
             if (sound.Turn is { } turn && (!Point(turn.Hub) || !Point(turn.Axis) || Math.Abs(turn.Axis.Sum(v => v * v) - 1) > .01 ||
                 !Within(turn.Rpm, -10000, 10000) || Speed(sound.Position, turn) > 250)) // well below the speed of sound, for the Doppler shift
@@ -63,7 +65,7 @@ public static class ExternalSounds
         {
             var wave = Read(SafeFiles.Inside(root, group.Key));
             // With room for the Doppler shift: driving away from a sound stretches it, and one still playing is not started again.
-            if (group.Any(s => s.Every != 0 && s.Every < wave.Seconds * 1.25))
+            if (group.Any(s => s.Every > 0 && s.Every < wave.Seconds * 1.25))
                 throw new IOException("External sound needs an Every of at least 1.25 times its length: " + group.Key);
         }
     }

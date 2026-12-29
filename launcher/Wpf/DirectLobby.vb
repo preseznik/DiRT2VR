@@ -60,6 +60,7 @@ Namespace Wpf
         Private ReadOnly liveEntry As New CheckBox With {.Name = "DirectLiveEntry", .Text = "Mid-race driving (2-lap stock Rallycross)"}
         Private ReadOnly declineJoin As New Button With {.Name = "DirectDeclineJoin", .Text = "Decline"}
         Private ReadOnly ready As New Button With {.Name = "DirectReady", .Text = "Ready"}
+        Private ReadOnly warmUp As New Button With {.Name = "DirectWarmUp", .Text = "Warm up"}
         Private ReadOnly start As New Button With {.Name = "DirectStart", .Text = "Start race"}
         Private ReadOnly force As New Button With {.Name = "DirectForce", .Text = "Force start"}
         Private ReadOnly returnButton As New Button With {.Name = "DirectReturn", .Text = "Return to lobby"}
@@ -116,6 +117,7 @@ Namespace Wpf
                                               room.RemoveGuest(DirectCast(guests.SelectedValue, Integer))
                                           End Sub
             AddHandler ready.Click, Async Sub() Await Command(Function() room.ReadyAsync(Not LocalPlayer().Ready))
+            AddHandler warmUp.Click, Async Sub() Await Command(Function() room.UseWarmupButton())
             AddHandler retrySetup.Click, Async Sub() Await Command(Function() room.RetrySetupAsync())
             AddHandler start.Click, Async Sub() Await Command(Function() room.StartAsync(False))
             AddHandler force.Click, Async Sub() Await Command(Function() room.StartAsync(True))
@@ -132,7 +134,7 @@ Namespace Wpf
                     Await OpenRoom(asHost, viaCode, code, secret, selected)
                 End Sub, Async Sub() Await SaveRaceLogs(), saveLogs)
             board = New Modern.Shell.Lobby(shell,
-                {leaveRoom, copy, ready, start, force, retrySetup, returnButton, saveLogs, removeGuest, driveNow, allowJoin, declineJoin},
+                {leaveRoom, copy, ready, warmUp, start, force, retrySetup, returnButton, saveLogs, removeGuest, driveNow, allowJoin, declineJoin},
                 track, car, guests, laps, {playerCollisions, stationaryDq}, {lapLog, vr, chatOverlay},
                 Async Sub(text) Await Command(Function() room.ChatAsync(text.Trim())))
             SetShown(board.View, False)
@@ -167,7 +169,7 @@ Namespace Wpf
             Dim model = If(choice Is Nothing, p.CustomCar.Code & " (matching custom car missing on this PC)", choice.Name)
             Dim state = If(p.Seat = 0, "Hosting", If(p.Ready, "Ready", "Choosing"))
             If Not p.Setup.GetValueOrDefault() Then state = If(p.Setup.HasValue, "Setup required", "Checking setup")
-            state = If(room.RaceStatus(p.Seat), state)
+            state = If(room.RaceStatus(p.Seat), If(room.WarmupRole(p.Seat), state))
             Dim label = If(room.Grid.Drivers.Length > 2, If(p.Seat = 0, $"Host · {p.Name}", $"{p.Seat} · {p.Name}"), p.Name)
             Return $"{label}   ·   {model}   ·   {state}"
         End Function
@@ -182,18 +184,18 @@ Namespace Wpf
         End Sub
         Private Sub RefreshRoom()
             If IsClosed Then Return
-            If room IsNot Nothing AndAlso Not room.WorkerActive AndAlso room.LastRunDirectory IsNot Nothing Then
+            If room IsNot Nothing AndAlso Not room.GameActive AndAlso room.LastRunDirectory IsNot Nothing Then
                 lastRunDirectory = room.LastRunDirectory
             End If
-            saveLogs.IsEnabled = Not savingLogs AndAlso lastRunDirectory IsNot Nothing AndAlso Not If(room?.WorkerActive, False)
+            saveLogs.IsEnabled = Not savingLogs AndAlso lastRunDirectory IsNot Nothing AndAlso Not If(room?.GameActive, False)
             If leaving Then
-                If room Is Nothing OrElse Not room.WorkerActive Then
+                If room Is Nothing OrElse Not room.GameActive Then
                     Dim shell = OwnerOf(Me)
                     Dispatcher.BeginInvoke(New Action(Sub() shell.Close()))
                 End If
                 Return
             End If
-            If networkClosed AndAlso room IsNot Nothing AndAlso Not room.WorkerActive Then
+            If networkClosed AndAlso room IsNot Nothing AndAlso Not room.GameActive Then
                 ReleaseRoom()
                 Return
             End If
@@ -215,6 +217,10 @@ Namespace Wpf
                     joinedHostSaved = True
                     servers.RememberJoined(address.Text.Trim())
                 End If
+                If room IsNot Nothing Then
+                    Dim button = room.WarmupButton
+                    warmUp.IsEnabled = button.Enabled : warmUp.Text = button.Text
+                End If
                 ready.IsEnabled = layoutReady : car.IsEnabled = editable AndAlso Not checking
                 SetShown(returnButton, room IsNot Nothing AndAlso room.Starting AndAlso Not room.WaitingForNextRace AndAlso (room.IsHost OrElse connected))
                 returnButton.IsEnabled = room IsNot Nothing AndAlso room.CanRequestReturn
@@ -226,8 +232,8 @@ Namespace Wpf
                 laps.IsEnabled = editable AndAlso room.IsHost AndAlso room.Grid.IsCircuit AndAlso Not checking
                 playerCollisions.IsEnabled = editable AndAlso room.IsHost AndAlso Not checking
                 stationaryDq.IsEnabled = editable AndAlso room.IsHost AndAlso Not checking
-                start.IsEnabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.GuestsReady
-                force.IsEnabled = layoutReady AndAlso room.IsHost AndAlso Not room.Grid.GuestsReady
+                start.IsEnabled = layoutReady AndAlso room.IsHost AndAlso room.GuestsReady
+                force.IsEnabled = layoutReady AndAlso room.IsHost AndAlso Not room.GuestsReady
                 Dim pending = room?.PendingDriver
                 SetShown(applicant, pending IsNot Nothing)
                 SetShown(allowJoin, pending IsNot Nothing)
@@ -320,14 +326,14 @@ Namespace Wpf
             Dim current = room
             If current Is Nothing OrElse Not CheckLaunchElevation(Environment.UserInteractive, False, OwnerOf(Me)) Then Return False
             If room IsNot current OrElse Not current.Connected Then Return False
-            Dim revision = current.Grid.Revision
+            Dim check = current.LaunchCheck
             current.ConfigureLocalVr = Nothing
             If Not vr.IsOn Then Return True
             status.Text = "Checking this PC’s VR runtime and headset…"
             Dim owner = OwnerOf(Me)
             Dim configure = Await DirectVrLaunch.ChooseAsync(context, packageRoot, True, Function() isClosed,
                 Function(request) Dispatcher.Invoke(Function() If(isClosed, Nothing, LayerWindow.Confirm(request, owner))))
-            If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not current.Starting OrElse current.Grid.Revision <> revision Then Return False
+            If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not check.HasValue OrElse Not Nullable.Equals(check, current.LaunchCheck) Then Return False
             current.ConfigureLocalVr = configure
             Return True
         End Function
@@ -364,7 +370,7 @@ Namespace Wpf
                 RaiseEvent BeforeConnect()
                 room = New DirectRoom(asHost, stockRoot, context.UserRoot, playerName.Text.Trim(), packageRoot,
                                       AddressOf ConfirmRoundAsync, context.GameRoot) With {
-                                          .LauncherVersion = BuildInfo.Version,
+                                          .LauncherVersion = BuildInfo.Version, .DownloadArena = ArenaDownload.Fetcher(context),
                                           .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.IsOn,
                                           .Internet = internet.IsOn OrElse viaCode,
                                           .Password = If(viaCode OrElse Not internet.IsOn, "", secret),
@@ -380,7 +386,7 @@ Namespace Wpf
                 RefreshRoom()
                 Await room.OpenAsync(target)
                 networkClosed = True
-                If Not room.WorkerActive Then ReleaseRoom()
+                If Not room.GameActive Then ReleaseRoom()
             Catch ex As Exception
                 status.Text = ex.Message
                 ReleaseRoom()
@@ -454,7 +460,7 @@ Namespace Wpf
             End If
         End Sub
         Friend Sub RequestClose(e As ComponentModel.CancelEventArgs)
-            If room IsNot Nothing AndAlso room.WorkerActive Then
+            If room IsNot Nothing AndAlso room.GameActive Then
                 e.Cancel = True : leaving = True
                 status.Text = "Closing Direct. If the race is running, quit DiRT 2 to return."
             End If

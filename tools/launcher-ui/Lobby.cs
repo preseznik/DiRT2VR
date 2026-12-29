@@ -4,6 +4,8 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using DiRT2VR.Multiplayer;
 
 namespace DiRT2VR.Modern;
@@ -22,6 +24,8 @@ public sealed partial class Shell
         readonly ComboBox guests;
         readonly StackPanel circuit=new();
         readonly TextBlock stage;
+        readonly FrameworkElement warmup;
+        readonly TextBlock warmupState=Text("");
         readonly TextBox message=new(){ MaxLength=200,Name="ChatMessage",Margin=new Thickness(0,0,6,0) };
         readonly ListBox chat=new(){Height=155,Name="ChatLog"};
         bool refreshing;
@@ -84,8 +88,32 @@ public sealed partial class Shell
             sync.Add(()=>send.IsEnabled=message.IsEnabled);
             Add(typing,send,message);
             chat.Margin=new Thickness(0,12,0,0);
-            Add(root,header,invitation,note,buttons,grid,chat,typing);
+            warmup=WarmUp(shell);
+            Add(root,header,invitation,note,buttons,warmup,grid,chat,typing);
             View=shell.Host("ModernGrid",Scroll(root),"Surface");
+        }
+        // The arena beside the race: its picture fades into the card behind the words.
+        FrameworkElement WarmUp(Shell shell) {
+            var picture=new Border {
+                Background=new ImageBrush(new BitmapImage(new Uri("pack://application:,,,/LauncherUI;component/warm-up.jpg"))) {Stretch=Stretch.UniformToFill},
+                Width=312,HorizontalAlignment=HorizontalAlignment.Right,CornerRadius=new CornerRadius(0,5,5,0),
+                OpacityMask=new LinearGradientBrush(Colors.Transparent,Colors.Black,new Point(0,0),new Point(.5,0))
+            };
+            var title=Row();
+            Add(title,shell.Styled(Text("Warm-up arena"),"CardTitle"),shell.NewMark("DirectWarmUp"));
+            var about=Text("Drive the scrapyard bowl together until the race starts. The race takes everyone along, from the arena and from this lobby.");
+            about.Foreground=shell.Color("Muted");
+            about.Margin=new Thickness(0,4,0,8);
+            var button=actions["DirectWarmUp"];
+            button.VerticalAlignment=VerticalAlignment.Center;
+            var line=new DockPanel();
+            Add(line,button,warmupState);
+            var words=new StackPanel {Margin=new Thickness(14,10,330,10),VerticalAlignment=VerticalAlignment.Center};
+            Add(words,title,about,line);
+            var layers=new System.Windows.Controls.Grid();
+            Add(layers,picture,words);
+            return new Border {Name="WarmUpCard",Background=shell.Color("Panel"),BorderBrush=shell.Color("LineSoft"),BorderThickness=new Thickness(1),
+                CornerRadius=(CornerRadius)shell.theme["RadiusCard"],MinHeight=140,Margin=new Thickness(0,0,0,12),Child=layers};
         }
         public void Clear() {
             chat.Items.Clear();message.Clear();code.Clear();directory.Text="";
@@ -101,6 +129,9 @@ public sealed partial class Shell
                 capacity.Text=(room.Internet?"Internet":"LAN")+" lobby   ·   "+room.OccupiedSeats+" / "+room.Grid.Capacity+" drivers";
                 note.Text=state;roster.Text=drivers;applicant.Text=request;
                 message.IsEnabled=room.Connected;
+                Show(warmup,room.Connected && !room.Starting && !room.WaitingForNextRace);
+                warmupState.Text=room.WarmupStatus;
+                Show(warmupState,warmupState.Text.Length>0);
                 Show(circuit,room.Grid.IsCircuit);
                 Show(stage,!room.Grid.IsCircuit);
                 stage.Text=room.IsHost ? "Point-to-point · One run. Choose Rallycross or Landrush for multiple laps." :

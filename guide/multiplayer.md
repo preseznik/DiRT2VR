@@ -15,7 +15,7 @@ Direct is available in Experimental builds. A room can hold **two to eight drive
 5. Guests choose **Ready**. The host chooses **Start race** when all guests are ready, or **Force start** to include guests who are still choosing. Joining a lobby lets the host launch DiRT 2 on your PC without a second prompt. Leave the lobby if you don’t want to race. Changing drivers, cars, tracks, laps or race rules clears ready marks. Setup, matching files and local administrator or VR checks still apply.
 6. Keep the launchers open. Quit DiRT 2 to return locally while others drive, or have the remaining drivers choose **Return to lobby**. The launchers request an automatic return once the remaining games confirm results. A driver disqualified for standing still can return once a finish is confirmed. If the games stay open, quit them locally. Once all games close you can change the grid and race again in the same room.
 
-**Player collisions** starts on in each new Direct lobby. The host can turn it off before a race to let cars pass through one another. Everyone sees the same choice. It stays in effect until the host changes it between races. With collisions on, DiRT 2 can still ghost cars in some situations.
+**Player collisions** starts on in each new Direct lobby. The host can turn it off before a race to let cars pass through one another. Everyone sees the same choice. It stays in effect until the host changes it between races. With collisions on, DiRT 2 still lets others pass through a car that has been slow for a while (under 16 km/h for 2 seconds, or under 48 km/h for 7 seconds) or is more than a lap behind.
 
 The in-game leaderboard uses the name you entered in the lobby. It fits 15 plain English letters or fewer characters for some other alphabets. The launcher keeps your full name in the lobby and results.
 
@@ -26,6 +26,32 @@ If a guest’s game crashes before reaching green and their launcher stays conne
 If a guest disconnects during startup, keep the launchers open. With the host and at least one guest left, the lobby keeps everyone’s choices and continues with the smaller grid. Games already loading may close and reopen automatically. If a driver cancels or a game fails to close cleanly, check the lobby messages and start again from the same room.
 
 In a room with three or more drivers, leave the launchers open if the games lose contact during startup. The lobby can try once more with the same drivers and cars when everyone is still connected and every game has closed safely before the starting lights. If the retry fails, check each PC’s lobby message before starting again.
+
+### Warm-up arena (Experimental)
+
+While the lobby fills up, drivers can meet in a scrapyard bowl with swinging wrecking balls. Joining it is optional, and nothing in there counts.
+
+1. The arena is a separate download. In the lobby choose **Download arena (18.6 MB)**; when it is done, the button reads **Warm up**. You need it once: an update of DiRT2VR keeps it, unless the arena itself has changed. The host and everyone who wants to warm up need it. Without it you still join the lobby and the race as usual.
+2. Choose your car, then **Warm up**. The arena needs the host and at least one guest. It opens a few seconds after both have joined the warm-up, and DiRT 2 starts on those PCs only. If you chose **Launch in VR on this PC**, you warm up in VR.
+3. Drive as you like. There is no finish to reach. The balls hang in the same place for everyone and knock cars away. Cars stay solid in the arena, also when they are slow, so you can ram each other whatever the host chose for the race.
+4. Everyone else stays in the lobby. The host can still change the track, laps and rules, and new drivers can join.
+5. When the host chooses **Start race**, the arena closes on every PC and the race starts for **everyone in the lobby**, from the arena and from the launcher. Drivers in the warm-up count as ready. **Force start** also takes guests who are still choosing.
+
+A download that is still running when the race starts is stopped, so that it does not slow your connection. Choose the button again afterwards.
+
+Joining later: DiRT 2 cannot let a car into a running arena. The arena closes and opens again for everyone, with a notice on the screen first, no sooner than about 90 seconds after it last opened.
+
+To leave, quit DiRT 2 or choose **Leave the warm-up**; the others drive on. If the host leaves, the arena closes for everyone. The car you drive in the arena is the one you had chosen when it opened.
+
+Chat works in the arena even with **In-game chat** off: press Enter to type. Commands:
+
+| Type | What it does |
+|---|---|
+| `/leave` | Takes you back to the launcher. For the host, it closes the arena. |
+| `/start` | Host: starts the race when every guest is ready or warming up. |
+| `/force` | Host: starts the race with everyone. |
+
+All PCs need the same DiRT2VR build. If the button stays grey, the line next to it says what is missing.
 
 ### Internet lobbies (Experimental)
 

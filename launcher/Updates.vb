@@ -178,18 +178,18 @@ Public Class UpdateService
                             Dim count = Await source.ReadAsync(buffer, token)
                             If count = 0 Then Exit While
                             total += count
-                            If total > update.Size OrElse total > MaxDownload Then Throw New IOException("Update download exceeded its expected size.")
+                            If total > update.Size OrElse total > MaxDownload Then Throw New IOException("The download exceeded its expected size.")
                             Await output.WriteAsync(buffer.AsMemory(0, count), token)
                             Dim percent = CInt(total * 100 \ update.Size)
                             If percent <> lastPercent Then progress?.Report(percent)
                             lastPercent = percent
                         End While
                         output.Flush(True)
-                        If total <> update.Size Then Throw New IOException("Update download was incomplete. Please retry.")
+                        If total <> update.Size Then Throw New IOException("The download was incomplete. Please retry.")
                     End Using
                 End Using
                 token.ThrowIfCancellationRequested()
-                If Not String.Equals(Files.Hash(temporary), update.Digest, StringComparison.OrdinalIgnoreCase) Then Throw New IOException("Update checksum does not match GitHub. The download was discarded.")
+                If Not String.Equals(Files.Hash(temporary), update.Digest, StringComparison.OrdinalIgnoreCase) Then Throw New IOException("The checksum does not match the release. The download was discarded.")
                 token.ThrowIfCancellationRequested()
                 File.Move(temporary, target)
                 Return target

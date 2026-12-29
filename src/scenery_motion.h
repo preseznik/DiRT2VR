@@ -18,6 +18,11 @@
 //   motion: 0 car body, 1 fixed part, 2 wheel, 3 side rod, 4 bogie.
 //   kind 3, cards:      smoke, fire and the like, drawn by object_laser.fx with vertices of our own (scenery_cards.h)
 //                       and the shader's own movement of the picture (speedU, speedV) switched off.
+//   kind 4, wrecking ball: v1 = what it hangs from (m), v2 = unit axis it swings about, v3 = (degrees to each side,
+//                       seconds there and back, where in its swing it starts 0-1), v4 = the ball's centre at rest (m),
+//                       v5 = (its radius m, 1 when it pushes cars, 0). The mesh hangs at rest and has no collision of
+//                       its own: ball_hits.cpp gives the push.
+// The clock starts with the first moving part, or at DIRT2VR_SCENERY_EPOCH where several players have to see the same.
 namespace vr {
 constexpr float kSceneryMotionMarker=-987654.25f;
 // Device and context hooks for desktop sessions, where the trace hooks are not installed; in headset

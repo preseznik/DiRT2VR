@@ -6,6 +6,9 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Warm-up arena for Direct multiplayer:** drivers can now meet in an arena while the lobby fills up: a scrapyard bowl with obstacles and swinging wrecking balls that knock cars away. Cars stay solid there, also when they are slow, so you can ram each other. The arena is an optional download: choose **Download arena (18.6 MB)** in the lobby once, then **Warm up**, in Modern or Classic. Only the host and the drivers who want to warm up need it; the others stay in the launcher, and the host can go on setting up the race. **Start race** closes the arena and takes every connected driver to the grid, from the arena and from the launcher. The host can also type `/start` in the arena's chat. The arena opens for the host and at least one guest; when someone joins later, it closes and opens again for everyone. All PCs need this version. So far checked only by automated runs, with up to three players' games on one PC and alone with a simulated headset; not yet driven by people, between separate PCs, over the Internet or with a real headset. See the [multiplayer guide](guide/multiplayer.md#warm-up-arena-experimental).
+- **Pack makers, sounds for a hit:** a pack sound with `"Every": -1` plays when one of the track's wrecking balls hits a car. See [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md).
+
 ## 0.19.17 — 2026-12-28 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.17)

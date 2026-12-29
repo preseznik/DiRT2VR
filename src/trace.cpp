@@ -50,6 +50,8 @@
 #include "paddock_zoom.h"
 #include "sky_sun.h"
 #include "scenery_motion.h"
+#include "pack_sounds.h"
+#include "ball_hits.h"
 #include "menu_motion_blur.h"
 #include "direct_menus.h"
 #include "gfwl_compat.h"
@@ -2036,7 +2038,10 @@ void TrackCarsAtPresent(bool whileDriving) {
     CarTrackerFrame(replay || PhotoModeActive() || driving || (whileDriving && GamePaused()),!PhotoModeActive() && ((replay && playback.Forward()) || driving));
 }
 HRESULT STDMETHODCALLTYPE ChatPresent(IDXGISwapChain* swapchain,UINT interval,UINT flags) {
-    if(!(flags&DXGI_PRESENT_TEST) && swapchain==gameSwapchain)DrawDirectChat(swapchain,DirectChatFrame());
+    if(!(flags&DXGI_PRESENT_TEST) && swapchain==gameSwapchain) {
+        SceneryMotionPresented();
+        DrawDirectChat(swapchain,DirectChatFrame());
+    }
     return realPresent(swapchain,interval,flags);
 }
 HRESULT STDMETHODCALLTYPE DesktopCapturePresent(IDXGISwapChain* swapchain,UINT interval,UINT flags) {
@@ -2307,6 +2312,15 @@ void AttachTrace(ID3D11Device* device,ID3D11DeviceContext* context,IDXGISwapChai
     // Desktop Direct only needs the chat overlay. Leave the VR, camera and
     // practice startup paths alone in this private multiplayer process.
     if(DirectChatEnabled() && !HeadsetEnabled()) {
+        // The warm-up arena also needs its wrecking balls and its own sounds.
+        if(GetEnvironmentVariableW(L"DIRT2VR_SCENERY_EPOCH",nullptr,0)) {
+            static std::once_flag arena;
+            std::call_once(arena,[&] {
+                AttachSceneryMotion(device,context,true);
+                if(!EnablePackSounds()) Log("pack sounds: unavailable; the arena stays without its own sounds");
+                if(!EnableBallHits()) Log("ball hits: unavailable; wrecking balls swing through the cars");
+            });
+        }
         if(!swapchain)return;
         auto status=MH_Initialize();
         if(status!=MH_OK && status!=MH_ERROR_ALREADY_INITIALIZED)return;

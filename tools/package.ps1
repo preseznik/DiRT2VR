@@ -230,8 +230,20 @@ if (!(Test-Path -LiteralPath $InnoCompiler)) { throw "Inno compiler not found: $
 & $InnoCompiler "/DStage=$stage" "/DPackageVersion=$version" (Join-Path $root 'installer\DiRT2VR.iss')
 if ($LASTEXITCODE) { throw 'Installer compile failed' }
 Get-ChildItem -LiteralPath $output -File | Get-FileHash | Format-Table -AutoSize
-# Upload these exact versioned assets to a GitHub Release tagged v<PackageVersion>.
-Get-Item -LiteralPath (Join-Path $output "DiRT2VR-$version-Setup.exe"),$zip | ForEach-Object {
+# The Direct lobby's warm-up arena is a file of its own, which players download in the lobby from this version's release. The launcher
+# accepts only the file in warm-up-arena.json. It is not in the repository; to get it, take it from an earlier release.
+$releaseFiles=@((Join-Path $output "DiRT2VR-$version-Setup.exe"),$zip)
+if ($includeDirect) {
+    $arena=Get-Content -LiteralPath 'tools/direct-multiplayer/warm-up-arena.json' -Raw | ConvertFrom-Json
+    $arenaFile=Join-Path $root ".deps/warm-up-arena/$($arena.File)"
+    if (Test-Path -LiteralPath $arenaFile) {
+        if ((Get-FileHash -LiteralPath $arenaFile).Hash -ne $arena.Sha256) { throw "The warm-up arena differs from tools/direct-multiplayer/warm-up-arena.json: $arenaFile" }
+        Copy-Item -LiteralPath $arenaFile -Destination $output
+        $releaseFiles+=Join-Path $output $arena.File
+    } else { Write-Warning "No $arenaFile. Players of this version cannot download the warm-up arena." }
+}
+# Upload these exact assets to a GitHub Release tagged v<PackageVersion>.
+Get-Item -LiteralPath $releaseFiles | ForEach-Object {
     (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant()+'  '+$_.Name
 } | Set-Content -LiteralPath (Join-Path $output 'SHA256SUMS.txt') -Encoding ascii
 Write-Host "Package output: $output"

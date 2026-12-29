@@ -23,7 +23,7 @@ Public NotInheritable Class CacheCleanup
     Private Shared ReadOnly TimeBudget As TimeSpan = TimeSpan.FromSeconds(5)
     Private Const DirectUnusedDays As Integer = 14
     ' Removed on uninstall. Settings, replays, lap times and recovery data stay.
-    Private Shared ReadOnly DisposableFolders As String() = {"logs", "Direct", "Direct.removing", "updates", "custom-track-builds", "custom-car-builds", "replay-playback"}
+    Private Shared ReadOnly DisposableFolders As String() = {"logs", "Direct", "Direct.removing", "updates", "warm-up-arena", "custom-track-builds", "custom-car-builds", "replay-playback"}
     Private Shared ReadOnly InstallerName As New Regex("^[0-9a-f]{32}-DiRT2VR-(\d+\.\d+\.\d+)-Setup\.exe(\.part)?$", RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
     Private Const LeaseName As String = "cache-activity.lock"
     Private Const ReceiptName As String = "cache-cleanup.json"

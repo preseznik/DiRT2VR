@@ -99,10 +99,19 @@ public static class TrackPacks
         external = found.Where(p => p.Ready && p.Kind == "track").Select(p => p.TrackDefinition()).ToArray();
         External = found;
     }
+    // The warm-up arena of Direct lobbies lies in a folder of its own. Known by its id, but in no list of tracks.
+    static TrackPack? arena;
+    public static TrackPack DiscoverArena(string root, string launcherVersion)
+    {
+        var found = ExternalPacks.Discover(root, launcherVersion).Where(p => p.Kind == "track").ToArray();
+        if (found.Length != 1) throw new IOException("The folder does not hold exactly one track.");
+        if (!found[0].Ready) throw new IOException(found[0].Problem);
+        return arena = found[0].TrackDefinition();
+    }
     public static readonly string[] SessionTargets = [..AspenPack.SharedTargets, "tracks/waterdefs.xml", "tracks/ornament_system_settings.xml", "tracks/tree_system_settings.xml", "dx11/shaderpack/shaderpack.pssg", "dx11/shaderpack/postprocess.pssg", "postprocess/effects.xml"];
     public static TrackPack Get(string id) => All.SingleOrDefault(p => p.Id == id) ?? throw new IOException("Unknown custom-track pack.");
     public static bool IsLayout(string? id) => All.Any(p => p.Layouts.Any(l => l.Id == id));
-    public static TrackPack ForLayout(string id) => All.SingleOrDefault(p => p.IsLayout(id)) ?? throw new IOException("Unknown custom layout.");
+    public static TrackPack ForLayout(string id) => arena is { } own && own.IsLayout(id) ? own : All.SingleOrDefault(p => p.IsLayout(id)) ?? throw new IOException("Unknown custom layout.");
     public static TrackPack FromStaging(string directory)
     {
         var packs = BuiltIn.Where(p => File.Exists(SafeFiles.Inside(directory, p.Receipt))).ToArray();

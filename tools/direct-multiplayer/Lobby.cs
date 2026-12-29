@@ -118,7 +118,9 @@ public sealed record LobbyMessage(string Kind, string Text = "", int Car = 0, in
                                  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
                                  bool LiveEntry = false,
                                  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
-                                 int QueuedSeat = 0);
+                                 int QueuedSeat = 0,
+                                 [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+                                 WarmupSignal? Warmup = null);
 
 // Only the host publishes the grid and starts the race. LAN frames are unchanged.
 public sealed class LobbyConnection : IDisposable

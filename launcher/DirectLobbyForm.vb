@@ -64,6 +64,10 @@ Public Class DirectLobbyForm
     Private ReadOnly liveEntry As New CheckBox With {.Name = "DirectLiveEntry", .Text = "Mid-race driving (2-lap stock Rallycross)", .AutoSize = True}
     Private ReadOnly declineJoin As New Button With {.Name = "DirectDeclineJoin", .Text = "Decline", .AutoSize = True}
     Private ReadOnly ready As New Button With {.Name = "DirectReady", .Text = "Ready", .AutoSize = True}
+    Private ReadOnly warmUp As New Button With {.Name = "DirectWarmUp", .Text = "Warm up", .AutoSize = True}
+    Private ReadOnly warmUpStatus As New Label With {.Name = "DirectWarmUpStatus", .AutoSize = True, .UseMnemonic = False}
+    Private ReadOnly warmUpGroup As FlowLayoutPanel = Row(warmUp)
+    Private ReadOnly actions As VerticalStack = Stack()
     Private ReadOnly start As New Button With {.Name = "DirectStart", .Text = "Start race", .AutoSize = True}
     Private ReadOnly force As New Button With {.Name = "DirectForce", .Text = "Force start", .AutoSize = True}
     Private ReadOnly returnButton As New Button With {.Name = "DirectReturn", .Text = "Return to lobby", .AutoSize = True}
@@ -185,7 +189,11 @@ Public Class DirectLobbyForm
         NewFeatures.MarkIfNew(playerRow, liveEntry)
         roomLayout.Controls.Add(playerRow, 0, 4)
         roomLayout.Controls.Add(roster, 0, 5)
-        Dim actions = Row(ready, start, force, retrySetup, returnButton, guests, removeGuest, applicant, driveNow, allowJoin, declineJoin)
+        warmUpGroup.Dock = DockStyle.None : warmUpGroup.Margin = New Padding(0)
+        NewFeatures.MarkIfNew(warmUpGroup, warmUp)
+        Dim actionRow = Row(ready, start, force, warmUpGroup, retrySetup, returnButton, guests, removeGuest, applicant, driveNow, allowJoin, declineJoin)
+        actionRow.Margin = New Padding(0)
+        actions.Controls.AddRange({actionRow, warmUpStatus})
         roomLayout.Controls.Add(actions, 0, 6)
         roomLayout.Controls.Add(log, 0, 7)
         Dim chatRow = Row(message, send, chatOverlay)
@@ -220,6 +228,7 @@ Public Class DirectLobbyForm
                                           room.RemoveGuest(DirectCast(guests.SelectedValue, Integer))
                                       End Sub
         AddHandler ready.Click, Async Sub() Await Command(Function() room.ReadyAsync(Not LocalPlayer().Ready))
+        AddHandler warmUp.Click, Async Sub() Await Command(Function() room.UseWarmupButton())
         AddHandler retrySetup.Click, Async Sub() Await Command(Function() room.RetrySetupAsync())
         AddHandler start.Click, Async Sub() Await Command(Function() room.StartAsync(False))
         AddHandler force.Click, Async Sub() Await Command(Function() room.StartAsync(True))
@@ -274,7 +283,7 @@ Public Class DirectLobbyForm
         Dim model = If(choice Is Nothing, p.CustomCar.Code & " (matching custom car missing on this PC)", choice.Name)
         Dim state = If(p.Seat = 0, "Hosting", If(p.Ready, "Ready", "Choosing"))
         If Not p.Setup.GetValueOrDefault() Then state = If(p.Setup.HasValue, "Setup required", "Checking setup")
-        state = If(room.RaceStatus(p.Seat), state)
+        state = If(room.RaceStatus(p.Seat), If(room.WarmupRole(p.Seat), state))
         Dim label = If(room.Grid.Drivers.Length > 2, If(p.Seat = 0, $"Host · {p.Name}", $"{p.Seat} · {p.Name}"), p.Name)
         Return $"{label}   ·   {model}   ·   {state}"
     End Function
@@ -291,18 +300,18 @@ Public Class DirectLobbyForm
     End Sub
     Private Sub RefreshRoom()
         If IsDisposed Then Return
-        If room IsNot Nothing AndAlso Not room.WorkerActive AndAlso room.LastRunDirectory IsNot Nothing Then
+        If room IsNot Nothing AndAlso Not room.GameActive AndAlso room.LastRunDirectory IsNot Nothing Then
             lastRunDirectory = room.LastRunDirectory
         End If
-        saveLogs.Enabled = Not savingLogs AndAlso lastRunDirectory IsNot Nothing AndAlso Not If(room?.WorkerActive, False)
+        saveLogs.Enabled = Not savingLogs AndAlso lastRunDirectory IsNot Nothing AndAlso Not If(room?.GameActive, False)
         If leaving Then
-            If room Is Nothing OrElse Not room.WorkerActive Then
+            If room Is Nothing OrElse Not room.GameActive Then
                 Dim shell = If(TopLevel, Me, Parent.FindForm())
                 shell.BeginInvoke(Sub() shell.Close())
             End If
             Return
         End If
-        If networkClosed AndAlso room IsNot Nothing AndAlso Not room.WorkerActive Then
+        If networkClosed AndAlso room IsNot Nothing AndAlso Not room.GameActive Then
             ReleaseRoom()
             Return
         End If
@@ -336,6 +345,17 @@ Public Class DirectLobbyForm
             End If
             playerName.Enabled = host.Enabled : address.Enabled = host.Enabled
             stockFolder.Enabled = host.Enabled
+            Dim warmUpOffered = connected AndAlso Not room.Starting AndAlso Not room.WaitingForNextRace
+            warmUpGroup.Visible = warmUpOffered
+            ' Shown for the first time, it slips in front of a Force start that is still hidden.
+            warmUpGroup.Parent.Controls.SetChildIndex(warmUpGroup, 3)
+            If room IsNot Nothing Then
+                Dim button = room.WarmupButton
+                warmUp.Enabled = button.Enabled : warmUp.Text = button.Text
+            End If
+            warmUpStatus.Text = If(room?.WarmupStatus, "")
+            ' A line of its own only while it says something: a full lobby needs the height for its chat.
+            actions.Exclude(warmUpStatus, Not warmUpOffered OrElse warmUpStatus.Text = "")
             ready.Enabled = layoutReady : car.Enabled = editable AndAlso Not checking
             returnButton.Visible = room IsNot Nothing AndAlso room.Starting AndAlso Not room.WaitingForNextRace AndAlso (room.IsHost OrElse connected)
             returnButton.Enabled = room IsNot Nothing AndAlso room.CanRequestReturn
@@ -350,8 +370,8 @@ Public Class DirectLobbyForm
             stationaryDq.Enabled = editable AndAlso room.IsHost AndAlso Not checking
             ready.Visible = room IsNot Nothing AndAlso Not room.IsHost
             start.Visible = room IsNot Nothing AndAlso room.IsHost
-            start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.Grid.GuestsReady
-            force.Enabled = layoutReady AndAlso room.IsHost AndAlso Not room.Grid.GuestsReady
+            start.Enabled = layoutReady AndAlso room.IsHost AndAlso room.GuestsReady
+            force.Enabled = layoutReady AndAlso room.IsHost AndAlso Not room.GuestsReady
             force.Visible = force.Enabled
             capacity.Text = If(room IsNot Nothing AndAlso (room.IsHost OrElse connected), $"{room.OccupiedSeats} / {room.Grid.Capacity} drivers", "")
             Dim pending = room?.PendingDriver
@@ -449,12 +469,12 @@ Public Class DirectLobbyForm
         Dim current = room
         If current Is Nothing OrElse Not Program.ConfirmElevatedLaunch(IsElevated(), Environment.UserInteractive, False, AddressOf ConfirmElevation) Then Return False
         If room IsNot current OrElse Not current.Connected Then Return False
-        Dim revision = current.Grid.Revision
+        Dim check = current.LaunchCheck
         current.ConfigureLocalVr = Nothing
         If Not vr.Checked Then Return True
         status.Text = "Checking this PC’s VR runtime and headset…"
         Dim configure = Await DirectVrLaunch.ChooseAsync(Me, context, packageRoot)
-        If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not current.Starting OrElse current.Grid.Revision <> revision Then Return False
+        If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not check.HasValue OrElse Not Nullable.Equals(check, current.LaunchCheck) Then Return False
         current.ConfigureLocalVr = configure
         Return True
     End Function
@@ -507,7 +527,7 @@ Public Class DirectLobbyForm
             RaiseEvent BeforeConnect()
             room = New DirectRoom(asHost, stockRoot, context.UserRoot, playerName.Text.Trim(), packageRoot,
                                   AddressOf ConfirmRoundAsync, context.GameRoot) With {
-                                      .LauncherVersion = BuildInfo.Version,
+                                      .LauncherVersion = BuildInfo.Version, .DownloadArena = ArenaDownload.Fetcher(context),
                                       .AllowJoinRequests = asHost, .LiveEntryEnabled = liveEntry.Checked,
                                       .Internet = internet.Checked OrElse viaCode,
                                       .Password = If(viaCode OrElse Not internet.Checked, "", If(asHost, hostPassword.Text, password.Text)),
@@ -525,7 +545,7 @@ Public Class DirectLobbyForm
             RefreshRoom()
             Await room.OpenAsync(target)
             networkClosed = True
-            If Not room.WorkerActive Then ReleaseRoom()
+            If Not room.GameActive Then ReleaseRoom()
         Catch ex As Exception
             status.Text = ex.Message
             ReleaseRoom()
@@ -606,7 +626,7 @@ Public Class DirectLobbyForm
         Await Command(Function() room.ChatAsync(value))
     End Function
     Friend Sub RequestClose(e As FormClosingEventArgs)
-        If room IsNot Nothing AndAlso room.WorkerActive Then
+        If room IsNot Nothing AndAlso room.GameActive Then
             e.Cancel = True : leaving = True
             status.Text = "Closing Direct. If the race is running, quit DiRT 2 to return."
         End If

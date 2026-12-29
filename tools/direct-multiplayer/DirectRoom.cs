@@ -93,13 +93,14 @@ public sealed partial class DirectRoom : IDisposable
         Grid=new(143,new Player(host?name:"Host",88,Setup:null),null);
     }
 
-    bool Accepting => CanConfigure && Grid.Drivers.Length<Grid.Capacity;
+    bool Accepting => CanConfigure && !raceWanted && Grid.Drivers.Length<Grid.Capacity;
     void Advertise() => advertised=Accepting || CanReview
         ? new(Survivors.Count()+waiting.Length,Grid.Capacity,launching) : null;
 
     public async Task OpenAsync(string address)
     {
         Task? listing=null;
+        _=FindArena();
         try
         {
             if (IsHost)
@@ -215,6 +216,7 @@ public sealed partial class DirectRoom : IDisposable
                         // Queue the welcome before any parallel grid publications.
                         await link.SendAsync(new("welcome",Grid:Grid,Seat:seat),timeout.Token);
                         await Publish();
+                        await Write(link,WarmupState());
                     }
                 }
                 else
@@ -277,6 +279,7 @@ public sealed partial class DirectRoom : IDisposable
                     progress.Clear();
                     gridConfirmed=false;
                     if (WorkerActive) race?.RequestExit("Lost connection to the host.");
+                    DropArena("Lost connection to the host.");
                     round?.Cancel();
                     SetStatus("Lost connection to the host. "+failure);
                 }
@@ -324,6 +327,7 @@ public sealed partial class DirectRoom : IDisposable
         lost.Add(seat);
         progress.Remove(seat);
         Chat?.Invoke(driver.Name+(reason=="Connection timed out." ? " timed out." : " left the lobby."));
+        LeaveArena(seat);
         if (!launching)
         {
             Grid=Grid.ReplaceDrivers(Grid.Drivers.Where(p=>p.Seat!=seat));
@@ -520,6 +524,7 @@ public sealed partial class DirectRoom : IDisposable
     {
         Advertise();
         CheckContent();
+        ConsiderArena();
         Changed?.Invoke();
         return Broadcast(new("grid",Grid:Grid));
     }
@@ -541,6 +546,7 @@ public sealed partial class DirectRoom : IDisposable
         var line=driver.Name+": "+text;
         Chat?.Invoke(line);
         if (WorkerActive) race?.ShowChat(line);
+        ShowInArena(line);
         return IsHost ? Broadcast(new("chat",text,Seat:seat)) : Task.CompletedTask;
     }
 
@@ -551,8 +557,16 @@ public sealed partial class DirectRoom : IDisposable
         if (CheckingLayout) throw new IOException("The selected layout is still being checked.");
         if (Grid.Layout!=null && Grid.Agreement!=LayoutAgreement.Matching)
             throw new IOException("All PCs need matching files for the selected custom layout.");
-        if (!IsHost || !Grid.CanStart || (!force && !Grid.GuestsReady))
+        if (!IsHost || !Grid.CanStart || (!force && !GuestsReady))
             throw new IOException("Only the host can start a valid grid. Wait for guests or choose Force start.");
+        if (arena!=null || arenaTimer!=null || warming.Count>0)
+        {
+            if (raceWanted) return;
+            await CloseArenaForRace();
+            // The lobby stayed open meanwhile. Whoever was ready still is.
+            await StartAsync(true);
+            return;
+        }
         int revision=Grid.Revision;
         // A guest may leave while the host's local launch prompt is open.
         endpoints=Internet ? [] : Grid.Drivers.Skip(1).Select(d=>links[d.Seat].Peer.ToString()).ToArray();
@@ -590,6 +604,7 @@ public sealed partial class DirectRoom : IDisposable
     {
         int revision=Grid.Revision;
         launching=true;
+        StopArenaDownload();
         Advertise();
         SetStatus("Checking launch settings on all PCs…");
         try
@@ -618,6 +633,7 @@ public sealed partial class DirectRoom : IDisposable
     {
         int seat=IsHost ? sender : msg.Seat;
         if (msg.Kind=="entry") { await ReceiveEntry(sender,msg); return; }
+        if (msg.Kind=="warmup") { await ReceiveWarmup(sender,msg); return; }
         if (IsHost && waiting.Any(p=>p.Seat==sender) && msg.Kind!="chat")
             throw new IOException("Only drivers in the race can report race activity.");
         switch (msg.Kind)
@@ -1024,7 +1040,7 @@ public sealed partial class DirectRoom : IDisposable
         }
         finally
         {
-            if (current.RunDirectory!=null) previousRunDirectory=current.RunDirectory;
+            if (current.RunDirectory!=null) { previousRunDirectory=current.RunDirectory; raceLogs=true; }
             WorkerActive=false;
             Changed?.Invoke();
         }
@@ -1184,6 +1200,7 @@ public sealed partial class DirectRoom : IDisposable
     {
         disposed=true;
         CancelEntry();
+        DropArena("The lobby closed.");
         live?.Dispose(); live=null;
         stop.Cancel(); listener?.Stop();
         foreach (var link in links.Values.ToArray()) link.Dispose();

@@ -37,6 +37,9 @@ public class DirectRace
     internal bool ShortNetworkWait { get; init; }
     internal Action<ProcessStartInfo,string>? ConfigureVr { get; set; }
     internal string? LayoutInstallRoot { get; set; }
+    // The warm-up: where its arena is, and the moment its moving scenery counts from (file time by this PC's clock).
+    internal string? ArenaRoot { get; set; }
+    internal long SceneryStart { get; set; }
     internal string? RunDirectory { get; set; }
     internal string GridReceipt { get; set; } = "";
     internal DirectGridReceipt? InitialGrid { get; set; }
@@ -137,21 +140,12 @@ public class DirectRace
         if (!grid.CanStart || !Grid.ValidLaps(grid.Laps) || (Internet==null && !LobbyConnection.IsPrivate(peer)))
             throw new IOException("The Direct starting grid is incomplete.");
         InitializeProgress(grid);
-        using var guard = new Mutex(false,@"Global\DiRT2VR.Session");
-        bool held;
-        try { held = guard.WaitOne(0); } catch (AbandonedMutexException) { held = true; }
-        if (!held) throw new IOException("Another DiRT 2 session is active.");
+        using var session = ReservePc();
         string cache = Path.Combine(userRoot,"Direct");
         try
         {
-            foreach (var name in new[]{"dirt2","dirt2_game"})
-            {
-                var games = Process.GetProcessesByName(name);
-                foreach (var running in games) running.Dispose();
-                if (games.Length > 0) throw new IOException("Close DiRT 2 before starting Direct.");
-            }
             var identity = PackageIdentity(packageRoot).Split('/');
-            var (gameRoot, model) = PrepareGame(stockRoot,cache,LayoutInstallRoot ?? packageRoot,grid,status,cancel,ConfigureVr != null);
+            var (gameRoot, model) = PrepareGame(stockRoot,cache,LayoutInstallRoot ?? packageRoot,grid,status,cancel,ConfigureVr != null,ArenaRoot);
             var role = host ? "host" : "client";
             var run = Path.Combine(cache,"runs", role+"-"+Guid.NewGuid().ToString("N"));
             PrivateGame.PlainPath(run);
@@ -207,6 +201,14 @@ public class DirectRace
                 env["DIRT2VR_ACTIVE"]="1";
                 env["DIRT2VR_DIRECT_CHAT"]=chat.Name;
             }
+            if (ArenaRoot!=null)
+            {
+                env["DIRT2VR_ENGINE_STATIONARY_DQ"]="free";   // nor for driving against the route, or staying in one place: there is none to keep to
+                env["DIRT2VR_SCENERY_EPOCH"]=SceneryStart.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var pack=DirectLayout.Pack(grid.Layout!.Id).External!;
+                if (pack.Layout(grid.Layout.Id).Sounds is { } sounds)
+                    env["DIRT2VR_PACK_SOUNDS"]=DiRT2VR.CustomTracks.ExternalSounds.List(pack.Root,sounds);
+            }
             cancel.ThrowIfCancellationRequested();
             prepared();
             string ticket = start.Task.WaitAsync(TimeSpan.FromMinutes(12),cancel).GetAwaiter().GetResult();
@@ -230,22 +232,47 @@ public class DirectRace
         finally
         {
             if (Internet!=null) Internet.GameRunning=false;
-            try
+            try { if (ConfigureVr!=null || SendChat!=null) PrivateVrRenderer.Recover(cache); }
+            finally
             {
-                try { if (ConfigureVr!=null || SendChat!=null) PrivateVrRenderer.Recover(cache); }
-                finally
-                {
-                    PrivateClasses.Recover(cache);
-                    if (grid.HasCustomCars) PrivateCars.Recover(cache);
-                    if (grid.Layout!=null) PrivateCircuit.Recover(cache);
-                }
+                PrivateClasses.Recover(cache);
+                if (grid.HasCustomCars) PrivateCars.Recover(cache);
+                if (grid.Layout!=null) PrivateCircuit.Recover(cache);
             }
-            finally { guard.ReleaseMutex(); }
         }
     }
 
+    // One DiRT 2 session on a PC at a time. The lab, with several games side by side, replaces it.
+    internal virtual IDisposable ReservePc()
+    {
+        var guard = new Mutex(false,@"Global\DiRT2VR.Session");
+        bool held = false;
+        try
+        {
+            try { held = guard.WaitOne(0); } catch (AbandonedMutexException) { held = true; }
+            if (!held) throw new IOException("Another DiRT 2 session is active.");
+            foreach (var name in new[]{"dirt2","dirt2_game"})
+            {
+                var games = Process.GetProcessesByName(name);
+                foreach (var running in games) running.Dispose();
+                if (games.Length > 0) throw new IOException("Close DiRT 2 before starting Direct.");
+            }
+            return new PcSession(guard);
+        }
+        catch
+        {
+            if (held) guard.ReleaseMutex();
+            guard.Dispose();
+            throw;
+        }
+    }
+    sealed class PcSession(Mutex guard) : IDisposable
+    {
+        public void Dispose() { guard.ReleaseMutex(); guard.Dispose(); }
+    }
+
     internal static (string Root, int Model) PrepareGame(string stockRoot, string cache, string layoutRoot,
-        Grid grid, Action<string> status, CancellationToken cancel, bool vr = false)
+        Grid grid, Action<string> status, CancellationToken cancel, bool vr = false, string? arenaRoot = null)
     {
         if (!Grid.ValidLaps(grid.Laps) || !Grid.ValidSelection(grid.Track,grid.Layout) || (grid.Layout!=null && grid.Agreement!=LayoutAgreement.Matching))
             throw new IOException("All PCs must agree on the selected circuit before preparation.");
@@ -254,7 +281,7 @@ public class DirectRace
         if (grid.Layout!=null)
         {
             status("Preparing the selected layout in the private game folder…");
-            model = PrivateCircuit.Activate(cache,layoutRoot,grid.Layout,cancel,vr).Model;
+            model = PrivateCircuit.Activate(cache,arenaRoot ?? layoutRoot,grid.Layout,cancel,vr).Model;
         }
         if (grid.HasCustomCars)
         {

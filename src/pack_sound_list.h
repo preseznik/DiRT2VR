@@ -11,7 +11,7 @@ struct PackSound {
     unsigned offset{},bytes{},rate{};    // its 16-bit mono samples in the file
     double nearest{},reach{},volume{};   // full volume up to nearest (m), silent from reach on; 0-1
     double place[3]{};                   // m, at second 0 of the moving scenery's clock
-    double every{},at{};                 // s on the moving effects' clock; every 0 is a loop
+    double every{},at{};                 // s on the moving effects' clock; every 0 is a loop, below 0 a wrecking ball's hit
     double hub[3]{},axis[3]{},rpm{};     // the turn it takes part in, as a rotor's in scenery_motion.h
     std::wstring file;                   // in the pack's folder
 };

@@ -13,6 +13,7 @@
     <EmbeddedResource Include="../../.deps/Ego-Engine-Modding/src/EgoDatabaseEditor/schema/schemaDirt2.xml" LogicalName="DirectCircuitSchema" />
     <EmbeddedResource Include="assets.json.gz" LogicalName="DirectStockAssets" />
     <EmbeddedResource Include="../../launcher/assets/race-catalog.json" LogicalName="RaceCatalog" />
+    <EmbeddedResource Include="warm-up-arena.json" LogicalName="WarmUpArena" />
     <InternalsVisibleTo Include="DirectLobbyTests" />
   </ItemGroup>
 </Project>

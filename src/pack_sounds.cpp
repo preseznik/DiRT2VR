@@ -10,9 +10,9 @@
 #include "pack_sounds.h"
 #include "pack_sound_list.h"
 #include "scenery_motion.h"
+#include "ball_hits.h"
 #include "common.h"
 #include "gfwl_compat.h"
-#include <MinHook.h>
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
@@ -105,18 +105,21 @@ void Play(unsigned char* audio) {
     const auto listener=reinterpret_cast<const float*>(audio+0x14b00);
     const double scenery=SceneryMotionSeconds(),turned=scenery>=0 ? scenery : clock;
     const auto now=GetTickCount64();
+    static unsigned heard{};BallHit hit;
+    const bool struck=NewBallHit(heard,hit);
     for(auto& p:players) {
         const auto& s=p.sound;
+        if(s.every<0 && struck && !p.voice)for(int i=0;i<3;i++)p.sound.place[i]=hit.place[i];
         float position[3],velocity[3];
         PlacePackSound(s,turned,position,velocity);
         const double distance=p.distance=std::hypot(position[0]-listener[0],position[1]-listener[1],position[2]-listener[2]);
-        const bool loop=s.every<=0;
+        const bool loop=s.every==0;
         if(p.voice && (!group || (loop && distance>s.reach*1.1))) {
             if(p.voice->state<4)reinterpret_cast<StopFn>(p.voice->methods[2])(p.voice);
             continue;
         }
         if(!p.voice) {
-            if(!group || distance>=s.reach || !(loop ? now>=p.again : PackSoundDue(s,last,clock)))continue;
+            if(!group || distance>=s.reach || !(loop ? now>=p.again : s.every<0 ? struck : PackSoundDue(s,last,clock)))continue;
             p.again=now+1000;
             constexpr int kMono16=0x1101;
             constexpr unsigned kLoop=0x100000;
@@ -128,7 +131,7 @@ void Play(unsigned char* audio) {
                 std::memset(image+0x1244090,0,4);
                 continue;
             }
-            p.voice->volume=float(20*std::log10(s.volume));
+            p.voice->volume=float(20*std::log10(s.volume*(s.every<0 ? std::clamp(hit.speed/10,.2,1.) : 1)));
             p.voice->nearest=float(s.nearest);p.voice->reach=float(s.reach);p.voice->distancesChanged=true;
             p.voice->lowFrequency=-256;  // as the game does with its own samples
             static int logged{};
@@ -189,11 +192,15 @@ bool EnablePackSounds() {
     if(!CodeMatches())return false;
     if(!Load(list))return false;
     start=reinterpret_cast<StartFn>(image+0x6264e0);
-    auto status=MH_Initialize();
-    if(status!=MH_OK && status!=MH_ERROR_ALREADY_INITIALIZED)return false;
-    status=MH_CreateHook(image+0x5eb920,reinterpret_cast<void*>(Update),reinterpret_cast<void**>(&original));
-    if(status==MH_OK)status=EnableRecordedHook(image+0x5eb920);
-    Log("pack sounds: audio update RVA=0x5eb920 status=%s",MH_StatusToString(status));
-    return status==MH_OK;
+    // The game calls its audio update through this table only. The update's own code stays as it is: a Direct session
+    // checks it before it loads the race, and refuses to start when it has been changed.
+    auto entry=reinterpret_cast<void**>(image+0xf497b0);
+    DWORD access{};
+    if(*entry!=image+0x5eb920 || !VirtualProtect(entry,sizeof *entry,PAGE_READWRITE,&access))return false;
+    original=reinterpret_cast<UpdateFn>(*entry);
+    InterlockedExchangePointer(entry,reinterpret_cast<void*>(Update));
+    VirtualProtect(entry,sizeof *entry,access,&access);
+    Log("pack sounds: audio update RVA=0x5eb920 taken over at 0xf497b0");
+    return true;
 }
 }
