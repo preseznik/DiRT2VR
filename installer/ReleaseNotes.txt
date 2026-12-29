@@ -1,11 +1,11 @@
-DiRT2VR 0.19.18 — Experimental
+DiRT2VR 0.19.19 — Experimental
 
-LATEST CHANGES (since 0.19.17 Experimental)
+LATEST CHANGES (since 0.19.18 Experimental)
 
-- Install custom tracks and cars from their ZIP files: drop a ZIP anywhere on the launcher window, or choose Install ZIP… next to External folders… in CUSTOM tracks. The launcher shows what is in it, asks, puts it in the right folder and offers to select it. Checked by automated tests, not yet by hand with File Explorer or in a game folder that needs administrator approval.
-- Warm-up arena for Direct multiplayer: meet in a scrapyard bowl with swinging wrecking balls while the lobby fills up. Choose Download arena (18.6 MB) in the lobby once, then Warm up. Start race takes all connected drivers to the grid.
-- Fixed Direct races over 11 to 20 laps, which never started.
-- The arena and the longer races have only been checked by automated runs on one PC: not by people, between separate PCs, over the Internet or with a real headset.
+- Custom cars can dress their driver: a car pack can bring its own suit and gloves, with colours for each livery. You see them in the cockpit and on the drivers in the race. The game's own files are put back after the session. Packs that use this need 0.19.19 or later.
+- In a race with other cars, their drivers wear the same suit in their own colours, because the game has one suit for everybody. Direct multiplayer keeps the game's own suits.
+- Fixed the warm-up arena in Direct multiplayer: a host who is still alone in the lobby can now download it and choose Warm up. Before, it only appeared after another driver had joined.
+- The driver suits have been checked in the game on the desktop, not yet in VR.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -13,6 +13,12 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.18 — Experimental
+
+- Install custom tracks and cars from their ZIP files: drop a ZIP on the launcher window, or choose Install ZIP… next to External folders… in CUSTOM tracks.
+- Warm-up arena for Direct multiplayer: meet in a scrapyard bowl with swinging wrecking balls while the lobby fills up. Choose Download arena in the lobby once, then Warm up.
+- Fixed Direct races over 11 to 20 laps, which never started.
 
 0.19.17 — Experimental
 
