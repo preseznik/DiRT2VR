@@ -19,7 +19,6 @@ internal static class PrivateClasses
     internal static IReadOnlyList<(int Vehicle, int Class)> Activate(string cache, Grid grid, int model, CancellationToken cancel)
     {
         SafeFiles.RequireClosed();
-        if (grid.Drivers.Length < 2) throw new IOException("At least two drivers are required.");
         string game = SafeFiles.Inside(cache, "game");
         string folder = SafeFiles.Inside(cache, JournalFolder);
         if (File.Exists(SafeFiles.Inside(folder, "pending.json"))) throw new IOException("Private class recovery is pending.");

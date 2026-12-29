@@ -18,14 +18,7 @@ bool Signatures() {
 // Runs before the game's own code does, so nothing can be reading these.
 bool Raise() {
     if(!Signatures())return false;
-    for(const auto& site:sites) {
-        auto* limit=reinterpret_cast<unsigned char*>(At(site.address)+1);
-        DWORD previous{},ignored{};
-        if(!VirtualProtect(limit,1,PAGE_EXECUTE_READWRITE,&previous))return false;
-        *limit=static_cast<unsigned char>(direct_laps::Maximum);
-        if(!VirtualProtect(limit,1,previous,&ignored) || !FlushInstructionCache(GetCurrentProcess(),limit,1) ||
-           *limit!=direct_laps::Maximum)return false;
-    }
+    for(const auto& site:sites)if(!SetCodeByte(site.address+1,static_cast<unsigned char>(direct_laps::Maximum)))return false;
     char line[64]{};
     sprintf_s(line,"DIRECT_LAPS limit=%d\r\n",direct_laps::Maximum);Log(line);
     return true;

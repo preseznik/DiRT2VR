@@ -468,13 +468,13 @@ Public Class DirectLobbyForm
     Private Async Function ConfirmRoundAsync() As Task(Of Boolean)
         Dim current = room
         If current Is Nothing OrElse Not Program.ConfirmElevatedLaunch(IsElevated(), Environment.UserInteractive, False, AddressOf ConfirmElevation) Then Return False
-        If room IsNot current OrElse Not current.Connected Then Return False
+        If room IsNot current OrElse Not (current.IsHost OrElse current.Connected) Then Return False
         Dim check = current.LaunchCheck
         current.ConfigureLocalVr = Nothing
         If Not vr.Checked Then Return True
         status.Text = "Checking this PC’s VR runtime and headset…"
         Dim configure = Await DirectVrLaunch.ChooseAsync(Me, context, packageRoot)
-        If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not check.HasValue OrElse Not Nullable.Equals(check, current.LaunchCheck) Then Return False
+        If configure Is Nothing OrElse room IsNot current OrElse Not (current.IsHost OrElse current.Connected) OrElse Not check.HasValue OrElse Not Nullable.Equals(check, current.LaunchCheck) Then Return False
         current.ConfigureLocalVr = configure
         Return True
     End Function

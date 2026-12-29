@@ -29,7 +29,7 @@ internal static class PrivateCars
     internal static void Activate(string cache, string install, string stockRoot, Grid grid, bool vr, CancellationToken cancel)
     {
         SafeFiles.RequireClosed();
-        if (grid.Drivers.Length < 2 || grid.Drivers.Any(p => p.CarsMatch != true))
+        if (grid.Drivers.Any(p => p.CarsMatch != true))
             throw new IOException("All PCs must have matching custom cars before preparation.");
         var choices = grid.Drivers.Select(p=>p.CustomCar).OfType<DirectCustomCar>()
             .Distinct().OrderBy(c => c.Code, StringComparer.Ordinal).ToArray();

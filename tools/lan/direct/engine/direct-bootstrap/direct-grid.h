@@ -32,7 +32,8 @@ inline bool MatchesSlot(unsigned slot,bool host) {
 }
 
 // A legacy pair can omit the list. An explicit list must include this PC's
-// selection and the opposite selection from the role-specific request.
+// selection and the opposite selection from the role-specific request. A host
+// alone in the warm-up arena names its own car for both.
 inline bool Parse(const wchar_t* text,std::size_t length,int local,int peer,Plan& out) {
     if(!text || !length || length>Limit*6-1 || local<=0 || peer<=0)return false;
     Plan plan{};plan.count=0;
@@ -53,7 +54,7 @@ inline bool Parse(const wchar_t* text,std::size_t length,int local,int peer,Plan
             if(value>32767)return false;
         }
     }
-    if(plan.count<2 || !foundLocal || !foundPeer)return false;
+    if(!foundLocal || (plan.count==1 ? peer!=local : !foundPeer))return false;
     out=plan;return true;
 }
 

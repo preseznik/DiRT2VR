@@ -32,14 +32,14 @@ In a room with three or more drivers, leave the launchers open if the games lose
 While the lobby fills up, drivers can meet in a scrapyard bowl with swinging wrecking balls. Joining it is optional, and nothing in there counts.
 
 1. The arena is a separate download. As soon as you have opened or joined a lobby, choose **Download arena (18.6 MB)**; when it is done, the button reads **Warm up**. You need it once: an update of DiRT2VR keeps it, unless the arena itself has changed. The host and everyone who wants to warm up need it. Without it you still join the lobby and the race as usual.
-2. Choose your car, then **Warm up**. The arena needs the host and at least one guest. A host can choose it while still alone in the lobby. The arena opens a few seconds after both have joined the warm-up, and DiRT 2 starts on those PCs only. If you chose **Launch in VR on this PC**, you warm up in VR.
+2. Choose your car, then **Warm up**. The arena opens a few seconds after the host has joined the warm-up, for the host and every guest who has chosen it too, and DiRT 2 starts on those PCs only. A host can also drive there alone, even while nobody else is in the lobby yet. Guests need the host in there. If you chose **Launch in VR on this PC**, you warm up in VR.
 3. Drive as you like. There is no finish to reach. The balls hang in the same place for everyone and knock cars away. Cars stay solid in the arena, also when they are slow, so you can ram each other whatever the host chose for the race.
 4. Everyone else stays in the lobby. The host can still change the track, laps and rules, and new drivers can join.
 5. When the host chooses **Start race**, the arena closes on every PC and the race starts for **everyone in the lobby**, from the arena and from the launcher. Drivers in the warm-up count as ready. **Force start** also takes guests who are still choosing.
 
 A download that is still running when the race starts is stopped, so that it does not slow your connection. Choose the button again afterwards.
 
-Joining later: DiRT 2 cannot let a car into a running arena. The arena closes and opens again for everyone, with a notice on the screen first, no sooner than about 90 seconds after it last opened.
+Joining later: DiRT 2 cannot let a car into a running arena. The arena closes and opens again for everyone, with a notice on the screen first, no sooner than about 90 seconds after it last opened. If only the host is in there, it closes right after a 15-second notice. A host who drives alone also sees on the screen when someone joins the lobby.
 
 To leave, quit DiRT 2 or choose **Leave the warm-up**; the others drive on. If the host leaves, the arena closes for everyone. The car you drive in the arena is the one you had chosen when it opened.
 

@@ -19,7 +19,8 @@ public class DirectRace
     internal InternetTransport? Internet { get; set; }
     internal int[] VacantIndices { get; set; } = [];
     internal DirectRaceProgress Progress { get; private set; } = new();
-    internal void InitializeProgress(Grid grid) => Progress = new(grid.RequiredLaps,grid.Drivers.Length);
+    // The local driver has the second row, also when alone in the warm-up arena.
+    internal void InitializeProgress(Grid grid) => Progress = new(grid.RequiredLaps,Math.Max(2,grid.Drivers.Length));
     internal Action? LocalResultReady { get; set; }
     internal Action<DirectLapProgress>? LapChanged { get; set; }
     internal Action<string>? SendChat { get; set; }
@@ -134,10 +135,14 @@ public class DirectRace
                                      cancel,TaskCreationOptions.LongRunning,TaskScheduler.Default);
     }
 
+    // A host alone in the warm-up arena has no other PC to reach.
+    internal bool Accepts(Grid grid, IPAddress peer) => (ArenaRoot!=null ? grid.Complete : grid.CanStart) && Grid.ValidLaps(grid.Laps) &&
+        (Internet!=null || grid.Drivers.Length==1 || LobbyConnection.IsPrivate(peer));
+
     private int? Run(string stockRoot, string packageRoot, string userRoot, bool host, Grid grid, IPAddress peer,
                      Action<string> status, Action prepared, Action<string> ticketReady, CancellationToken cancel, Action? started)
     {
-        if (!grid.CanStart || !Grid.ValidLaps(grid.Laps) || (Internet==null && !LobbyConnection.IsPrivate(peer)))
+        if (!Accepts(grid,peer))
             throw new IOException("The Direct starting grid is incomplete.");
         InitializeProgress(grid);
         using var session = ReservePc();
@@ -287,7 +292,7 @@ public class DirectRace
     internal static (string Root, int Model) PrepareGame(string stockRoot, string cache, string layoutRoot,
         Grid grid, Action<string> status, CancellationToken cancel, bool vr = false, string? arenaRoot = null)
     {
-        if (!Grid.ValidLaps(grid.Laps) || !Grid.ValidSelection(grid.Track,grid.Layout) || (grid.Layout!=null && grid.Agreement!=LayoutAgreement.Matching))
+        if (!Grid.ValidLaps(grid.Laps) || !Grid.ValidSelection(grid.Track,grid.Layout) || (grid.Layout!=null && !grid.LayoutsMatch))
             throw new IOException("All PCs must agree on the selected circuit before preparation.");
         string root = PrivateGame.Prepare(stockRoot,cache,grid,status,cancel);
         int model = grid.Track;
@@ -341,6 +346,8 @@ public class DirectRace
             count-=vacant.Length;
         }
         if (count==2 && guests.Length==0) return $"{peer}:{(host?39002:39001)}";
+        // Alone in the warm-up arena: nobody listens there, as before the first guest's game is up.
+        if (count==1 && host) return $"{IPAddress.Loopback}:39002";
         if (guests.Length!=count-1 || index<0 || index>=count || host!=(index==0) ||
             guests.Any(a=>!IPAddress.TryParse(a,out var ip) || !LobbyConnection.IsPrivate(ip) || ip.ToString()!=a))
             throw new IOException("Invalid Direct LAN endpoints.");
@@ -354,7 +361,7 @@ public class DirectRace
         if (index<0 || index>=grid.Drivers.Length || host!=(index==0)) throw new IOException("Missing local race seat.");
         if (grid.Layout == null && model != grid.Track)
             throw new IOException("The prepared track does not match the lobby selection.");
-        if (!grid.CanStart || !Grid.ValidLaps(grid.Laps))
+        if (!grid.Complete || !Grid.ValidLaps(grid.Laps))
             throw new IOException("All drivers need compatible cars and a matching race layout.");
         string schema = CircuitCatalog.WriteSchema(run);
         try
@@ -367,7 +374,7 @@ public class DirectRace
             var cars = grid.Drivers.Select(d=>CircuitCatalog.VehicleId(database,d)).ToArray();
             if (cars.Any(id=>id is <=0 or >short.MaxValue)) throw new IOException("Invalid vehicle ID.");
             var (race, vehicleClass) = CircuitCatalog.RaceEvent(database,model,cars,discipline,alternate);
-            WriteRaceRequest(start,grid.RequiredLaps,race,vehicleClass,route,cars[index],cars[index==0?1:0]);
+            WriteRaceRequest(start,grid.RequiredLaps,race,vehicleClass,route,cars[index],cars[index!=0 || cars.Length==1 ? 0 : 1]);
             string sequence=string.Join(",",cars);
             start.Environment["DIRT2VR_ENGINE_GRID"]=sequence;
             start.Environment["DIRT2VR_ENGINE_DRIVER_NAME"]=LeaderboardName(grid.Drivers[index].Name);

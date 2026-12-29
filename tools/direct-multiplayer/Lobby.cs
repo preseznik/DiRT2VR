@@ -37,11 +37,14 @@ public sealed record Grid(int Track, Player[] Drivers, int Revision, DirectLayou
     [JsonIgnore] public int Capacity => Layout?.Positions ?? Limit;
     [JsonIgnore] public LayoutAgreement Agreement => Layout==null || Drivers.Length<2 ? LayoutAgreement.Pending :
         Drivers.Skip(1).Any(d=>d.LayoutMatch==false) ? LayoutAgreement.Different :
-        Drivers.Skip(1).All(d=>d.LayoutMatch==true) ? LayoutAgreement.Matching : LayoutAgreement.Pending;
+        LayoutsMatch ? LayoutAgreement.Matching : LayoutAgreement.Pending;
+    [JsonIgnore] internal bool LayoutsMatch => Drivers.Skip(1).All(d=>d.LayoutMatch==true);
     [JsonIgnore] public bool SupportsRace => RallycrossCatalog.Supports(this);
     [JsonIgnore] public bool HasCustomCars => Drivers.Any(d=>d.CustomCar!=null);
-    [JsonIgnore] public bool CanStart => Drivers.Length>=2 && Drivers.Length<=Capacity && SupportsRace &&
-        Drivers.All(d=>d.Setup==true) && (Layout==null || Agreement==LayoutAgreement.Matching) &&
+    [JsonIgnore] public bool CanStart => Drivers.Length>=2 && Complete;
+    // Everything a private game needs. That is enough for the warm-up arena, which a host can also enter alone.
+    [JsonIgnore] internal bool Complete => Drivers.Length<=Capacity && SupportsRace &&
+        Drivers.All(d=>d.Setup==true) && (Layout==null || LayoutsMatch) &&
         (!HasCustomCars || Drivers.All(d=>d.CarsMatch==true));
     [JsonIgnore] public bool AllReady => CanStart && Drivers.All(d=>d.Ready);
     [JsonIgnore] public bool GuestsReady => CanStart && Drivers.Skip(1).All(d=>d.Ready);

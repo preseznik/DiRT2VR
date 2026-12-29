@@ -10,9 +10,10 @@ public sealed record WarmupSignal(string Step, int Attempt = 0, int[]? Seats = n
 // The warm-up arena: a shared drive beside the lobby, for whoever wants one until the race starts. It has its own small grid, its own
 // private game on each PC and its own messages, and the lobby stays open around it: track, cars and laps can change, drivers can
 // join. Starting the race closes it first, on all PCs, and then takes everyone along, from the arena and from the launcher alike.
+// The game's own host is the lobby's, so nobody is in there without them. They can be in there alone, also in an empty lobby.
 //
 // The game cannot take another driver into a running session of this kind. Whoever comes later is let in by opening the
-// arena anew for all, not more often than every ReopenAfter.
+// arena anew for all, not more often than every ReopenAfter. A host alone in there only gets the notice.
 public sealed partial class DirectRoom
 {
     // The lap never ends there, so the number means nothing. The game sends no more than 10 to the other PCs, and a session
@@ -60,7 +61,7 @@ public sealed partial class DirectRoom
     long clockAhead;
     TimeSpan clockTrip=TimeSpan.MaxValue;
 
-    // From the moment a lobby is open: a host still alone in it can get the arena and be the first to join the warm-up.
+    // From the moment a lobby is open: a host still alone in it can get the arena and drive there.
     public bool WarmupOffered => (IsHost || Connected) && !launching && !WaitingForNextRace && !disposed;
     // A guest who has just left waits for their own game to close, or the host would take its end for a second goodbye.
     public bool CanWarmUp => arenaLayout!=null && WarmupOffered && !raceWanted && LocalPlayer.Setup==true && (IsHost || arena==null);
@@ -101,11 +102,10 @@ public sealed partial class DirectRoom
             // To a host still alone, nothing else says why the button stays grey.
             if (arenaLayout!=null && !Connected && LocalPlayer.Setup==false) return SetupError ?? "";
             if (arena is { Worker:true }) return "";
-            if (IsHost && WarmingUp && arena==null && Entrants().Length<Math.Min(warming.Count,arenaLayout?.Positions ?? 0))
-                return "The arena opens once every PC’s setup and custom cars are checked.";
+            if (IsHost && WarmingUp && arena==null && !Entrants().Contains(0)) return "The arena opens once this PC’s setup is checked.";
             string others=string.Join(", ",Grid.Drivers.Where(d=>d.Seat!=LocalSeat && warming.Contains(d.Seat)).Select(d=>d.Name));
             if (!WarmingUp) return others.Length==0 ? "" : "In the warm-up: "+others+".";
-            if (IsHost) return others.Length==0 ? "The arena opens when another driver joins the warm-up." : "The arena is about to open…";
+            if (IsHost) return "The arena is about to open…";
             return !warming.Contains(0) ? "Waiting for the host to join the warm-up." :
                 insideArena.Length>0 ? "The arena lets you in when it opens again, within about "+(int)Math.Ceiling(ReopenAfter.TotalMinutes)+" minutes." : "The arena is about to open…";
         }
@@ -235,7 +235,8 @@ public sealed partial class DirectRoom
     int[] Entrants()
     {
         var want=Grid.Drivers.Where(d=>warming.Contains(d.Seat) && d.Setup==true).ToArray();
-        if (want.Any(d=>d.CustomCar!=null)) want=want.Where(d=>d.CarsMatch==true).ToArray();
+        // The host's own cars are enough for the host alone. Whoever comes along needs the custom cars of all, and so does the host then.
+        if (want.Any(d=>d.CustomCar!=null)) want=want.Where(d=>d.Seat==0 || d.CarsMatch==true && Grid.Host.CarsMatch==true).ToArray();
         return want.Take(arenaLayout?.Positions ?? 0).Select(d=>d.Seat).ToArray();
     }
 
@@ -244,12 +245,12 @@ public sealed partial class DirectRoom
     {
         if (!IsHost || disposed || launching || raceWanted || arenaTimer!=null || arenaLayout==null) return;
         var want=Entrants();
-        if (!want.Contains(0) || want.Length<2) return;
+        if (!want.Contains(0)) return;
         if (arena==null) { _=OpenLater(GatherTime,null); return; }
         if (arena.Ending!=null || !arena.Open) return;
         var late=want.Except(arena.Inside).ToArray();
         if (late.Length==0) return;
-        var wait=arena.Opened+ReopenAfter-DateTime.UtcNow;
+        var wait=arena.Inside.Count()==1 ? ReopenNotice : arena.Opened+ReopenAfter-DateTime.UtcNow;
         if (wait<ReopenNotice) wait=ReopenNotice;
         var names=string.Join(", ",Grid.Drivers.Where(d=>late.Contains(d.Seat)).Select(d=>d.Name));
         Announce($"Joining the warm-up: {names}. The arena opens again for everyone in {Math.Ceiling(wait.TotalSeconds):0} seconds.");
@@ -273,7 +274,7 @@ public sealed partial class DirectRoom
     void OpenArena()
     {
         var want=Entrants();
-        if (!want.Contains(0) || want.Length<2) return;
+        if (!want.Contains(0)) return;
         int attempt=++arenaAttempt;
         var drivers=Grid.Drivers.Where(d=>want.Contains(d.Seat))
             .Select(d=>d with { Ready=true,Setup=true,LayoutMatch=true,CarsMatch=true }).ToArray();
@@ -327,7 +328,7 @@ public sealed partial class DirectRoom
         if (!a.Open || a.Ending!=null) return;
         a.Opened=DateTime.UtcNow;
         Announce("The arena is open. Press Enter to chat; type /leave to go back to the launcher.");
-        ShowInArena("Type /start to take everyone to the race.");
+        if (Connected) ShowInArena("Type /start to take everyone to the race.");
         ConsiderArena();
         _=PublishWarmup();
     }
@@ -577,6 +578,7 @@ public sealed partial class DirectRoom
         string command=text.Trim().ToLowerInvariant();
         if (!command.StartsWith('/'))
         {
+            if (IsHost && !Connected) { ShowInArena("Nobody else is in the lobby yet."); return; }
             try { await ChatAsync(text); }
             catch (IOException ex) { ShowInArena(ex.Message); }
             return;
@@ -587,6 +589,7 @@ public sealed partial class DirectRoom
                 if (IsHost) await SetWarming(0,false);
                 else await WarmUpAsync(false);
                 return;
+            case "/start" or "/force" when IsHost && !Connected: ShowInArena("The race needs another driver in the lobby."); return;
             case "/start" or "/force" when IsHost:
                 try
                 {

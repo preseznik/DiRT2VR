@@ -217,6 +217,7 @@ public sealed partial class DirectRoom : IDisposable
                         await link.SendAsync(new("welcome",Grid:Grid,Seat:seat),timeout.Token);
                         await Publish();
                         await Write(link,WarmupState());
+                        ShowInArena(other.Text+" joined the lobby.");
                     }
                 }
                 else

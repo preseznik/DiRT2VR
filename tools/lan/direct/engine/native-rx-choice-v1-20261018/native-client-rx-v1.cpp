@@ -235,6 +235,7 @@ bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck);
 #include "../direct-bootstrap/native-activation-live-v2.inc"
 #include "../direct-bootstrap/native-activation-live-scope-v2.inc"
 #include "../direct-bootstrap/native-distance-rule.inc"
+#include "../direct-bootstrap/native-code-byte.inc"
 #include "../direct-bootstrap/native-lap-limit.inc"
 #include "../combined-noop-scope-20261018/frame-combined-noop-v1.inc"
 #include "../nd2-buffer-observer-20261018/nd2-buffer-observer-v1.inc"
@@ -286,7 +287,7 @@ extern "C" DWORD WINAPI StartBootstrap(void*) {
     for(const wchar_t c:expected) {if(c<32 || c>126) return 21;expectedProfileName.push_back(static_cast<char>(c));}
     const auto path = trace::Environment(L"DIRT2VR_ENGINE_CAREER_LOG");
     if (!trace::AbsolutePath(path)) return 14;
-    if(!ParseJoinTarget() || !InitializeEntryGate())return 23;
+    if(direct_grid::Count()<2 || !ParseJoinTarget() || !InitializeEntryGate())return 23;
     if(!InitializeRxRequest() || !InitializeVehicleRequest())return 23;
     base = reinterpret_cast<U32>(GetModuleHandleW(nullptr));
     if (!trace::ReadableEqual(reinterpret_cast<void*>(At(0x737CB0)), UpdateBytes, sizeof(UpdateBytes))) return 1500;

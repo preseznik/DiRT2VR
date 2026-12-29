@@ -325,7 +325,7 @@ Namespace Wpf
         Private Async Function ConfirmRoundAsync() As Task(Of Boolean)
             Dim current = room
             If current Is Nothing OrElse Not CheckLaunchElevation(Environment.UserInteractive, False, OwnerOf(Me)) Then Return False
-            If room IsNot current OrElse Not current.Connected Then Return False
+            If room IsNot current OrElse Not (current.IsHost OrElse current.Connected) Then Return False
             Dim check = current.LaunchCheck
             current.ConfigureLocalVr = Nothing
             If Not vr.IsOn Then Return True
@@ -333,7 +333,7 @@ Namespace Wpf
             Dim owner = OwnerOf(Me)
             Dim configure = Await DirectVrLaunch.ChooseAsync(context, packageRoot, True, Function() isClosed,
                 Function(request) Dispatcher.Invoke(Function() If(isClosed, Nothing, LayerWindow.Confirm(request, owner))))
-            If configure Is Nothing OrElse room IsNot current OrElse Not current.Connected OrElse Not check.HasValue OrElse Not Nullable.Equals(check, current.LaunchCheck) Then Return False
+            If configure Is Nothing OrElse room IsNot current OrElse Not (current.IsHost OrElse current.Connected) OrElse Not check.HasValue OrElse Not Nullable.Equals(check, current.LaunchCheck) Then Return False
             current.ConfigureLocalVr = configure
             Return True
         End Function
