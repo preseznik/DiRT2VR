@@ -56,6 +56,11 @@ Public Module CustomCarService
     Public Sub Notify(context As InstallContext)
         RaiseEvent Changed(context, EventArgs.Empty)
     End Sub
+    Public Sub SelectCar(context As InstallContext, id As String)
+        Dim preferences = CustomCarPreferences.Load(context)
+        preferences.SelectedId = id : preferences.Enabled = True : preferences.Save(context)
+        Notify(context)
+    End Sub
     Public Function Staging(context As InstallContext, id As String) As String
         Dim parsed As Guid
         If Not Guid.TryParseExact(id, "N", parsed) Then Throw New IOException("Invalid custom-car build identifier.")

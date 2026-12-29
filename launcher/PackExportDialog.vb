@@ -57,7 +57,7 @@ Public Class PackExportDialog
                                                        Sub(p) DirectCast(progress, IProgress(Of TrackProgress)).Report(p), cancellation.Token)
                                   End Sub))
                                   result = "Pack saved:" & vbCrLf & destination & vbCrLf & vbCrLf &
-                                      "On the other PC, close DiRT 2 and its launcher. Extract the ZIP into the DiRT 2 game folder containing dirt2.exe, then open an up-to-date DiRT2VR launcher and choose Refresh. " &
+                                      "On the other PC, close DiRT 2 and drop the ZIP on an up-to-date DiRT2VR launcher, or choose Install ZIP… in CUSTOM tracks. " &
                                       If(kind = "track", "All installed layouts of this pack are included. ", "") & "No source-game rebuild is needed. Existing compatibility checks and play-mode limits still apply."
                                   icon = MessageBoxIcon.Information
                               Catch ex As OperationCanceledException

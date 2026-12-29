@@ -6,6 +6,8 @@ Imports System.Windows.Forms
 Public Class CustomTrackPanel
     Inherits VerticalStack
     Public Event VehicleSetupRequested As EventHandler
+    ' The player chose a track or car that was just installed.
+    Public Event PackChosen As EventHandler(Of CustomCars.PackOffer)
     Private ReadOnly context As InstallContext
     Private ReadOnly verification As CustomTrackVerificationCache
     Private ReadOnly preferences As CustomTrackPreferences
@@ -148,25 +150,9 @@ Public Class CustomTrackPanel
         AddHandler browser.Filters.Folders.Click, Sub() folders.Show(browser.Filters.Folders, New Point(0, browser.Filters.Folders.Height))
         AddHandler Disposed, Sub() folders.Dispose()
         AddHandler browser.Filters.RefreshList.Click, Async Sub()
-            If working Then Return
-            Try
-            CaptureSelection()
-            TrackPacks.DiscoverExternal(context.GameRoot, BuildInfo.Version)
-            For Each pack In catalogue : verification.Invalidate(pack.Id) : Next
-            catalogue.Clear() : catalogue.AddRange(CustomTrackCatalog.Packs)
-            currentPack = catalogue.FirstOrDefault(Function(p) p.Id = preferences.SelectedPackId)
-            If currentPack Is Nothing Then
-                currentPack = New CustomTrackPack(preferences.SelectedPackId, "Unavailable pack", "Your saved pack was removed. Choose another pack or restore its folder.", False, Array.Empty(Of Layout)())
-                catalogue.Add(currentPack)
-            End If
-            For Each pack In catalogue : packStatuses(pack.Id) = If(pack.External IsNot Nothing, If(pack.Available, "External · Not verified", "Needs attention"), "Not verified") : Next
-            LoadSelection() : RefreshFilterInventory()
-            CustomCarService.Notify(context)
-            If CustomEnabled AndAlso currentPack.Available Then Await RefreshInstallation(True)
-            Catch ex As Exception
-                MessageBox.Show(Me, ex.Message, "Refresh custom tracks", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-            End Try
-        End Sub
+                                                          If Not working Then Await Reload()
+                                                      End Sub
+        AddHandler browser.Filters.InstallZip.Click, Async Sub() Await InstallZips(ZipInstallForm.Pick(Me))
         detail.Controls.Add(title) : detail.Controls.Add(description) : detail.Controls.Add(bestTime)
         Dim bestTimeActions As New FlowLayoutPanel With {.AutoSize = True}
         bestTimeActions.Controls.Add(bestTimes) : NewFeatures.MarkIfNew(bestTimeActions, bestTimes)
@@ -311,6 +297,51 @@ Public Class CustomTrackPanel
         Directory.CreateDirectory(path)
         Process.Start(New ProcessStartInfo(path) With {.UseShellExecute = True})
     End Sub
+    ' Installs tracks and cars from chosen or dropped files, then lists them.
+    Public Async Function InstallZips(archives As String()) As Task
+        If archives.Length = 0 Then Return
+        Using dialog As New ZipInstallForm(context, archives)
+            dialog.ShowDialog(Me)
+            If dialog.Installed.Count > 0 Then Await Reload(dialog.Chosen)
+        End Using
+    End Function
+    Private Async Function Reload(Optional chosen As CustomCars.PackOffer = Nothing) As Task
+        ' The selected track may still be verified.
+        While working AndAlso Not IsDisposed
+            Await Task.Delay(100)
+        End While
+        If IsDisposed Then Return
+        Try
+            CaptureSelection()
+            If chosen?.Kind = "track" Then preferences.SelectedPackId = chosen.Id
+            TrackPacks.DiscoverExternal(context.GameRoot, BuildInfo.Version)
+            For Each pack In catalogue : verification.Invalidate(pack.Id) : Next
+            catalogue.Clear() : catalogue.AddRange(CustomTrackCatalog.Packs)
+            currentPack = catalogue.FirstOrDefault(Function(p) p.Id = preferences.SelectedPackId)
+            If currentPack Is Nothing Then
+                currentPack = New CustomTrackPack(preferences.SelectedPackId, "Unavailable pack", "Your saved pack was removed. Choose another pack or restore its folder.", False, Array.Empty(Of Layout)())
+                catalogue.Add(currentPack)
+            End If
+            For Each pack In catalogue : packStatuses(pack.Id) = If(pack.External IsNot Nothing, If(pack.Available, "External · Not verified", "Needs attention"), "Not verified") : Next
+            LoadSelection() : RefreshFilterInventory()
+            CustomCarService.Notify(context)
+            If chosen IsNot Nothing Then
+                RaiseEvent PackChosen(Me, chosen)
+                If chosen.Kind = "car" Then CustomCarService.SelectCar(context, chosen.Id)
+            End If
+            If chosen?.Kind = "track" Then
+                If Not browser.SelectionVisible Then browser.Filters.ShowAll()
+                browser.PackList.TopIndex = Math.Max(0, browser.PackList.SelectedIndex - 1)
+                If Not CustomEnabled Then
+                    toggle.Checked = True ' Also verifies it.
+                    Return
+                End If
+            End If
+            If CustomEnabled AndAlso currentPack.Available Then Await RefreshInstallation(True)
+        Catch ex As Exception
+            MessageBox.Show(Me, ex.Message, "Refresh custom tracks", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        End Try
+    End Function
     Private Async Function SelectPack(pack As CustomTrackPack) As Task
         If loading OrElse working OrElse pack Is Nothing OrElse pack Is currentPack Then Return
         CaptureSelection() : currentPack = pack : preferences.SelectedPackId = pack.Id

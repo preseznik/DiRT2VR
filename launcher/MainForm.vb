@@ -217,6 +217,7 @@ Public Partial Class MainForm
                                                End Sub)
         layout.Controls.Add(commands)
         Controls.Add(layout)
+        AcceptZips()
         ConfigureTooltips()
         launchTips = New LaunchButtonTips(Me, settingsTips)
         AddHandler Disposed, Sub() settingsTips.Dispose()
@@ -258,6 +259,28 @@ Public Partial Class MainForm
                           End Sub
         AddHandler cacheTimer.Tick, Async Sub() Await RunCacheCleanup()
         AddHandler FormClosed, Sub() cacheTimer.Dispose()
+    End Sub
+    <DllImport("user32.dll")>
+    Private Shared Function IsWindowEnabled(window As IntPtr) As Boolean
+    End Function
+    ' Takes files dropped anywhere on the window. Another window that waits for an answer comes first.
+    Private Sub AcceptZips()
+        Dim files = Function(e As DragEventArgs) If(IsWindowEnabled(Handle), TryCast(e.Data.GetData(DataFormats.FileDrop), String()), Nothing)
+        AddHandler DragEnter, Sub(sender, e)
+                                  If files(e) Is Nothing Then Return
+                                  e.Effect = DragDropEffects.Copy
+                                  e.DropImageType = DropImageType.Copy : e.Message = "Install this track or car"
+                              End Sub
+        AddHandler DragDrop, Sub(sender, e)
+                                 Dim archives = files(e)
+                                 If archives Is Nothing Then Return
+                                 ' File Explorer waits until the drop returns.
+                                 BeginInvoke(Async Sub()
+                                                 Activate()
+                                                 Await customTracks.InstallZips(archives)
+                                             End Sub)
+                             End Sub
+        AllowDrop = True
     End Sub
     Private Sub ConfigureTooltips()
         Tip(flashback, "Keeps more rewind history when playing at high FPS, without slowing the game." & vbCrLf & "Single-player desktop and VR only. Experimental; off by default.")
@@ -542,6 +565,11 @@ Public Partial Class MainForm
                                               End Sub
         customTracks = New CustomTrackPanel(context)
         AddHandler customTracks.VehicleSetupRequested, Sub() EditCarSetup()
+        AddHandler customTracks.PackChosen, Sub(sender, pack)
+                                                ' Normal Launch can't use a CUSTOM car.
+                                                If pack.Kind = "car" AndAlso Not customTracks.CustomEnabled AndAlso launchMode.SelectedIndex = 0 Then launchMode.SelectedIndex = 1
+                                                tabs.SelectedIndex = 0
+                                            End Sub
         content.Controls.Add(customTracks)
         Dim columns As New ResponsiveColumns()
         content.Controls.Add(columns)

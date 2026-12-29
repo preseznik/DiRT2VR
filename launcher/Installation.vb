@@ -81,6 +81,9 @@ Public Module Worker
             Case "install-car"
                 Run(context, "recover")
                 CustomCars.CarInstallation.Install(context.GameRoot, IO.Path.Combine(CustomCarService.Staging(context, workId), "conversion/install"))
+            Case "install-pack"
+                Run(context, "recover")
+                CustomCars.PackImport.Install(context.GameRoot, IO.Path.Combine(CustomTrackService.Staging(context, workId), "conversion/install"), BuildInfo.Version)
             Case "remove-car"
                 Run(context, "recover")
                 CustomCars.CarInstallation.Uninstall(context.GameRoot)

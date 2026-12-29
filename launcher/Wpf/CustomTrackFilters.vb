@@ -15,6 +15,7 @@ Namespace Wpf
         Public ReadOnly InstalledOnly As New CheckBox With {.Name = "CustomInstalledOnly", .Text = "Installed tracks only"}
         Public ReadOnly RefreshList As New Button With {.Name = "RefreshCustomTracks", .Text = "Refresh"}
         Public ReadOnly Folders As New Button With {.Name = "ExternalPackFolders", .Text = "External folders…"}
+        Public ReadOnly InstallZip As New Button With {.Name = "InstallPackZip", .Text = "Install ZIP…"}
         Private ReadOnly choices As New ContextMenu
         Private ReadOnly all As New MenuItem With {.Header = "All source games", .StaysOpenOnClick = True}
         Private ReadOnly games As New Dictionary(Of String, MenuItem)(StringComparer.Ordinal)
@@ -22,7 +23,9 @@ Namespace Wpf
         Private installedSources As New HashSet(Of String)(StringComparer.Ordinal)
         Public Sub New()
             Name = "CustomTrackFilters"
-            Margin = New Thickness(0) : Children.AddRange({Sources, InstalledOnly, RefreshList, Folders})
+            Margin = New Thickness(0) : Children.AddRange({Sources, InstalledOnly, RefreshList, Folders, InstallZip})
+            Mark(Me, InstallZip)
+            Tip(InstallZip, "Install downloaded tracks and cars from their ZIP files." & vbCrLf & "You can also drop the files anywhere on this window.")
             choices.Items.Add(all) : choices.Items.Add(New Separator())
             For Each source In TrackPacks.All.GroupBy(Function(p) p.SourceGame).OrderBy(Function(g) g.First().SourceName)
                 Dim id = source.Key, item As New MenuItem With {.Header = source.First().SourceName, .StaysOpenOnClick = True}

@@ -22,7 +22,7 @@ All seven packs offer **Direct practice** and experimental **Race** on desktop o
 
 ## Choosing tracks
 
-The list has two groups: **Built from source games** for the packs you build from another game, and **External downloads** for [ready-made packs](#external-track-packs) you copy in. Click a heading to collapse or expand its group, or move to it with the arrow keys and press **Space**, **Enter**, **Left** or **Right**. Collapsing a group keeps your chosen track, and the heading then names it. The launcher remembers which groups are collapsed. A group without tracks that match your filters isn't shown. In a narrow Classic window the tracks are in one dropdown instead, with external ones marked.
+The list has two groups: **Built from source games** for the packs you build from another game, and **External downloads** for [ready-made packs](#external-track-packs) you install. Click a heading to collapse or expand its group, or move to it with the arrow keys and press **Space**, **Enter**, **Left** or **Right**. Collapsing a group keeps your chosen track, and the heading then names it. The launcher remembers which groups are collapsed. A group without tracks that match your filters isn't shown. In a narrow Classic window the tracks are in one dropdown instead, with external ones marked.
 
 Use the **Source** dropdown above CUSTOM tracks to check one or more source games, or choose **All source games**. **Installed tracks only** hides uninstalled layouts and source games with no installed packs. It checks converted DiRT2VR tracks, not whether the original source game is still installed. Tracks needing repair remain visible. Filters keep your saved track choice; if it is hidden, select a visible track or choose **Show all tracks** before launching. **Save settings** remembers your filters for this installation.
 
@@ -120,9 +120,30 @@ Pikes Peak supports **Direct practice**, **Rally** with up to three AI opponents
 
 Existing prepared Pikes Peak packs remain under **Source → External** and retain their saved replays. Building from DiRT Rally creates a separate installation and does not replace them. See [prepared external packs](../EXTERNAL_PACKS.md).
 
+## Installing from a ZIP
+
+Ready-made tracks and cars for DiRT2VR come as ZIP files. You don't need to extract them:
+
+1. Close DiRT 2 and open the launcher.
+2. Drop the ZIP anywhere on the launcher window. Or turn on **CUSTOM tracks**, choose **Install ZIP…** next to **External folders…**, and pick the file. You can take several at once.
+3. The launcher looks into the ZIP and shows the track or car with its version, author and size. Choose **Install**. **Stop** ends the extraction without changing anything.
+4. Choose **Select this track** or **Select this car** to use it now, or **Close**. A new track is under **External downloads**.
+
+If you already have the pack, the launcher says so and offers to update, replace or reinstall it. The installed version is replaced only once the new one is complete and checked. Replays saved with an older version of a track need that version, and best times may start again.
+
+If a ZIP can't be installed, the launcher says why:
+
+- **The download is incomplete:** download it again.
+- **There is no DiRT2VR track or car in it:** ordinary DiRT 2 mods and raw tracks from other games can't be installed this way. Follow their own instructions.
+- **It holds another ZIP:** extract the outer one, then install the one inside.
+- **The pack needs a newer launcher:** update DiRT2VR first.
+- **Another pack uses the same track folder or car code:** only one of them can be installed.
+
+If nothing happens when you drop a file, the launcher is probably running as administrator, and Windows blocks drops from File Explorer. Use **Install ZIP…** instead. If the Direct lobby is open, close and reopen the launcher to see a new track there.
+
 ## External track packs
 
-Prepared external track packs go in `DiRT2VR/custom-tracks/external/<pack-id>` inside the game installation. Choose **External folders… → Open external tracks folder**, copy the complete pack, then **Refresh**. They appear under **External downloads** in the track list; **Source → External** shows only these. Incomplete or incompatible packs stay visible with an explanation. These must be prepared DiRT2VR packs; copying raw tracks from another game does not convert them. See the [external pack guide](../EXTERNAL_PACKS.md).
+To install a pack by hand, put it in `DiRT2VR/custom-tracks/external/<pack-id>` inside the game installation. Choose **External folders… → Open external tracks folder**, copy the complete pack, then **Refresh**. They appear under **External downloads** in the track list; **Source → External** shows only these. Incomplete or incompatible packs stay visible with an explanation. These must be prepared DiRT2VR packs; copying raw tracks from another game does not convert them. See the [external pack guide](../EXTERNAL_PACKS.md).
 
 External tracks support only the Direct practice, Race, VR and replay modes declared by their pack. They do not integrate with career or the in-game LAN menu. The Direct lobby supports compatible external layouts with a standing grid. The launcher checks the payload before temporarily activating it, then restores the original files after the session. Keep the pack while playing. Close the game before replacing or removing it; launcher cache cleanup leaves external packs alone. Complete supported conversions keep their usual locations, categories and verification rules.
 
@@ -130,6 +151,6 @@ External cars are covered in [Playing → External cars](playing.md#external-car
 
 ## Moving built tracks or cars to another PC
 
-Select the custom pack and choose **Manage → Export pack ZIP…** with the game closed. Track exports include all installed layouts. On the other PC, close DiRT 2 and the launcher, then extract the ZIP into the game folder containing `dirt2.exe`. Open an up-to-date launcher and Refresh. No rebuilding is needed; the destination must still meet the pack's compatibility requirements. Settings and careers are not included. See [pack portability](../EXTERNAL_PACKS.md#installing-and-sharing).
+Select the custom pack and choose **Manage → Export pack ZIP…** with the game closed. Track exports include all installed layouts. On the other PC, close DiRT 2 and [install the ZIP](#installing-from-a-zip) with an up-to-date launcher. Or close the launcher too, extract the ZIP into the game folder containing `dirt2.exe`, then open the launcher and Refresh. No rebuilding is needed; the destination must still meet the pack's compatibility requirements. Settings and careers are not included. See [pack portability](../EXTERNAL_PACKS.md#installing-and-sharing).
 
 If a build fails, see [Troubleshooting → Custom track/car build failed](troubleshooting.md#troubleshooting).

@@ -212,7 +212,7 @@ Namespace Wpf
             DockPanel.SetDock(top, Dock.Top)
             DockPanel.SetDock(bottom, Dock.Bottom)
             layout.Children.AddRange({top, bottom, shell.Page})
-            Content = layout
+            Content = AcceptZips(layout)
             shell.Select(If(customTracks.CustomEnabled, "Setup", "Quick"))
             RefreshBindings() : RefreshDisplayRate()
             AddHandler input.StateChanged, AddressOf OnController
@@ -254,6 +254,41 @@ Namespace Wpf
                                End Sub
             AddHandler cacheTimer.Tick, Async Sub() Await RunCacheCleanup()
         End Sub
+
+        <DllImport("user32.dll")>
+        Private Shared Function IsWindowEnabled(window As IntPtr) As Boolean
+        End Function
+        ' Takes files dropped anywhere on the window. The Preview events come before those of the text boxes, which would
+        ' refuse them. Another window that waits for an answer comes first.
+        Private Function AcceptZips(content As UIElement) As Grid
+            Dim hint As New Border With {.IsHitTestVisible = False, .Visibility = Visibility.Collapsed, .BorderThickness = New Thickness(3),
+                .Child = New Label With {.Text = "Drop to install this track or car", .FontSize = 24, .FontWeight = FontWeights.SemiBold, .HorizontalAlignment = HorizontalAlignment.Center}}
+            hint.SetResourceReference(Border.BackgroundProperty, "PictureShade") : hint.SetResourceReference(Border.BorderBrushProperty, "Accent")
+            Dim files = Function(e As DragEventArgs) If(IsWindowEnabled(New Interop.WindowInteropHelper(Me).Handle), TryCast(e.Data.GetData(DataFormats.FileDrop), String()), Nothing)
+            Dim over As DragEventHandler = Sub(sender, e)
+                                               If Not e.Data.GetDataPresent(DataFormats.FileDrop) Then Return
+                                               Dim dropped = files(e) IsNot Nothing
+                                               e.Effects = If(dropped, DragDropEffects.Copy, DragDropEffects.None) : e.Handled = True
+                                               SetShown(hint, dropped)
+                                           End Sub
+            AddHandler PreviewDragEnter, over : AddHandler PreviewDragOver, over
+            AddHandler PreviewDragLeave, Sub() SetShown(hint, False)
+            AddHandler PreviewDrop, Sub(sender, e)
+                                        SetShown(hint, False)
+                                        Dim archives = files(e)
+                                        If archives Is Nothing Then Return
+                                        e.Handled = True
+                                        ' File Explorer waits until the drop returns.
+                                        Dispatcher.BeginInvoke(New Action(Async Sub()
+                                                                              Activate()
+                                                                              Await customTracks.InstallZips(archives)
+                                                                          End Sub))
+                                    End Sub
+            AllowDrop = True
+            Dim result As New Grid()
+            result.Children.AddRange({content, hint})
+            Return result
+        End Function
 
         Private Async Sub Navigate(page As String)
             CancelBindingCapture()
@@ -392,6 +427,11 @@ Namespace Wpf
                                                   End Sub
             customTracks = New CustomTrackPanel(context)
             AddHandler customTracks.VehicleSetupRequested, Sub() EditCarSetup()
+            AddHandler customTracks.PackChosen, Sub(sender, pack)
+                                                    ' Normal Launch can't use a CUSTOM car.
+                                                    If pack.Kind = "car" AndAlso Not customTracks.CustomEnabled AndAlso launchMode.SelectedIndex = 0 Then launchMode.SelectedIndex = 1
+                                                    shell.Select("Setup")
+                                                End Sub
             content.Children.Add(customTracks)
             Dim columns As New Columns()
             content.Children.Add(columns)

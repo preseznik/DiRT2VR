@@ -182,8 +182,7 @@ public static class ExternalPacks
                     if (!File.Exists(path)) throw new IOException("Missing manifest.json. Place a complete prepared DiRT2VR pack in this folder.");
                     if (new FileInfo(path).Length > 2 * 1024 * 1024) throw new IOException("External manifest exceeds 2 MiB.");
                     byte[] bytes = File.ReadAllBytes(path);
-                    try { manifest = JsonSerializer.Deserialize<ExternalManifest>(bytes, Json) ?? throw new IOException("Empty external manifest."); }
-                    catch (JsonException) { RequireLauncher(NeededLauncher(bytes), launcherVersion); throw; }
+                    manifest = Parse(bytes, launcherVersion);
                     hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
                     Validate(manifest, kind, id, launcherVersion);
                     manifest = manifest with {
@@ -222,6 +221,12 @@ public static class ExternalPacks
             .GroupBy(p => p.Manifest!.Car!.Code, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             foreach (var pack in group) pack.Problem = "Another external car pack claims the same car code. Remove the conflicting copy, then Refresh.";
         return results.ToArray();
+    }
+    // Reads a manifest as it is written; Validate judges it.
+    public static ExternalManifest Parse(byte[] manifest, string launcherVersion)
+    {
+        try { return JsonSerializer.Deserialize<ExternalManifest>(manifest, Json) ?? throw new IOException("Empty external manifest."); }
+        catch (JsonException) { RequireLauncher(NeededLauncher(manifest), launcherVersion); throw; }
     }
     // A pack for a later launcher can hold what this one doesn't know: it asks for the update before anything else in it is judged.
     sealed record LauncherNeed(string? MinimumLauncher);

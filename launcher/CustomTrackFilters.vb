@@ -10,6 +10,7 @@ Public Class CustomTrackFilters
     Public ReadOnly InstalledOnly As New CheckBox With {.Name = "CustomInstalledOnly", .Text = "Installed tracks only", .AutoSize = True}
     Public ReadOnly RefreshList As New Button With {.Name = "RefreshCustomTracks", .Text = "Refresh", .AutoSize = True}
     Public ReadOnly Folders As New Button With {.Name = "ExternalPackFolders", .Text = "External folders…", .AutoSize = True}
+    Public ReadOnly InstallZip As New Button With {.Name = "InstallPackZip", .Text = "Install ZIP…", .AutoSize = True}
     Private ReadOnly choices As New ContextMenuStrip
     Private ReadOnly all As New ToolStripMenuItem("All source games")
     Private ReadOnly games As New Dictionary(Of String, ToolStripMenuItem)(StringComparer.Ordinal)
@@ -17,7 +18,8 @@ Public Class CustomTrackFilters
     Private installedSources As New HashSet(Of String)(StringComparer.Ordinal)
     Public Sub New()
         Name = "CustomTrackFilters" : AutoSize = True : WrapContents = True
-        Margin = New Padding(0) : Controls.AddRange({Sources, InstalledOnly, RefreshList, Folders})
+        Margin = New Padding(0) : Controls.AddRange({Sources, InstalledOnly, RefreshList, Folders, InstallZip})
+        NewFeatures.MarkIfNew(Me, InstallZip)
         choices.Items.Add(all) : choices.Items.Add(New ToolStripSeparator())
         For Each source In TrackPacks.All.GroupBy(Function(p) p.SourceGame).OrderBy(Function(g) g.First().SourceName)
             Dim id = source.Key, item As New ToolStripMenuItem(source.First().SourceName)
