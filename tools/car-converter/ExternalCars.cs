@@ -47,6 +47,12 @@ public static class ExternalCars
             if (path == "database/database.bin") databaseInput = original;
             files.Add(new(path, hash, path == "database/database.bin" ? original : CarRegistration.Shared(path, original, car.Code, car.Donor, audio: car.Audio)));
         }
+        if (car.Driver?.Textures is { } textures)
+        {
+            string target = ExternalPacks.DriverTextures;
+            if (externalTrack?.Layout(track).Session.Any(s => s.Target == target) == true) throw new IOException("This external track and car replace the same shared file: " + target);
+            files.Add(new(target, pack.Manifest.Dependencies.Single(d => d.Path == target).Sha256, File.ReadAllBytes(SafeFiles.Inside(pack.Root, textures))));
+        }
         if (trackPack is not null && externalTrack is null)
         {
             var receipt = trackPack.Read(game);
@@ -56,7 +62,7 @@ public static class ExternalCars
                 throw new IOException("Track and car need different game databases.");
             databaseInput = File.ReadAllBytes(SafeFiles.Inside(game, entry.InstalledPath));
         }
-        byte[] registered = CarRegistration.Database(databaseInput!, car.Code, car.Donor, car.Liveries?.Length ?? 1);
+        byte[] registered = CarRegistration.Database(databaseInput!, car.Code, car.Donor, car.Liveries?.Length ?? 1, car.Driver?.Suits);
         string expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(databaseInput!));
         return () => SessionFiles.Prepare(game, externalTrack is null && trackPack is not null ? track : null,
             progress, files, source => {

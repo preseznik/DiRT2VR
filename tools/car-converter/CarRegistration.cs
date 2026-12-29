@@ -16,10 +16,11 @@ public static class CarRegistration
     }
     public static byte[] Database(byte[] original) => Database(original, CarPack.Code, "prc");
     // An external pack's liveries: livery_00 is the donor's default row as for one livery, then <code>_01, <code>_02, ...
-    public static byte[] Database(byte[] original, string code, string donorCode, int liveries = 1)
+    public static byte[] Database(byte[] original, string code, string donorCode, int liveries = 1, ExternalSuit[]? suits = null)
     {
         RequireCodes(code, donorCode);
         if (liveries is < 1 or > ExternalPacks.MaximumLiveries) throw new IOException("Invalid car livery count.");
+        if (suits is not null && suits.Length != liveries) throw new IOException("Invalid car driver suit count.");
         return WithDatabase(original, (input, schema, output) =>
         {
             var before = new DatabaseFile(input, schema); var db = new DatabaseFile(input, schema);
@@ -45,6 +46,13 @@ public static class CarRegistration
             {
                 var livery = Clone("vehicle_livery", template);
                 livery["vehicle_id"] = car["id"]; livery["file_string"] = code + "_" + number.ToString("00", System.Globalization.CultureInfo.InvariantCulture); livery["always_allow_online"] = false;
+                if (suits?[number] is { } colours)
+                {
+                    var suit = Clone("driver_suit", One("driver_suit", "id", template["driver_suit_id"])); suit["name"] = livery["file_string"];
+                    foreach (var (column, values) in new[] { ("tint", colours.Suit), ("helm_tint", colours.Helmet) })
+                        for (int i = 0; i < values?.Length; i++) suit[column + (i + 1)] = string.Join(",", Convert.FromHexString(values[i][1..]));
+                    livery["driver_suit_id"] = suit["id"];
+                }
                 if (number > 0) { livery["is_default_livery"] = false; livery["order_index"] = checked((int)template["order_index"] + number); }
             }
             foreach (var old in db.Tables["vehicle_attribute"]!.Rows.Cast<DataRow>().Where(r => Equals(r["vehicle_id"], donor["id"])).ToArray())

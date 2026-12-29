@@ -10,6 +10,8 @@ public static class SessionFiles
     sealed record Entry(string Path, string OriginalSha256, string AppliedSha256);
     sealed record Pending(int Schema, string Id, Entry[] Files);
     static readonly string[] CarTargets = ["database/database.bin", "cars/class_mappings.xml", "audio/carsetup.bin", "audio/carsetup_ai.bin", "audio/dictionaries.bin"];
+    // Only for a car that brings its driver's own clothes.
+    static readonly string[] OptionalCarTargets = [ExternalPacks.DriverTextures];
     public static void Prepare(string game, string? layoutId, Func<byte[], byte[]>? nordschleifeProgress = null,
         IReadOnlyList<SessionReplacement>? carFiles = null, Func<byte[], byte[]>? carDatabase = null, string? pikesRaceStart = null)
     {
@@ -52,8 +54,8 @@ public static class SessionFiles
         else if (nordschleifeProgress is not null || pikesRaceStart is not null) throw new IOException("A route correction requires its installed track.");
         if (carFiles is not null)
         {
-            if (carFiles.Count != CarTargets.Length || carFiles.Any(f => f is null) || carFiles.Select(f => f.Path).Distinct().Count() != CarTargets.Length ||
-                carFiles.Any(f => !CarTargets.Contains(f.Path) || !SafeFiles.Digest(f.OriginalSha256) || f.Bytes is null) || carDatabase is null)
+            if (carFiles.Any(f => f is null) || carFiles.Select(f => f.Path).Distinct().Count() != carFiles.Count || CarTargets.Any(t => !carFiles.Any(f => f.Path == t)) ||
+                carFiles.Any(f => !CarTargets.Contains(f.Path) && !OptionalCarTargets.Contains(f.Path) || !SafeFiles.Digest(f.OriginalSha256) || f.Bytes is null) || carDatabase is null)
                 throw new IOException("Invalid custom-car session replacements.");
             foreach (var file in carFiles)
             {
@@ -129,7 +131,7 @@ public static class SessionFiles
         foreach (string name in PikesRaceFiles)
             yield return ($"tracks/usa/{layout.Folder}/route_0/{name}", $"{pack.Support}/{layout.Id}/{variant}/{name}");
     }
-    static bool AllowedTarget(string path) => TrackPacks.SessionTargets.Contains(path) || CarTargets.Contains(path) ||
+    static bool AllowedTarget(string path) => TrackPacks.SessionTargets.Contains(path) || CarTargets.Contains(path) || OptionalCarTargets.Contains(path) ||
         TrackPacks.Nordschleife.Layouts.Any(l => path == ProgressTarget(l)) ||
         TrackPacks.Pikes.Layouts.Any(l => PikesRaceFiles.Any(n => path == $"tracks/usa/{l.Folder}/route_0/{n}"));
     public static void Recover(string game)

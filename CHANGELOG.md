@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Car packs can dress their driver:** a car pack can now bring its own suit and gloves for the driver, with colours for each livery, for example a Martian's green hands and space suit. In a race with other cars, their drivers wear the same suit cut, each in their own colours, because the game has one suit for everybody. The game's own files are restored after the session. Such a pack needs this launcher version or later; all other packs look as before. Direct multiplayer keeps the game's own suits. Pack makers: see [EXTERNAL_PACKS.md](EXTERNAL_PACKS.md). Checked with automated tests, and in the game on the desktop with DirectX 11 in practice, races and a replay; not yet checked in VR or in Direct multiplayer.
+
 ## 0.19.18 — 2026-12-29 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.18)

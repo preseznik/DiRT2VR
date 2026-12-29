@@ -38,9 +38,14 @@ public sealed record ExternalLayout(string Id, string Name, string Folder, strin
 // (NESSamples.dic and <Bank>.wip) played through payload/audio/cars/<code>engine.ini.
 // Samples is the ramp length in frames; Turbo false silences the donor's turbo layer.
 public sealed record ExternalCarAudio(string Bank, int Samples, bool Turbo);
+// The car's own driver clothes. Textures: the pack's version of the game's driver_textures.pssg, in the game's place for
+// the session (every driver near the eye wears those). Suits: one per livery, the three colours the game tints the marked
+// parts of the suit and of the helmet with, as #RRGGBB; only this car's drivers get them.
+public sealed record ExternalSuit(string[] Suit, string[]? Helmet = null);
+public sealed record ExternalDriver(string? Textures = null, ExternalSuit[]? Suits = null);
 // Optional livery names in order: entry k is payload/cars/<code>/livery_<kk>/ (ExternalPacks.LiveryFiles).
 // Absent means one livery, livery_00, as before.
-public sealed record ExternalCar(string Code, string Donor, string ClassName, ExternalCarAudio? Audio = null, string[]? Liveries = null);
+public sealed record ExternalCar(string Code, string Donor, string ClassName, ExternalCarAudio? Audio = null, string[]? Liveries = null, ExternalDriver? Driver = null);
 public sealed record ExternalManifest(int Schema, string Kind, string Id, string Name, string Author,
     string Version, string MinimumLauncher, string Description, string[] Modes, bool Replay,
     ExternalFile[] Files, ExternalDependency[] Dependencies, ExternalLayout[] Layouts, ExternalCar? Car);
@@ -123,6 +128,8 @@ public static class ExternalPacks
     static readonly string[] StockEngineAudioCodes = ["111", "350", "bmw", "bow", "cr4", "dej", "drb", "drt", "e9r", "ecl", "hh3", "hon", "hsb", "ick", "kin", "lan", "mer", "n12", "p92", "pfl", "por", "prc", "sor", "sti", "tfj", "tst"];
     public static string CarAudioFolder(string code) => "audio/dictionaries/d2ve_" + code;
     public const int MaximumLiveries = 16;
+    public const string DriverTextures = "characters/models/driver_textures.pssg";
+    public static string DriverFolder(string code) => $"cars/{code}/driver";
     // The textures of an external car's livery k, laid out as the stock cars' (the game reads them by the livery's file_string <code>_<kk>).
     public static string[] LiveryFiles(string code, int livery)
     {
@@ -283,6 +290,16 @@ public static class ExternalPacks
                 for (int livery = 0; livery < liveries.Length; livery++)
                     foreach (string required in LiveryFiles(m.Car.Code!, livery))
                         if (!m.Files.Any(f => f.Path == "payload/" + required)) throw new IOException("Incomplete external car livery: " + required);
+            }
+            if (m.Car.Driver is { } driver)
+            {
+                static bool Colours(string[]? colours) => colours is { Length: 3 } && colours.All(c => c is not null && Regex.IsMatch(c, "^#[0-9A-Fa-f]{6}\\z"));
+                if (driver.Textures is null && driver.Suits is null) throw new IOException("Empty external car driver.");
+                if (driver.Textures is not null && (driver.Textures != $"payload/{DriverFolder(m.Car.Code!)}/driver_textures.pssg" ||
+                    !m.Files.Any(f => f.Path == driver.Textures && f.Bytes <= 64 * 1024 * 1024) || !m.Dependencies.Any(d => d.Path == DriverTextures)))
+                    throw new IOException("Incomplete external car driver textures.");
+                if (driver.Suits is { } suits && (suits.Length != (m.Car.Liveries?.Length ?? 1) || suits.Any(s => s is null || !Colours(s.Suit) || s.Helmet is not null && !Colours(s.Helmet))))
+                    throw new IOException("Invalid external car driver suits.");
             }
             if (m.Files.Any(f => !roots.Any(root => f.Path.StartsWith(root, StringComparison.Ordinal))))
                 throw new IOException("External car payload is outside its own car or interior folders.");
