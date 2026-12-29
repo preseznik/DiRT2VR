@@ -142,6 +142,7 @@ public class DirectRace
         InitializeProgress(grid);
         using var session = ReservePc();
         string cache = Path.Combine(userRoot,"Direct");
+        IOException? failure = null;
         try
         {
             var identity = PackageIdentity(packageRoot).Split('/');
@@ -210,6 +211,12 @@ public class DirectRace
                     env["DIRT2VR_PACK_SOUNDS"]=DiRT2VR.CustomTracks.ExternalSounds.List(pack.Root,sounds);
             }
             cancel.ThrowIfCancellationRequested();
+            // As before every other launch. No DiRT 2 runs from here to this one's start, so the file cannot grow meanwhile.
+            if (ShaderCache.Oversized(ShaderCache.Folders()).Count>0)
+            {
+                status("Clearing DiRT 2's oversized NVIDIA shader cache…");
+                ShaderCache.Clear(ShaderCache.Folders());
+            }
             prepared();
             string ticket = start.Task.WaitAsync(TimeSpan.FromMinutes(12),cancel).GetAwaiter().GetResult();
             if (!host && !ValidTicket(ticket)) throw new IOException("Invalid Direct host ticket.");
@@ -229,16 +236,22 @@ public class DirectRace
             using var game = FindGame(exe,began) ?? throw new IOException("The private DiRT 2 game did not start. Logs: "+run);
             return Supervise(game,run,host,ticketReady,cancel,grid.Drivers.Length,status,started,telemetry,chat);
         }
+        catch (IOException ex) { failure = ex; throw; }
         finally
         {
             if (Internet!=null) Internet.GameRunning=false;
-            try { if (ConfigureVr!=null || SendChat!=null) PrivateVrRenderer.Recover(cache); }
-            finally
+            try
             {
-                PrivateClasses.Recover(cache);
-                if (grid.HasCustomCars) PrivateCars.Recover(cache);
-                if (grid.Layout!=null) PrivateCircuit.Recover(cache);
+                try { if (ConfigureVr!=null || SendChat!=null) PrivateVrRenderer.Recover(cache); }
+                finally
+                {
+                    PrivateClasses.Recover(cache);
+                    if (grid.HasCustomCars) PrivateCars.Recover(cache);
+                    if (grid.Layout!=null) PrivateCircuit.Recover(cache);
+                }
             }
+            // The next preparation cleans up first. Say why the game failed, but as a plain error: a failed clean-up still rules out a retry.
+            catch (IOException ex) when (failure!=null) { throw new IOException(failure.Message,ex); }
         }
     }
 
@@ -589,7 +602,8 @@ public class DirectRace
         {
             status(host ? "DiRT 2 is opening the LAN session…" : "DiRT 2 is connecting to the host…");
             // Retain the actual child handle so its exit code survives a crash.
-            if (!host && count>2 && EntryGate==null) _=game.SafeHandle;
+            try { _=game.SafeHandle; }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             Observe(game,run,host,ticketReady,cancel,count,status);
             started?.Invoke();
             chat?.Activate();
@@ -677,9 +691,12 @@ public class DirectRace
                 }
                 if (game.HasExited)
                 {
-                    if (!host && count>2 && EntryGate==null && !returnRequested && !cancel.IsCancellationRequested &&
-                        game.ExitCode!=0) throw new StartupCrash(game.ExitCode);
-                    break;
+                    int code=0;
+                    try { code=game.ExitCode; }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                    if (code==0 || returnRequested || cancel.IsCancellationRequested) break;
+                    if (!host && count>2 && EntryGate==null) throw new StartupCrash(code);
+                    throw new IOException($"DiRT 2 exited during startup with code 0x{code:X8}. Logs: {run}");
                 }
                 Thread.Sleep(150);
             }
