@@ -1,9 +1,11 @@
-DiRT2VR 0.19.17 — Experimental
+DiRT2VR 0.19.18 — Experimental
 
-LATEST CHANGES (since 0.19.15 Experimental)
+LATEST CHANGES (since 0.19.17 Experimental)
 
-- The CUSTOM tracks list has two groups that collapse and expand: Built from source games and External downloads. Click a heading, or use the arrow keys and Space. Collapsing a group keeps your chosen track.
-- Custom tracks with smoke and fire of their own: grass behind the smoke is no longer drawn over it. This works on the desktop with DirectX 11 and in VR. Direct multiplayer on the desktop doesn't have this fix. No track needs a rebuild. Not yet tried with a real headset.
+- Install custom tracks and cars from their ZIP files: drop a ZIP anywhere on the launcher window, or choose Install ZIP… next to External folders… in CUSTOM tracks. The launcher shows what is in it, asks, puts it in the right folder and offers to select it. Checked by automated tests, not yet by hand with File Explorer or in a game folder that needs administrator approval.
+- Warm-up arena for Direct multiplayer: meet in a scrapyard bowl with swinging wrecking balls while the lobby fills up. Choose Download arena (18.6 MB) in the lobby once, then Warm up. Start race takes all connected drivers to the grid.
+- Fixed Direct races over 11 to 20 laps, which never started.
+- The arena and the longer races have only been checked by automated runs on one PC: not by people, between separate PCs, over the Internet or with a real headset.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -11,6 +13,11 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.17 — Experimental
+
+- The CUSTOM tracks list has two groups that collapse and expand: Built from source games and External downloads.
+- Custom tracks with smoke and fire of their own: grass behind the smoke is no longer drawn over it, on the desktop with DirectX 11 and in VR. Direct multiplayer on the desktop doesn't have this fix.
 
 0.19.15 — Experimental
 
