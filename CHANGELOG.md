@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.20 — 2026-12-29 — Experimental
+
 - **The host can drive in the warm-up arena alone:** the arena now opens as soon as the host chooses **Warm up**, also when nobody else is in the lobby or no guest wants to warm up. Until now it needed a second driver. The host sees in the arena when someone joins the lobby, and when the first guest joins the warm-up, the arena closes after a 15-second notice and opens again for both. The race itself still needs at least two drivers. All PCs need this version.
 
 - **Direct multiplayer, DiRT 2 closing while it loads:** the check that removes NVIDIA's shader cache for DiRT 2 once it has grown too large (512 MB) now also runs before Direct races and the warm-up arena. So far only the other launches had it. If DiRT 2 crashes while a Direct game starts, the lobby now says so, with the error code and the folder of the logs. Until now it said only that DiRT 2 did not reach the race start or, with a second DiRT 2 open on the same PC, asked you to close DiRT 2 before changing custom tracks. Checked with automated tests and in the game on one PC.

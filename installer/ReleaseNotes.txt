@@ -1,11 +1,10 @@
-DiRT2VR 0.19.19 — Experimental
+DiRT2VR 0.19.20 — Experimental
 
-LATEST CHANGES (since 0.19.18 Experimental)
+LATEST CHANGES (since 0.19.19 Experimental)
 
-- Custom cars can dress their driver: a car pack can bring its own suit and gloves, with colours for each livery. You see them in the cockpit and on the drivers in the race. The game's own files are put back after the session. Packs that use this need 0.19.19 or later.
-- In a race with other cars, their drivers wear the same suit in their own colours, because the game has one suit for everybody. Direct multiplayer keeps the game's own suits.
-- Fixed the warm-up arena in Direct multiplayer: a host who is still alone in the lobby can now download it and choose Warm up. Before, it only appeared after another driver had joined.
-- The driver suits have been checked in the game on the desktop, not yet in VR.
+- Warm-up arena in Direct multiplayer: the host can now drive in it alone while waiting for others. When the first guest joins the warm-up, the arena closes after a 15-second notice and opens again for both. A race still needs at least two drivers.
+- Direct multiplayer, DiRT 2 closing while it loads: an oversized NVIDIA shader cache, a known cause, is now also cleared before Direct races and the warm-up arena. If DiRT 2 crashes at the start, the lobby says so and names the folder with the logs.
+- Safer multiplayer on the desktop: the DiRT community warns of a security fault in DiRT 2's own LAN play. This version doesn't fix it, but makes misuse harder: during desktop multiplayer, Windows stops DiRT 2 from starting other programs. The launcher also warns you before it lists an Internet lobby without a password. Only play with people you trust.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -13,6 +12,11 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.19 — Experimental
+
+- Custom cars can dress their driver: a car pack can bring its own suit and gloves, with colours for each livery.
+- A host who is still alone in the lobby can download the warm-up arena and choose Warm up.
 
 0.19.18 — Experimental
 
