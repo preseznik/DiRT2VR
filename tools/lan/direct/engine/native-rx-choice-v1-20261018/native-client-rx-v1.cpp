@@ -235,6 +235,7 @@ bool NativeLoadedSessionState(U32 tree,U32 session,bool afterAck);
 #include "../direct-bootstrap/native-activation-live-v2.inc"
 #include "../direct-bootstrap/native-activation-live-scope-v2.inc"
 #include "../direct-bootstrap/native-distance-rule.inc"
+#include "../direct-bootstrap/native-lap-limit.inc"
 #include "../combined-noop-scope-20261018/frame-combined-noop-v1.inc"
 #include "../nd2-buffer-observer-20261018/nd2-buffer-observer-v1.inc"
 #include "../direct-bootstrap/native-race-hud.inc"
@@ -306,6 +307,7 @@ extern "C" DWORD WINAPI StartBootstrap(void*) {
     if (!trace::ReadableEqual(reinterpret_cast<void*>(At(0x5781A0)),FrontendReturnBytes,sizeof(FrontendReturnBytes))) return 1515;
     if (!trace::ReadableEqual(reinterpret_cast<void*>(At(0x577DE0)),FrontendBytes,sizeof(FrontendBytes))) return 1516;
     if (!direct_race_hud::Signatures()) return 1517;
+    if (!direct_lap_limit::Signatures()) return 1518;
     logFile = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (logFile == INVALID_HANDLE_VALUE) return 16;
     HMODULE pinned{};
@@ -324,6 +326,7 @@ extern "C" DWORD WINAPI StartBootstrap(void*) {
     if (!live_entry::Open(false) || !grid_lines::Install() || !grid_racing::InstallClock()) return 19;
     if (!direct_race_hud::Install()) return 19;
     if (!direct_distance_rule::Install()) return 19;
+    if (!direct_lap_limit::Raise()) return 19;
     if (MH_CreateHook(reinterpret_cast<void*>(At(0x577DE0)),reinterpret_cast<void*>(HoldFrontendUpdate),reinterpret_cast<void**>(&originalFrontendUpdate))!=MH_OK || !InstallSaveHooks() || !nd2_observer::Install() || MH_CreateHook(reinterpret_cast<void*>(At(0xC95FB0)),reinterpret_cast<void*>(ObserveBinding),reinterpret_cast<void**>(&originalBind))!=MH_OK || MH_EnableHook(MH_ALL_HOOKS) != MH_OK) return 19;
     InterlockedExchange(&armed, 1);
     return 0;
