@@ -224,6 +224,10 @@ internal sealed class DirectRaceProgress
     static readonly Regex CrossingLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE crossing local=([0-7]) session_state=(-?\d+) player_state=(-?\d+) clock_mode=(-?\d+) clock_stopped=(-?\d+) clock_laps=(-?\d+) clock_listed=(-?\d+) result_slot=(-?\d+) result_status=(-?\d+) result_kind=(-?\d+)(?: finish_us=([0-9]{1,11})(?: prior_ms=([0-9]{1,8}))?)?$", RegexOptions.CultureInvariant);
     internal bool SawSample { get; private set; }
     internal DirectLapProgress? LatestLap { get; private set; }
+    // The warm-up arena, where no line is crossed: when this game's clock began, in the time all its games share.
+    static readonly Regex OriginLine = new(@"^\[tick=[0-9]+ thread=[0-9]+\] DIRECT_RACE origin us=([0-9]{1,18}) elapsed_us=[0-9]{1,18}\z", RegexOptions.CultureInvariant);
+    long originUs;
+    internal long OriginUs => Interlocked.Read(ref originUs);
     internal bool LocalResultReady => Local.Finished ||
         ((Local.StationaryDnf || Local.MissedFinish) && drivers.Any(d=>d.ClockFinish && d.ResultSlot!=Local.ResultSlot));
 
@@ -287,6 +291,11 @@ internal sealed class DirectRaceProgress
             var value=DirectLapProgress.Parse(line);
             if (value!=null && value.Ordinal<=drivers.Length && value.Advances(LatestLap,value.Ordinal,RequiredLaps))
                 LatestLap=value;
+            return;
+        }
+        if (line.Contains("] DIRECT_RACE origin ",StringComparison.Ordinal))
+        {
+            if (OriginLine.Match(line) is { Success:true } origin) Interlocked.Exchange(ref originUs,long.Parse(origin.Groups[1].ValueSpan));
             return;
         }
         if (line.Contains("] DIRECT_RACE departure ",StringComparison.Ordinal))

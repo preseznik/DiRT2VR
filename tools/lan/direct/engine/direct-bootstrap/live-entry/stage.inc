@@ -12,7 +12,7 @@ U32 Applicant(U32 data,unsigned id) {
     U32 players[limit]{},match{};
     const auto roots=Read(data+0x1060);
     const auto count=grid_spare::Members()+1;
-    if(!id || id>limit || (count<3 || count>8) || Read(data+0x1068)!=count ||
+    if(!id || id>limit || (count<=live_entry::Least() || count>8) || Read(data+0x1068)!=count ||
        !initial_load_v2::Bytes(roots,players,4*count))return 0;
     for(unsigned i=0;i<count;i++){
         const auto root=players[i];
@@ -70,7 +70,7 @@ const char* Inspect(U32 session,U32 data,bool entering,View& v,bool racing=false
     const auto find=[](U32 p,U32 type){return native_components::Find(Read,p,At(type));};
     const U32 tree=Read(data+0x1024),roster=find(tree,0x1490868),ids=Read(roster+0x5C);
     const U32 map=Read(data+0x126C),roots=Read(data+0x1060);
-    if(n<2 || n>=limit || Read(data+0x1028)!=committedPlayer || Read(tree)!=At(0x1335B88) ||
+    if(n<live_entry::Least() || n>=limit || Read(data+0x1028)!=committedPlayer || Read(tree)!=At(0x1335B88) ||
        Read(roster)!=At(0x13360B4) || Read(roster+0x58)!=session || Read(roster+0x60)!=limit ||
        Read(roster+0x64)!=n || Read(map)!=At(0x1335DA4) || Read(map+0x58)!=data ||
        Read(map+0x54)!=Read(data+0x5C) || Read(Read(data+0x1274)+0x6C)!=map ||

@@ -54,7 +54,7 @@ public class DirectRace
     // Never reuse a previous attempt's signal or accept a different grid size.
     internal async Task WaitForRosterAsync(int count,CancellationToken cancel)
     {
-        if (!OperatingSystem.IsWindows() || !CheckEntryRoster || count is <2 or >Grid.Limit)
+        if (!OperatingSystem.IsWindows() || !CheckEntryRoster || count<(ArenaRoot==null ? 2 : 1) || count>Grid.Limit)
             throw new IOException("This game cannot confirm its current drivers.");
         using var clean=new EventWaitHandle(false,EventResetMode.ManualReset,
             $@"Local\DiRT2VR-Roster-{ExitChannel}-{count}",out var created);
@@ -209,6 +209,7 @@ public class DirectRace
             }
             if (ArenaRoot!=null)
             {
+                env["DIRT2VR_ENGINE_ARENA"]="1";
                 env["DIRT2VR_ENGINE_STATIONARY_DQ"]="free";   // nor for driving against the route, or staying in one place: there is none to keep to
                 env["DIRT2VR_SCENERY_EPOCH"]=SceneryStart.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 var pack=DirectLayout.Pack(grid.Layout!.Id).External!;
@@ -672,6 +673,8 @@ public class DirectRace
             while (!StartupExpired(limit.Elapsed,lastProgress,count>2 && EntryGate==null))
             {
                 cancel.ThrowIfCancellationRequested();
+                // Newcomers go into the arena one by one, and one of them may load for long.
+                if (ArenaRoot!=null && EntryGate is { Waiting:true }) { limit.Restart(); lastProgress=TimeSpan.Zero; }
                 if (reader == null && File.Exists(path)) reader = new StreamReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite));
                 while (reader?.ReadLine() is string line)
                 {

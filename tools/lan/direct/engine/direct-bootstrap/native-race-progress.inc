@@ -135,6 +135,14 @@ unsigned ReportIndex(const initial_load_v2::Ledger& l,unsigned index) {
         return index==i ? 1u : index==1 ? i : index;
     return direct_grid::Limit;
 }
+// Index 1 stays this PC's for a driver alone, too.
+unsigned ReportRows(){return direct_grid::Count()<2 ? 2u : direct_grid::Count();}
+// Parked cars have no driver whose times count.
+bool Unowned(const initial_load_v2::Ledger& l,U32 configuration) {
+    for(unsigned i=direct_grid::Count();i<direct_grid::PhysicalCount();i++)
+        if(l.entries[i]==configuration)return true;
+    return false;
+}
 Crossing ClockCrossing(const initial_load_v2::Ledger& l,U32 clock,U32 key) {
     Crossing clockOnly;
     if(!clock || Read(At(0x1360470)+0x14)!=At(0xCF3D70))return clockOnly;
@@ -154,18 +162,18 @@ Crossing ClockCrossing(const initial_load_v2::Ledger& l,U32 clock,U32 key) {
     if(count && !initial_load_v2::Bytes(clock+0x612C,finishers,count*sizeof(U32)))return result;
     for(unsigned i=0;i<direct_grid::PhysicalCount();++i) {
         const U32 row=clock+0x68+0xC18*i,car=Read(row+0x84);
-        if(grid_spare::SpareParked() && Read(car+0x5584)==l.entries[direct_grid::Count()])continue;
+        if(Unowned(l,Read(car+0x5584)))continue;
         if(Read(row)!=At(0x1360470))return clockOnly;
         unsigned local=direct_grid::Limit;
         for(unsigned j=0;j<direct_grid::PhysicalCount();++j)if(physical.car[j]==car) {
             const U32 entry=Read(car+0x5584);
             for(unsigned k=0;k<direct_grid::Count();++k)if(l.entries[k]==entry) {
                 local=ReportIndex(l,k);
-                if(local>=direct_grid::Count())return clockOnly;
+                if(local>=ReportRows())return clockOnly;
                 ordinals[local]=direct_grid::Ordinal(l.players,k);
             }
         }
-        if(local>=direct_grid::Count() || rows[local])return clockOnly;
+        if(local>=ReportRows() || rows[local])return clockOnly;
         rows[local]=row;
         if(local==1)result.localRow=row;
         result.cars[local]=car;
@@ -184,8 +192,8 @@ Crossing ClockCrossing(const initial_load_v2::Ledger& l,U32 clock,U32 key) {
     }
     for(unsigned i=0;i<count;++i) {
         unsigned index{};
-        while(index<direct_grid::Count() && finishers[i]!=rows[index])++index;
-        if(index==direct_grid::Count())return clockOnly;
+        while(index<ReportRows() && finishers[i]!=rows[index])++index;
+        if(index==ReportRows())return clockOnly;
         int& listed=result.listed[index];
         if(listed)return clockOnly;
         listed=1;
@@ -308,7 +316,7 @@ bool EntryRecordsReady(const initial_load_v2::Ledger& l,const Crossing& crossing
         const unsigned row=ReportIndex(l,i);
         unsigned slot{};
         while(slot<count && records[slot]!=record)++slot;
-        if(slot==count || row>=direct_grid::Count() || Read(record)!=At(0x13344D8) ||
+        if(slot==count || row>=ReportRows() || Read(record)!=At(0x13344D8) ||
            !crossing.cars[row] || Read(record+8)!=crossing.cars[row])return false;
     }
     return true;
@@ -318,15 +326,17 @@ bool EntryRecordsReady(const initial_load_v2::Ledger& l,const Crossing& crossing
 // network timeout. These local events never supply a result or a car pointer.
 struct ExitEvents {
     HANDLE signals[direct_grid::Limit]{};
-    wchar_t rosterName[80]{};
+    std::wstring roster;
     unsigned stable{};
+    unsigned expected{};
     bool waiting{};
     ExitEvents() {
         const auto channel=trace::Environment(L"DIRT2VR_ENGINE_EXIT_CHANNEL");
         if(channel.size()!=32 || channel.find_first_not_of(L"0123456789abcdef")!=std::wstring::npos)return;
         if(trace::Environment(L"DIRT2VR_ENGINE_ENTRY_ROSTER")==L"1")
-            swprintf_s(rosterName,L"Local\\DiRT2VR-Roster-%ls-%u",channel.c_str(),live_entry::vacantId?8u:direct_grid::Count());
-        for(unsigned i=0;i<(live_entry::vacantId?8u:direct_grid::Count());++i) {
+            roster=L"Local\\DiRT2VR-Roster-"+channel+L"-";
+        expected=live_entry::vacantId ? 8u : direct_grid::Count();
+        for(unsigned i=0;i<(live_entry::pool ? direct_grid::Limit : expected);++i) {
             wchar_t name[80]{};
             swprintf_s(name,L"Local\\DiRT2VR-Closed-%ls-%u",channel.c_str(),i+1);
             signals[i]=CreateEventW(nullptr,TRUE,FALSE,name);
@@ -340,8 +350,10 @@ struct ExitEvents {
     // The launcher owns a fresh event only while this game is being asked.
     // An uncommitted network member can outlive its process by several seconds.
     void CheckRoster(const initial_load_v2::Ledger& l,const Crossing* crossing) {
-        if(!rosterName[0])return;
-        HANDLE request=OpenEventW(EVENT_MODIFY_STATE|SYNCHRONIZE,FALSE,rosterName);
+        if(roster.empty())return;
+        // The arena is asked again before every newcomer, about those who are in it by then.
+        const auto name=roster+std::to_wstring(live_entry::pool ? direct_grid::Count() : expected);
+        HANDLE request=OpenEventW(EVENT_MODIFY_STATE|SYNCHRONIZE,FALSE,name.c_str());
         if(!request){stable=0;waiting=false;return;}
         if(WaitForSingleObject(request,0)==WAIT_TIMEOUT) {
             if(!crossing || !EntryRecordsReady(l,*crossing)) {
@@ -447,6 +459,23 @@ void ShareProgress(const initial_load_v2::Ledger& l,unsigned i,U32 clock,U32 key
     sent=laps;
 }
 
+// Without a line to cross, the clock's own start tells a newcomer where the others' clocks are.
+void ShareOrigin(const initial_load_v2::Ledger& l,U32 clock) {
+    static ULONGLONG next{},said{};
+    const auto now=GetTickCount64();
+    ULONGLONG elapsed{},session{};
+    if(now<next || !initial_load_v2::Bytes(clock+0x28,&elapsed,sizeof(elapsed)) || !elapsed ||
+       !SessionTime(l,session) || session<=elapsed)return;
+    next=now+5000;
+    // A game that stood still for a moment has its clock behind from then on.
+    const auto origin=session-elapsed;
+    if(said && origin<said+20000 && said<origin+20000)return;
+    said=origin;
+    char line[96]{};
+    sprintf_s(line,"DIRECT_RACE origin us=%llu elapsed_us=%llu\r\n",origin,elapsed);
+    Log(line);
+}
+
 void Observe(U32 game) {
     static ULONGLONG lastSample{},lastUpdate{};
     static char previous[direct_grid::Limit][320]{};
@@ -493,6 +522,7 @@ void Observe(U32 game) {
     const bool running=!departed && sessionState==1 && config==RxLaps() && active==config &&
         crossing.localRow && crossing.mode==1 && crossing.stopped==0 && !finishCount;
     exits.CheckRoster(l,running && !pending ? &crossing : nullptr);
+    if(live_entry::pool && running && !pending)ShareOrigin(l,clock);
     // Never confirm admission or publish laps, results or disconnects from
     // a provisional roster. A closed game can still have its own car hidden.
     if(pending && (!running || !EntryRecordsReady(l,crossing)))return;
@@ -509,7 +539,7 @@ void Observe(U32 game) {
         const auto& p=l.players[i];
         if(grid_spare::vacancies[i].nativeId)continue;
         const int local=static_cast<int>(ReportIndex(l,i));
-        if(local>=static_cast<int>(direct_grid::Count()))return;
+        if(local>=static_cast<int>(ReportRows()))return;
         const bool gone=(departed&(1u<<i))!=0;
         if(sessionState==1 && config==RxLaps() && active==config && crossing.mode==1 &&
            crossing.stopped==0 && crossing.listed[local]==0 && (gone || exits.Closed(direct_grid::Ordinal(l.players,i))))

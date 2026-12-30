@@ -4,16 +4,17 @@ namespace DiRT2VR.Multiplayer;
 
 // What the PCs of a lobby tell each other about the warm-up. Steps from the host: state, notice, open, prepare, ticket, driving,
 // departed, end, next (an end with another game to follow). From a guest: join, leave, accepted, declined, prepared, driving,
-// closed. Both: clock.
-public sealed record WarmupSignal(string Step, int Attempt = 0, int[]? Seats = null, int[]? Inside = null, long Clock = 0, long Start = 0);
+// closed. Both: clock. DirectRoom.ArenaEntry.cs has those for a driver coming into the running arena.
+public sealed record WarmupSignal(string Step, int Attempt = 0, int[]? Seats = null, int[]? Inside = null, long Clock = 0, long Start = 0,
+    int Entry = 0, int[]? Entering = null, string[]? Receipts = null);
 
 // The warm-up arena: a shared drive beside the lobby, for whoever wants one until the race starts. It has its own small grid, its own
 // private game on each PC and its own messages, and the lobby stays open around it: track, cars and laps can change, drivers can
 // join. Starting the race closes it first, on all PCs, and then takes everyone along, from the arena and from the launcher alike.
 // The game's own host is the lobby's, so nobody is in there without them. They can be in there alone, also in an empty lobby.
 //
-// The game cannot take another driver into a running session of this kind. Whoever comes later is let in by opening the
-// arena anew for all, not more often than every ReopenAfter. A host alone in there only gets the notice.
+// Whoever comes later joins the others while they drive (DirectRoom.ArenaEntry.cs). Where that is not possible, they are let in
+// by opening the arena anew for all, not more often than every ReopenAfter. A host alone in there only gets the notice.
 public sealed partial class DirectRoom
 {
     // The lap never ends there, so the number means nothing. The game sends no more than 10 to the other PCs, and a session
@@ -31,7 +32,8 @@ public sealed partial class DirectRoom
     sealed class Arena(int attempt,Grid grid,string[] endpoints)
     {
         public readonly int Attempt=attempt;
-        public readonly Grid Grid=grid;
+        public Grid Grid=grid;
+        public readonly int Opening=grid.Drivers.Length;   // so many opened it
         public readonly string[] Endpoints=endpoints;
         public readonly CancellationTokenSource Cancel=new();
         public readonly HashSet<int> Accepted=[], Closed=[];
@@ -40,7 +42,16 @@ public sealed partial class DirectRoom
         public bool Checking, Worker, OnTrack, Reported, Follows;
         public string? Ending;
         public DateTime Opened;
-        public bool Has(int seat) => Grid.Drivers.Any(d=>d.Seat==seat);
+        // For those who come while it is open: the free cars of this PC's game, and on the host who is on the way in.
+        public ArenaCars? Cars;
+        public ArenaEntry? Own, Turn;      // this PC's own way in; the driver being let in just now
+        public readonly List<ArenaEntry> Entries=[];
+        public readonly HashSet<int> Refused=[];
+        public bool Settled=true;          // nobody has left, and every game has the same cars free
+        public bool Looking;
+        public long Start;
+        public string? Ticket;
+        public bool Has(int seat) => Grid.Drivers.Any(d=>d.Seat==seat) || Entries.Any(e=>e.Seat==seat);
         public bool Open => Driving.Count==Grid.Drivers.Length;
         // Drivers whose game is, or will be, in there.
         public IEnumerable<int> Inside => Grid.Drivers.Select(d=>d.Seat).Where(s=>!Closed.Contains(s));
@@ -84,11 +95,12 @@ public sealed partial class DirectRoom
     // A game of this lobby is running or being prepared on this PC: the race's, or the arena's.
     public bool GameActive => WorkerActive || arena is { Worker:true };
     // Changes with every launch that this PC is asked to confirm, and is null when none is.
-    public int? LaunchCheck => launching ? Grid.Revision : arena is { Checking:true } a ? -a.Attempt : null;
+    public int? LaunchCheck => launching ? Grid.Revision : arena is { Checking:true } a ? a.Own is { } own ? int.MinValue+own.Number : -a.Attempt : null;
     // Whoever is in the arena, or on the way there, has shown up for the race.
     public bool GuestsReady => Grid.CanStart && Grid.Drivers.Skip(1).All(d=>d.Ready || warming.Contains(d.Seat));
 
-    public string? WarmupRole(int seat) => launching ? null : insideArena.Contains(seat) ? "Warming up" : warming.Contains(seat) ? "Going to the arena" : null;
+    public string? WarmupRole(int seat) => launching ? null : insideArena.Contains(seat) ? "Warming up" :
+        enteringArena.Contains(seat) ? "Joining the arena" : warming.Contains(seat) ? "Going to the arena" : null;
     public string WarmupStatus
     {
         get
@@ -107,7 +119,10 @@ public sealed partial class DirectRoom
             if (!WarmingUp) return others.Length==0 ? "" : "In the warm-up: "+others+".";
             if (IsHost) return "The arena is about to open…";
             return !warming.Contains(0) ? "Waiting for the host to join the warm-up." :
-                insideArena.Length>0 ? "The arena lets you in when it opens again, within about "+(int)Math.Ceiling(ReopenAfter.TotalMinutes)+" minutes." : "The arena is about to open…";
+                insideArena.Length==0 ? "The arena is about to open…" :
+                enteringArena.Contains(LocalSeat) ? "You are on the way into the arena…" :
+                Grid.Drivers.FirstOrDefault(d=>enteringArena.Contains(d.Seat)) is { } next ? next.Name+" is joining the arena. You are next." :
+                "Waiting for the arena. It lets you in, or opens again for everyone, within about "+(int)Math.Ceiling(ReopenAfter.TotalMinutes)+" minutes.";
         }
     }
 
@@ -193,11 +208,15 @@ public sealed partial class DirectRoom
 
     Task PublishWarmup()
     {
-        if (IsHost) insideArena=arena is { Open:true } a ? a.Inside.ToArray() : [];
+        if (IsHost)
+        {
+            insideArena=arena is { Open:true } a ? a.Inside.ToArray() : [];
+            enteringArena=arena?.Entries.Where(e=>!e.Closing).Select(e=>e.Seat).ToArray() ?? [];
+        }
         Changed?.Invoke();
         return IsHost ? Broadcast(WarmupState()) : Task.CompletedTask;
     }
-    LobbyMessage WarmupState() => new("warmup",Warmup:new("state",Seats:warming.ToArray(),Inside:insideArena));
+    LobbyMessage WarmupState() => new("warmup",Warmup:new("state",Seats:warming.ToArray(),Inside:insideArena,Entering:enteringArena));
     // Names, and the reasons that come from Windows, can be longer than a line of the game's chat or hold line breaks.
     static string OneLine(string text)
     {
@@ -228,6 +247,7 @@ public sealed partial class DirectRoom
         if (!(join ? warming.Add(seat) : warming.Remove(seat))) return Task.CompletedTask;
         if (seat==0) arenaStatus=null;
         if (!join && seat==0) EndArena("The host closed the arena.");
+        else if (!join && arena?.Entries.FirstOrDefault(e=>e.Seat==seat) is { } way) StopEntry(arena,way,again:false,"You left the arena.");
         ConsiderArena();
         return PublishWarmup();
     }
@@ -249,7 +269,7 @@ public sealed partial class DirectRoom
         if (arena==null) { _=OpenLater(GatherTime,null); return; }
         if (arena.Ending!=null || !arena.Open) return;
         var late=want.Except(arena.Inside).ToArray();
-        if (late.Length==0) return;
+        if (late.Length==0 || LetIn(arena,late)) return;
         var wait=arena.Inside.Count()==1 ? ReopenNotice : arena.Opened+ReopenAfter-DateTime.UtcNow;
         if (wait<ReopenNotice) wait=ReopenNotice;
         var names=string.Join(", ",Grid.Drivers.Where(d=>late.Contains(d.Seat)).Select(d=>d.Name));
@@ -303,7 +323,7 @@ public sealed partial class DirectRoom
     void Accepted(Arena a,int seat)
     {
         if (arena!=a || a.Ending!=null || !a.Accepted.Add(seat) || a.Accepted.Count<a.Grid.Drivers.Length) return;
-        long start=DateTime.UtcNow.ToFileTimeUtc();
+        long start=a.Start=DateTime.UtcNow.ToFileTimeUtc();
         if (Internet) foreach (var (guest,link) in links) link.InRace=a.Has(guest);
         _=TellArena(a,new("warmup",Warmup:new("prepare",a.Attempt,Start:start)));
         _=RunArena(a,start);
@@ -327,11 +347,15 @@ public sealed partial class DirectRoom
         _=TellArena(a,new("warmup",receipt,Seat:seat,Warmup:new("driving",a.Attempt)));
         if (!a.Open || a.Ending!=null) return;
         a.Opened=DateTime.UtcNow;
-        Announce("The arena is open. Press Enter to chat; type /leave to go back to the launcher.");
-        if (Connected) ShowInArena("Type /start to take everyone to the race.");
+        Announce("The arena is open. "+ChatHint);
+        if (Connected) ShowInArena(StartHint);
         ConsiderArena();
         _=PublishWarmup();
     }
+
+    const string ChatHint="Press Enter to chat; type /leave to go back to the launcher.";
+    const string StartHint="Type /start to take everyone to the race.";
+    const string InArenaStatus="You’re in the arena. Quit DiRT 2 to come back here, or wait for the race.";
 
     void EndArena(string reason,bool follows=false)
     {
@@ -341,6 +365,7 @@ public sealed partial class DirectRoom
         Announce(reason);
         _=TellArena(a,new("warmup",reason,Warmup:new(follows ? "next" : "end",a.Attempt)));
         StopArena(a,reason);
+        foreach (var e in a.Entries.ToArray()) EntryDone(a,e);
         _=CleanUpArena(a);
     }
 
@@ -351,12 +376,16 @@ public sealed partial class DirectRoom
         if (arena!=a) return;
         // As after a race: a PC whose game still holds the private files is not taken along.
         foreach (var (seat,link) in links.ToArray())
-            if (a.Has(seat) && !a.Closed.Contains(seat)) link.Dispose();
+            if (a.Has(seat) && !a.Closed.Contains(seat)) link.Dispose();   // also whoever was still on the way in
     }
 
     void ArenaSeatClosed(Arena a,int seat,bool lost=false)
     {
+        if (a.Entries.Any(e=>e.Seat==seat)) { EntryClosed(a,seat,failed:lost); return; }
         if (!a.Closed.Add(seat)) return;
+        a.Settled=false;
+        // Nobody waits any more for this PC to give a car back.
+        foreach (var e in a.Entries.Where(e=>e.Withdrawing).ToArray()) { e.Withdrawing=false; EntryDone(a,e); }
         if (a.Ending==null)
         {
             // Whoever leaves by themself has warmed up. Before all are in, the game's session does not survive it.
@@ -372,19 +401,25 @@ public sealed partial class DirectRoom
                     Departed(a,seat);
                     _=TellArena(a,new("warmup",Seat:seat,Warmup:new("departed",a.Attempt)));
                 }
+                // Their grid still had this driver in it.
+                if (a.Entries.FirstOrDefault() is { } next) StopEntry(a,next,again:true);
             }
         }
-        if (a.Closed.Count==a.Grid.Drivers.Length && arena==a)
-        {
-            arena=null;
-            a.Cancel.Dispose();
-            if (Internet) foreach (var link in links.Values) link.InRace=false;
-            arenaClosed?.TrySetResult();
-            // A countdown belonged to the arena that is gone.
-            StopArenaTimer();
-            ConsiderArena();
-        }
+        ArenaGone(a);
         _=PublishWarmup();
+    }
+
+    // Every game that was in there, or on the way, has closed.
+    void ArenaGone(Arena a)
+    {
+        if (arena!=a || a.Closed.Count<a.Grid.Drivers.Length || a.Entries.Count>0) return;
+        arena=null;
+        a.Cancel.Dispose();
+        if (Internet) foreach (var link in links.Values) link.InRace=false;
+        arenaClosed?.TrySetResult();
+        // A countdown belonged to the arena that is gone.
+        StopArenaTimer();
+        ConsiderArena();
     }
 
     // A guest's launcher is gone, and with it the driver's place in the warm-up.
@@ -458,7 +493,7 @@ public sealed partial class DirectRoom
         bool ready=await CheckArena(a);
         if (arena!=a || a.Ending!=null || disposed || !Connected) return;
         if (!ready) arena=null;
-        await Tell(new(ready ? "accepted" : "declined",a.Attempt));
+        await Tell(new(ready ? "accepted" : "declined",a.Attempt,Entry:a.Own?.Number ?? 0));
     }
 
     async Task RunArena(Arena a,long start)
@@ -480,7 +515,9 @@ public sealed partial class DirectRoom
         string? problem=null;
         try
         {
-            exitCode=await current.RunAsync(gameRoot,packageRoot,userRoot,IsHost,a.Grid,links.Values.FirstOrDefault()?.Peer ?? System.Net.IPAddress.Loopback,
+            if (ArenaCars.Possible(a.Grid) && (a.Own!=null || a.Grid.Drivers.Length<a.Grid.Capacity)) a.Cars=new ArenaCars(current,a.Grid,a.Own!=null);
+            if (a.Own!=null) current.EntryGate=new DirectEntryGate();
+            var game=current.RunAsync(gameRoot,packageRoot,userRoot,IsHost,a.Grid,links.Values.FirstOrDefault()?.Peer ?? System.Net.IPAddress.Loopback,
                 text=>PostArena(a,()=>{
                     if (a.Ending==null) SetArenaStatus("Warm-up: "+text);
                     else { arenaClosing=text; Changed?.Invoke(); }   // what to do when the game does not close
@@ -488,17 +525,20 @@ public sealed partial class DirectRoom
                 }),
                 ()=>PostArena(a,()=>{
                     if (current.PreparedGrid==null) throw new IOException("The arena’s grid was not prepared.");
-                    if (!IsHost) return Tell(new("prepared",a.Attempt),current.PreparedGrid);
+                    if (!IsHost) return Tell(new("prepared",a.Attempt,Entry:a.Own?.Number ?? 0),current.PreparedGrid);
                     Prepared(a,0,current.PreparedGrid);
                     return Task.CompletedTask;
                 }),
-                ticket=>PostArena(a,()=>TellArena(a,new("warmup",ticket,Warmup:new("ticket",a.Attempt)))),
+                ticket=>PostArena(a,()=>TellArena(a,new("warmup",a.Ticket=ticket,Warmup:new("ticket",a.Attempt)))),
                 a.Cancel.Token,()=>PostArena(a,()=>{
                     a.OnTrack=true;
-                    SetArenaStatus("You’re in the arena. Quit DiRT 2 to come back here, or wait for the race.");
+                    if (a.Own is { } own) { own.OnTrack.TrySetResult(); return Task.CompletedTask; }
+                    SetArenaStatus(InArenaStatus);
                     Driving(a,LocalSeat,current.GridReceipt);
                     return IsHost ? Task.CompletedTask : Tell(new("driving",a.Attempt),current.GridReceipt);
                 }));
+            if (a.Own is { } entry) _=Arrive(a,entry,game);
+            exitCode=await game;
         }
         catch (OperationCanceledException) when (a.Cancel.IsCancellationRequested) { }
         catch (Exception ex) { if (a.Ending==null) problem="Warm-up: "+ex.Message; }
@@ -507,17 +547,25 @@ public sealed partial class DirectRoom
             // The logs on offer stay those of the last race, once there was one.
             if (current.RunDirectory!=null && !raceLogs) previousRunDirectory=current.RunDirectory;
             a.Worker=false;
+            StopEntering(a);
+            a.Cars?.Dispose();
+            current.EntryGate?.Dispose();
         }
         if (disposed || stop.IsCancellationRequested) { Changed?.Invoke(); return; }
         SetArenaStatus(problem);
         // On the way to the race or back into the arena, the launcher stays where it is.
         if (current.RunDirectory!=null && !a.Follows) LocalGameClosed?.Invoke();
-        await ReportArenaClosed(a,exitCode);
+        await ReportArenaClosed(a,exitCode,failed:problem!=null);
+    }
+
+    static void StopEntering(Arena a)
+    {
+        foreach (var e in new[]{a.Own,a.Turn}) try { e?.Stop.Cancel(); } catch (ObjectDisposedException) { }
     }
 
     void SetArenaStatus(string? text) { arenaStatus=text; Changed?.Invoke(); }
 
-    Task ReportArenaClosed(Arena a,int? exitCode=null)
+    Task ReportArenaClosed(Arena a,int? exitCode=null,bool failed=false)
     {
         if (a.Reported) return Task.CompletedTask;
         a.Reported=true;
@@ -525,13 +573,14 @@ public sealed partial class DirectRoom
         if (arena==a) arena=null;
         a.Cancel.Dispose();
         Changed?.Invoke();
-        return Tell(new("closed",a.Attempt),exitCode:exitCode);
+        return Tell(new("closed",a.Attempt,Entry:a.Own?.Number ?? 0),failed ? "failed" : "",exitCode);
     }
 
     // Closes this PC's game, or its preparation. RunArena tells when that is done.
     void StopArena(Arena a,string reason)
     {
         a.Ending??=reason;
+        StopEntering(a);
         if (a.Worker)
         {
             a.Race!.RequestExit(reason);
@@ -547,10 +596,11 @@ public sealed partial class DirectRoom
     // The launcher closes or has lost the host: nobody is left to tell.
     void DropArena(string reason)
     {
-        warming.Clear(); insideArena=[];
+        warming.Clear(); insideArena=enteringArena=[];
         StopArenaTimer();
         if (arena is not { } a) return;
         a.Ending??=reason;
+        StopEntering(a);
         if (a.Worker) a.Race!.RequestExit(reason);
         if (!a.OnTrack && !a.Reported) a.Cancel.Cancel();
         if (!a.Worker) arena=null;
@@ -630,6 +680,18 @@ public sealed partial class DirectRoom
                 return;
         }
         if (arena is not { } a || a.Attempt!=signal.Attempt || !a.Has(seat)) return;
+        // The number may be missing or old: a PC on its way in does not always know how far the others are.
+        if (signal.Step is "declined" or "closed" && a.Entries.FirstOrDefault(e=>e.Seat==seat) is { } leaving)
+        {
+            if (signal.Entry==0 || signal.Entry==leaving.Number) EntryClosed(a,seat,failed:msg.Text=="failed");
+            return;
+        }
+        if (signal.Entry!=0 && signal.Step!="closed")
+        {
+            if (a.Entries.FirstOrDefault(e=>e.Number==signal.Entry) is { } entry && (entry.Seat==seat || a.Grid.Drivers.Any(d=>d.Seat==seat)))
+                FromEntry(a,entry,seat,signal.Step,msg.Text ?? "");
+            return;
+        }
         switch (signal.Step)
         {
             case "accepted": Accepted(a,seat); return;
@@ -652,6 +714,7 @@ public sealed partial class DirectRoom
                 warming.Clear();
                 warming.UnionWith(signal.Seats ?? []);
                 insideArena=signal.Inside ?? [];
+                enteringArena=signal.Entering ?? [];
                 Changed?.Invoke();
                 return;
             case "notice" when LobbyConnection.ValidText(msg.Text,200): ShowNotice(msg.Text); return;
@@ -664,23 +727,27 @@ public sealed partial class DirectRoom
                 msg.Addresses?.Length==(Internet ? 0 : msg.Grid.Drivers.Length-1) &&
                 msg.Addresses.All(x=>System.Net.IPAddress.TryParse(x,out var ip) && LobbyConnection.IsPrivate(ip)):
                 // The host opens an arena only after every PC has reported the last one closed.
-                if (arena!=null) { await Tell(new("declined",signal.Attempt)); return; }
-                _=EnterGuest(arena=new Arena(signal.Attempt,msg.Grid,msg.Addresses));
+                if (arena!=null || signal.Entry!=0 && msg.Grid.Drivers[^1].Seat!=LocalSeat) { await Tell(new("declined",signal.Attempt,Entry:signal.Entry)); return; }
+                _=EnterGuest(arena=new Arena(signal.Attempt,msg.Grid,msg.Addresses) { Own=signal.Entry==0 ? null : new(signal.Entry,msg.Grid,stop.Token) });
                 return;
         }
         if (arena is not { } a || a.Attempt!=signal.Attempt)
         {
             // Asked to close what this PC has already left.
-            if (signal.Step is "end" or "next") await Tell(new("closed",signal.Attempt));
+            if (signal.Step is "end" or "next") await Tell(new("closed",signal.Attempt,Entry:signal.Entry));
             return;
         }
         switch (signal.Step)
         {
             case "prepare" when !a.Worker && a.Ending==null: _=RunArena(a,signal.Start+clockAhead); return;
-            case "ticket" when DirectRace.ValidTicket(msg.Text) && a.Ending==null: a.Race?.Launch(msg.Text); return;
+            case "ticket" when DirectRace.ValidTicket(msg.Text) && a.Ending==null:
+                if (a.Own!=null) try { a.Cars?.SetOrigin(signal.Start); } catch (IOException) { await ReportEntry(a,a.Own,"refused"); return; }
+                a.Race?.Launch(msg.Text);
+                return;
             case "driving": if (msg.Seat!=LocalSeat && a.Has(msg.Seat)) Driving(a,msg.Seat,msg.Text); return;
             case "departed": if (msg.Seat!=LocalSeat) Departed(a,msg.Seat); return;
             case "end" or "next": a.Follows=signal.Step=="next"; StopArena(a,LobbyConnection.ValidText(msg.Text,200) ? msg.Text : "The arena closed."); return;
         }
+        if (signal.Entry!=0) FromArenaHost(a,signal,msg);
     }
 }

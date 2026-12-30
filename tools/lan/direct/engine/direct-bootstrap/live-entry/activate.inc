@@ -9,7 +9,7 @@ ULONGLONG origin{};
 
 void RequestClock() {
     origin=live_entry::ReadWord(live_entry::Epoch);
-    if(origin && origin<=240000000 && Read(heldOwner+0x223C))
+    if(origin && origin<=(live_entry::Arena() ? 2000000000u : 240000000u) && Read(heldOwner+0x223C))
         pending.store(Read(heldOwner+0x223C)+0xF8,std::memory_order_release);
 }
 bool Align(U32 p) {
@@ -18,14 +18,15 @@ bool Align(U32 p) {
     if(!before || before>500000 || Read(p+0x2C) || !Read(p+0x20) || Read(p+0x20)>100000 ||
        !cold_grid::registered || l.host || heldOwner!=l.game || l.session!=joinedSession ||
        Read(l.game+0x223C)!=p-0xF8 || Read(p-0xF8)!=At(0x136092C) || Read(p)!=At(0x1360454) ||
-       Read(p+4)!=At(0x1360400) || Read(p+0x60)!=direct_grid::Count() || Read(p+0x6128) ||
+       Read(p+4)!=At(0x1360400) || Read(p+0x60)!=direct_grid::PhysicalCount() || Read(p+0x6128) ||
        ((flags&255)^bit)!=1 || (((flags>>8)&255)^bit) || Read(l.data+0x1068)!=grid_spare::LocalRow()+1 ||
-       (Read(p+0x14)^Read(At(0x147DE90)))!=2)return false;
+       (Read(p+0x14)^Read(At(0x147DE90)))!=U32(RxLaps()))return false;
     U32 clocks[8]{};
-    for(unsigned i=0;i<direct_grid::Count();i++){
+    // Parked cars count along, for the drivers who come after this one.
+    for(unsigned i=0;i<direct_grid::PhysicalCount();i++){
         const U32 row=p+0x68+i*0xC18,car=Read(row+0x84);
         const U32 id=grid_spare::TimingId(Read(Read(car+0x5584)+0xC0)&255);
-        if(!car || !id || id>direct_grid::Count() || clocks[id-1] || Read(row)!=At(0x1360470) ||
+        if(!car || !id || id>direct_grid::PhysicalCount() || clocks[id-1] || Read(row)!=At(0x1360470) ||
            Read(car+0x5588)!=(id==direct_grid::Count()?0u:1u) || Read(car+0x55A0)!=Read(l.game+0x222C) ||
            (id==direct_grid::Count() && Read(l.players[grid_spare::LocalRow()].record+8)!=car) || ((Read(row+4)&255)^bit)!=1 ||
            Read(row+0x30)!=before || Read(row+0x34) || (Read(row+0xC10)&255) ||
@@ -33,12 +34,15 @@ bool Align(U32 p) {
         clocks[id-1]=row+0x30;
     }
     ULONGLONG now{};
-    if(!direct_race_progress::SessionTime(l,now) || now<=origin+before || now-origin>grid_lines::LimitUs())return false;
+    if(!direct_race_progress::SessionTime(l,now) || now<=origin+before)return false;
+    // An arena can be open for hours. Its clock decides nothing, so it stops short of what fits.
+    if(live_entry::Arena() && now-origin>grid_lines::LimitUs())now=origin+grid_lines::LimitUs();
+    if(now-origin>grid_lines::LimitUs())return false;
     const auto target=U32(now-origin);
     U32 splits[7]{};
     if(!grid_lines::ReadSplits(clocks,target,splits))return false;
     *reinterpret_cast<volatile U32*>(p+0x28)=target;
-    for(unsigned i=0;i<direct_grid::Count();i++)*reinterpret_cast<volatile U32*>(clocks[i])=target;
+    for(unsigned i=0;i<direct_grid::PhysicalCount();i++)*reinterpret_cast<volatile U32*>(clocks[i])=target;
     if(!grid_lines::Restore(clocks,target,splits))return false;
     grid_lines::Arm(p);
     live_entry::Signal(live_entry::Bound,grid_spare::Incoming());

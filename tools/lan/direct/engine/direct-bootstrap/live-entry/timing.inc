@@ -1,6 +1,6 @@
 namespace grid_lines {
 std::atomic<U32> armed{};
-U32 LimitUs(){return 535000000u;}
+U32 LimitUs(){return live_entry::Arena() ? 3600000000u : 535000000u;}
 using ClockTick=void(__thiscall*)(void*,const double*);
 ClockTick original{};
 void Arm(U32 p){ armed.store(p,std::memory_order_release); }
@@ -9,6 +9,7 @@ bool CatchUp(U32 now,U32 when,U32 line,U32 crossed) {
 }
 void Tick(U32 p) {
     if(!p || p!=armed.load(std::memory_order_acquire))return;
+    if(live_entry::Arena()){armed.store(0);return;}
     const auto now=Read(p+0x28),key=Read(At(0x147DE90));
     if(!now || now>LimitUs() || Read(p+0x2C) || Read(p)!=At(0x1360454) ||
        Read(p-0xF8)!=At(0x136092C) || Read(heldOwner+0x223C)!=p-0xF8 ||
@@ -104,6 +105,7 @@ bool ReadSplits(const U32 (&clocks)[8],U32 target,U32 (&splits)[7]) {
                 if(when || splits[i])return false;
                 continue;
             }
+            if(live_entry::Arena()){if(when || splits[i])return false;continue;}
             if(!when || when>=target || (splits[i] && !ValidSplit(when,splits[i],target)))return false;
         }
     }

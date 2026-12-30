@@ -6,7 +6,7 @@ const char* Publish(U32 session,U32 candidate,const View& v,U32 map,U32 roster,U
     const auto n=Read(map+0x68);
     const auto target=candidate==committedPlayer?grid_spare::Incoming():grid_spare::Target();
     if(!current() || v.candidate!=target || !detail || !attr || !identity || !candidate ||
-       (n<2 || n>7) || Read(map+0x98)!=8-n || Read(roster+0x64)!=n)return "publish";
+       (n<live_entry::Least() || n>7) || Read(map+0x98)!=8-n || Read(roster+0x64)!=n)return "publish";
     const U32 data=Read(session+0x1EC);
     const U32 tail=Read(map+0xA0),spare=Read(map+0xA0+4*(7-n)),key=Read(At(0x147DE90));
     const auto intact=[&](bool appended) {

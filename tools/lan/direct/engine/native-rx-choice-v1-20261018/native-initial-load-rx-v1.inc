@@ -111,10 +111,10 @@ bool Configuration(bool capture) {
         else if(s.entries[i]!=entry.ref.pointer || s.nativeIds[i]!=id || s.liveries[i]!=livery || s.identities[i]!=players[p].identity ||
                 s.players[i].root!=players[p].root || s.players[i].vehicle!=players[p].vehicle || s.players[i].record!=players[p].record)return false;
     }
-    if(direct_grid::reserved){
-        const unsigned spareIndex=grid_spare::index;
-        if(capture){s.entries[spareIndex]=grid_spare::entry;s.nativeIds[spareIndex]=grid_spare::Target();s.liveries[spareIndex]=grid_spare::livery;}
-        if(s.entries[spareIndex]!=grid_spare::entry || s.nativeIds[spareIndex]!=grid_spare::Target() || s.liveries[spareIndex]!=grid_spare::livery)return false;
+    for(unsigned i=direct_grid::Count();i<direct_grid::PhysicalCount();++i){
+        const auto& spare=grid_spare::cars[i];
+        if(capture){s.entries[i]=spare.entry;s.nativeIds[i]=spare.id;s.liveries[i]=spare.livery;}
+        if(s.entries[i]!=spare.entry || s.nativeIds[i]!=spare.id || s.liveries[i]!=spare.livery)return false;
     }
     const U32 key=Read(At(0x147DE90)),shortKey=Read(At(0x147FC68)),round=s.event+0xA4;
     if(!(Read(At(0x147DE98))&1) || !(Read(At(0x147FC70))&1) || Read(s.event)!=At(0x13366EC) || Read(s.event+0x58)!=Read(s.data+0x64) || Read(s.event+0x5C)!=s.network+0x1010 || Read(s.event+0x1B4)!=key ||

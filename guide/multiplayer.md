@@ -48,9 +48,11 @@ While the lobby fills up, drivers can meet in a scrapyard bowl with swinging wre
 
 A download that is still running when the race starts is stopped, so that it does not slow your connection. Choose the button again afterwards.
 
-Joining later: DiRT 2 cannot let a car into a running arena. The arena closes and opens again for everyone, with a notice on the screen first, no sooner than about 90 seconds after it last opened. If only the host is in there, it closes right after a 15-second notice. A host who drives alone also sees on the screen when someone joins the lobby.
+Joining later: choose **Warm up** while the others are driving. DiRT 2 starts on your PC and puts you into the arena beside them; nobody in there has to stop. Several drivers can come at the same time and go in one after the other. Until the race starts, you drive the same car model as the host in there; the car you chose for the race stays chosen. The drivers inside see on the screen who is coming, and also when someone joins the lobby. DiRT 2's own list of positions doesn't add newcomers for them; it means nothing in the arena.
 
-To leave, quit DiRT 2 or choose **Leave the warm-up**; the others drive on. If the host leaves, the arena closes for everyone. The car you drive in the arena is the one you had chosen when it opened.
+Sometimes the arena can't take a new driver while it runs: after someone has left it, when a driver in there has a car from a car pack, or when one of the games doesn't accept the newcomer. Then it closes and opens again for everyone, with a notice on the screen first, no sooner than about 90 seconds after it last opened. If only the host is in there, it closes right after a 15-second notice.
+
+To leave, quit DiRT 2 or choose **Leave the warm-up**; the others drive on. If the host leaves, the arena closes for everyone. If you were there when the arena opened, you drive the car you had chosen by then.
 
 Chat works in the arena even with **In-game chat** off: press Enter to type. Commands:
 

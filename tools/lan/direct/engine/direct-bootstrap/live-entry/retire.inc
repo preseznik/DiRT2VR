@@ -159,6 +159,28 @@ bool SelectVacancy(unsigned id){
     return true;
 }
 
+// The arena's next newcomer gets the first parked car. A game that joined late takes
+// them in from here on, like the ones that were there before it.
+bool SelectParked(unsigned id){
+    auto& l=initial_load_v2::ledger;
+    const auto n=direct_grid::Count(),map=Read(l.data+0x126C);
+    if(!direct_grid::reserved || n>=direct_grid::PhysicalCount() || id!=n+1 || grid_spare::Members()!=n ||
+       live_entry::ReadWord(live_entry::Withdraw) || !direct_race_progress::BoundRoster(l) ||
+       Read(l.roster+0x64)!=n || Read(l.data+0x1068)!=n || Read(map)!=At(0x1335DA4) || Read(map+0x68)!=n || Read(map+0x98)!=8-n)return false;
+    const auto car=Read(Read(Read(heldOwner+0x222C)+0x54)+4*n);
+    const auto& next=grid_spare::cars[n];
+    if(l.players[n].root || l.entries[n]!=next.entry || Read(car+0x5584)!=next.entry || next.id!=id ||
+       (Read(car+0x83AC)&65535)!=1 || (Read(Read(car+0x30)+0x498)&255))return false;
+    grid_spare::index=n;
+    grid_spare::selectedId=id;
+    grid_spare::entry=next.entry;
+    grid_spare::livery=next.livery;
+    if(!grid_spare::Valid(l.config))return false;
+    ClearBinding();
+    live_entry::mode=1;
+    return true;
+}
+
 // Removing the native membership is asynchronous. Let the original race
 // advance until the driver really is detached and hidden on this machine.
 void Recycle() {
@@ -166,7 +188,7 @@ void Recycle() {
     if(!channel || !initialConfigCommitted)return;
     const bool withdrawing=ReadWord(Withdraw)!=0;
     if(const auto pick=ReadWord(Pick);pick && pick<=8 && !withdrawing){
-        if(!grid_lines::armed.load())Signal(Pick,SelectVacancy(pick)?0:-1);
+        if(!grid_lines::armed.load())Signal(Pick,(pool ? SelectParked(pick) : SelectVacancy(pick))?0:-1);
         return;
     }
     if(Incoming())return;

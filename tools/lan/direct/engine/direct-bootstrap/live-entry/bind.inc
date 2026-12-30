@@ -1,30 +1,41 @@
 namespace grid_stage {
-// The normal placement pass reactivates all cars, including the unowned one.
-// Wait for that pass, then retire only the unowned car before the lights.
+// The normal placement pass reactivates all cars, including the unowned ones.
+// Wait for that pass, then retire only the unowned cars before the lights.
 void Park() {
     static bool attempted{};
     if(attempted || !grid_spare::Enabled() || !direct_grid::reserved ||
        (activation_live_v1::attempt.stage!=native_activation::Stage::Running &&
-        !(live_entry::vacantId && activation_live_v1::attempt.stage==native_activation::Stage::Complete)))return;
-    const unsigned n=grid_spare::index;
+        !((live_entry::vacantId || live_entry::Arena()) && activation_live_v1::attempt.stage==native_activation::Stage::Complete)))return;
+    const unsigned n=grid_spare::index,total=direct_grid::PhysicalCount();
     auto& l=initial_load_v2::ledger;
-    const auto system=Read(heldOwner+0x222C),first=Read(system+0x54),car=Read(first+4*n);
-    if(!grid_spare::Valid(l.config) || Read(Read(l.data+0x126C)+0x68)!=n ||
-       Read(l.data+0x1068)!=n || !initial_load_v2::Ptr(first,4*(n+1)) || Read(system+0x58)!=first+4*(n+1) ||
-       Read(car+0x5584)!=grid_spare::entry || Read(car+0x55A0)!=system || Read(car+0x5564)!=n ||
-       Read(car+0x5588)!=1 || !Read(Read(car+0x30)+0x1180))return;
-    for(unsigned i=0;i<n;i++)if(Read(l.players[i].record+8)!=Read(first+4*i) || Read(first+4*i)==car)return;
+    const auto system=Read(heldOwner+0x222C),first=Read(system+0x54);
+    if(!grid_spare::Valid(l.config) || total<=n || Read(Read(l.data+0x126C)+0x68)!=n ||
+       Read(l.data+0x1068)!=n || !initial_load_v2::Ptr(first,4*total) || Read(system+0x58)!=first+4*total)return;
+    for(unsigned k=n;k<total;k++){
+        const auto car=Read(first+4*k);
+        if(Read(car+0x5584)!=grid_spare::cars[k].entry || Read(car+0x55A0)!=system || Read(car+0x5564)!=k ||
+           Read(car+0x5588)!=1 || !Read(Read(car+0x30)+0x1180))return;
+        for(unsigned i=0;i<k;i++)if(Read(first+4*i)==car)return;
+    }
+    for(unsigned i=0;i<n;i++)if(Read(l.players[i].record+8)!=Read(first+4*i))return;
     constexpr unsigned char hide[]{0xE8,0xAB,0xA7,0x02,0x00,0xC6,0x86,0xAD,0x83,0,0,0};
     if(!grid_spare::Code(0xDC38A0,0x83ec8b55,0xec83f0e4) ||
        !trace::ReadableEqual(reinterpret_cast<void*>(At(0xDC3B30)),hide,sizeof(hide)))return;
     attempted=true;
-    auto* object=reinterpret_cast<void*>(car);
-    if(initial_load_v2::Flag(car+0x83AC,0))
-        reinterpret_cast<bool(__thiscall*)(void*,int)>(At(0xDC38A0))(object,0);
-    if(initial_load_v2::Flag(car+0x83AC,1) && initial_load_v2::Flag(car+0x83AD,1))
-        reinterpret_cast<initial_load_v2::NoArgs>(At(0xDC3AE0))(object);
-    if((Read(car+0x83AC)&65535)==1 && !(Read(Read(car+0x30)+0x498)&255)){
-        Log("DIRECT_ENTRY spare parked\r\n");
+    unsigned parked{};
+    for(unsigned k=n;k<total;k++){
+        const auto car=Read(first+4*k);
+        auto* object=reinterpret_cast<void*>(car);
+        if(initial_load_v2::Flag(car+0x83AC,0))
+            reinterpret_cast<bool(__thiscall*)(void*,int)>(At(0xDC38A0))(object,0);
+        if(initial_load_v2::Flag(car+0x83AC,1) && initial_load_v2::Flag(car+0x83AD,1))
+            reinterpret_cast<initial_load_v2::NoArgs>(At(0xDC3AE0))(object);
+        if((Read(car+0x83AC)&65535)==1 && !(Read(Read(car+0x30)+0x498)&255))++parked;
+    }
+    if(parked==total-n){
+        char line[64]{};
+        sprintf_s(line,"DIRECT_ENTRY spare parked=%u\r\n",parked);
+        Log(line);
         live_entry::Signal(live_entry::Parked,1);
     }
 }
@@ -52,8 +63,9 @@ U32 formerAccount[8][2]{};
 const char* Attach(U32 session,U32 data,U32 root,const View& expected) {
     auto& l=initial_load_v2::ledger;
     const auto at=grid_spare::index,id=grid_spare::Target(),n=grid_spare::Members();
-    const auto rows=grid_spare::SelectedVacant()?direct_grid::Count():direct_grid::PhysicalCount();
-    if(n<2 || n>=8 || (n+1!=rows && !(rows==8 && n==6 && grid_spare::SelectedVacant())))return "membership";
+    const auto rows=grid_spare::SelectedVacant() ? direct_grid::Count() :
+        live_entry::pool ? direct_grid::Count()+1 : direct_grid::PhysicalCount();
+    if(n<live_entry::Least() || n>=8 || (n+1!=rows && !(rows==8 && n==6 && grid_spare::SelectedVacant())))return "membership";
     View v{};
     const auto why=Inspect(session,data,false,v,true);
     if(strcmp(why,"ready-map"))return why;
@@ -158,7 +170,7 @@ bool StageRemote(U32 data,const View& stable) {
 }
 void Remote(U32 session,U32 data) {
     const auto n=grid_spare::Members();
-    if(bindingStarted || !direct_grid::reserved || n<2 || n>=8 || Read(data+0x1068)!=n+1)return;
+    if(bindingStarted || !direct_grid::reserved || n<live_entry::Least() || n>=8 || Read(data+0x1068)!=n+1)return;
     const auto root=Applicant(data,grid_spare::Target());
     if(!applicant || applicant!=root || direct_race_progress::State(root,session,true)!=1)return;
     bindingStarted=true;

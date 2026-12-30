@@ -6,6 +6,9 @@ internal sealed class DirectEntryGate : IDisposable
 {
     internal string Key { get; }=Guid.NewGuid().ToString("N");
     readonly EventWaitHandle ready,release;
+    volatile bool waiting;
+    // The game is ready and waits for its launcher.
+    internal bool Waiting => waiting;
 
     internal DirectEntryGate()
     {
@@ -35,12 +38,14 @@ internal sealed class DirectEntryGate : IDisposable
             await Task.Delay(50,cancel);
         }
         cancel.ThrowIfCancellationRequested();
+        waiting=true;
     }
 
     internal void Release()
     {
         if (!ready.WaitOne(0) || release.WaitOne(0) || !release.Set())
             throw new IOException("The new game is not ready to join.");
+        waiting=false;
     }
 
     // Closing a handle never signals it. A cancelled client stays outside

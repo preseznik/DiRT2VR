@@ -262,12 +262,13 @@ bool LocalRoutes(Facts&f,bool after){
   for(U32 j=0;j<i;++j)if(f.observers[j].target==v.target)return Fail(Gate::Notifier,v.pointer+4,v.target);
  }
  // The local session client publishes its own ID to a single connected host.
+ // Its slot is two in a race under way, one if only the host was in there. The join has recorded it.
  const auto&net=f.observers[0];
  U32 flag{};
  if(!Eq(net.targetTable+0x28,net.targetCallback)||!Eq(net.targetTable+0x10,At(0x816530))||
     !Eq(net.target+0x60,o.session)||!Eq(net.target+0x64,2)||!Eq(net.target+0x74,0)||
     !Byte(net.target+0x69,r.pending)||r.pending||!Ptr(net.target+0x58,r.publisher)||
-    !Eq(o.session+0x24,2)||!Byte(o.session+0x6c,flag)||flag!=1||!Byte(o.session+0x74,flag)||flag||
+    !Eq(o.session+0x24,direct_grid::active.guestSlot)||!Byte(o.session+0x6c,flag)||flag!=1||!Byte(o.session+0x74,flag)||flag||
     !Byte(o.session+0x32,r.destination)||!Eq(At(0x1336248)+0x40,At(0x83a0d0))||
     !Eq(At(0x1336248)+0x30,At(0x8118a0)))return Fail(Gate::Peer,net.target);
  U32 matches=0;

@@ -3,7 +3,7 @@
 namespace grid_order {
 template<class Player>
 bool Revalidate(const Player (&saved)[8],const Player (&live)[8],Player (&out)[8],unsigned n=8) {
-    if(n<3 || n>8)return false;
+    if(n<2 || n>8)return false;
     unsigned used{};
     for(unsigned i=0;i<n;i++) {
         const auto& p=saved[i];
