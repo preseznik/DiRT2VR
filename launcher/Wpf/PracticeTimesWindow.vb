@@ -15,8 +15,18 @@ Namespace Wpf
         Private ReadOnly carFilter As New ComboBox With {.Name = "RecordCarFilter", .Width = 320}
         Private ReadOnly rows As New TableList With {.Name = "PracticeTimeRows", .Height = 350}
         Private ReadOnly status As New Label With {.Name = "PracticeTimeStatus"}
+        Private ReadOnly account As OnlineTimes
+        Private ReadOnly online As New Flag With {.Name = "OnlineLeaderboards", .Text = LeaderboardText.Toggle}
+        Private ReadOnly onlineNote As New Label With {.Name = "OnlineNote"}
+        Private ReadOnly openOnline As New Button With {.Name = "OpenOnlineBoard", .Text = "Open the online leaderboard"}
         Private records As New List(Of BestLapRecord)
         Private loading As Boolean
+        Public ReadOnly Property OnlineCar As String
+            Get
+                Dim code = If(TryCast(carFilter.SelectedItem, Choice)?.Id, "")
+                Return If(CustomCars.ExternalCars.Find(code)?.Id, code)
+            End Get
+        End Property
         Private Class Choice
             Public ReadOnly Id As String
             Private ReadOnly label As String
@@ -40,12 +50,31 @@ Namespace Wpf
             Dim headers As New List(Of String) From {"Time", "Car", "Grade"}
             If selectedTrack = "" Then headers.Add("Track")
             headers.AddRange({"Recorded", "Track version", "Car version"})
-            Layout(If(selectedTrack = "", "Leaderboards", "Best times — " & PracticeTimes.TrackName(selectedTrack)), 1140, 620,
-                   Stack(filters, TableList.Cells(headers.ToArray()), rows, status), refresh, New Button With {.Text = "Close", .IsCancel = True})
+            account = OnlineTimes.For(context)
+            Dim onlineActions As New WrapPanel With {.Margin = New Thickness(0, 8, 0, 0)}
+            onlineActions.Children.Add(online) : Mark(onlineActions, online)
+            openOnline.Margin = New Thickness(12, 3, 7, 3) : onlineActions.Children.Add(openOnline)
+            ShowOnline(Nothing, EventArgs.Empty)
+            AddHandler online.Toggled, Sub()
+                                           Try
+                                               account.SetOnline(online.IsOn)
+                                           Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+                                               status.Text = "This setting could not be saved. " & ex.Message
+                                           End Try
+                                       End Sub
+            ' The launcher then opens the online board of this track and car.
+            AddHandler openOnline.Click, Sub() DialogResult = True
+            AddHandler account.Changed, AddressOf ShowOnline
+            AddHandler Closed, Sub() RemoveHandler account.Changed, AddressOf ShowOnline
+            Layout(If(selectedTrack = "", "Leaderboards", "Best times — " & PracticeTimes.TrackName(selectedTrack)), 1140, 720,
+                   Stack(filters, TableList.Cells(headers.ToArray()), rows, status, onlineActions, onlineNote), refresh, New Button With {.Text = "Close", .IsCancel = True})
             AddHandler refresh.Click, Sub() Reload()
             AddHandler trackFilter.SelectionChanged, Sub() RenderRows()
             AddHandler carFilter.SelectionChanged, Sub() RenderRows()
             Reload()
+        End Sub
+        Private Sub ShowOnline(sender As Object, e As EventArgs)
+            online.IsOn = account.Online : openOnline.IsEnabled = account.Online : onlineNote.Text = LeaderboardText.State(account.Online)
         End Sub
         Private Sub Reload()
             Dim track = If(TryCast(trackFilter.SelectedItem, Choice)?.Id, BestLapStore.TimedLayout(selectedTrack))

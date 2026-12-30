@@ -64,6 +64,8 @@ Public Class CustomTrackPanel
     Private initialized As Boolean
     Private errorText As String = ""
     Public Event AvailabilityChanged As EventHandler
+    ' Best times asks for the online board of the selected layout.
+    Public Event BoardRequested(trackId As String, carId As String)
     Private Class LayoutItem
         Public ReadOnly Value As Layout
         Public Property AssetQuality As String = ""
@@ -161,7 +163,7 @@ Public Class CustomTrackPanel
                                        Try
                                            Dim carCode = If(customCars IsNot Nothing AndAlso customCars.CustomEnabled, Global.DiRT2VR.CustomCarService.SelectedCode(context), TryCast(cars.SelectedItem, PracticeCar)?.Code)
                                            Using dialog As New PracticeTimesForm(context, SelectedLayoutId, carCode)
-                                               dialog.ShowDialog(Me)
+                                               If dialog.ShowDialog(Me) = DialogResult.OK Then RaiseEvent BoardRequested(SelectedLayoutId, dialog.OnlineCar)
                                            End Using
                                        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
                                            MessageBox.Show(Me, ex.Message, "Best times", MessageBoxButtons.OK, MessageBoxIcon.Warning)

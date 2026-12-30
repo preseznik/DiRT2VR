@@ -188,6 +188,12 @@ Public Partial Class MainForm
         Dim profileContent = TabLayout("Profile")
         profileContent.Controls.Add(profiles)
         AddHandler profileContent.Parent.Enter, Sub() profiles.Reload()
+        leaderboards = New LeaderboardPanel(context)
+        Dim boardContent = TabLayout("Leaderboards")
+        boardContent.Controls.Add(leaderboards) : boardPage = DirectCast(boardContent.Parent, TabPage)
+        AddHandler tabs.SelectedIndexChanged, Async Sub()
+                                                  If tabs.SelectedTab Is boardPage AndAlso Not openingBoard Then Await leaderboards.Model.EnterAsync()
+                                              End Sub
         BuildGraphicsTab()
         BuildControlsTab()
         BuildSettingsTab()
@@ -234,6 +240,7 @@ Public Partial Class MainForm
                                   If tabs.SelectedIndex = 1 AndAlso Not busy AndAlso Not scanning AndAlso DateTime.UtcNow >= nextScan Then RefreshServerList()
                               End Sub
         AddHandler FormClosed, Sub()
+                                  leaderboards.Model.Close()
                                   launchProgress?.Dispose() : launchProgress = Nothing
                                   updateCancellation.Cancel() : updateCancellation.Dispose()
                                   timer.Stop() : timer.Dispose() : inputTimer.Stop() : inputTimer.Dispose() : input.Dispose()
@@ -253,6 +260,7 @@ Public Partial Class MainForm
         inputTimer.Start() : timer.Start() : RefreshStatus()
         AddHandler Shown, Sub() FitInitialWindow()
         AddHandler Shown, Async Sub() Await CheckStartupUpdate()
+        AddHandler Shown, Sub() leaderboards.Model.Account.Start(updateCancellation.Token)
         AddHandler Shown, Async Sub()
                               cacheTimer.Start()
                               Await RunCacheCleanup()
@@ -564,6 +572,7 @@ Public Partial Class MainForm
                                                   End If
                                               End Sub
         customTracks = New CustomTrackPanel(context)
+        AddHandler customTracks.BoardRequested, AddressOf OpenBoard
         AddHandler customTracks.VehicleSetupRequested, Sub() EditCarSetup()
         AddHandler customTracks.PackChosen, Sub(sender, pack)
                                                 ' Normal Launch can't use a CUSTOM car.
@@ -662,9 +671,9 @@ Public Partial Class MainForm
         launchMode.SelectedIndex = Math.Max(0, Array.IndexOf({"menus", "practice", "race"}, settings.LaunchMode))
         content.Controls.Add(opponentHint)
         Dim recordActions As New FlowLayoutPanel With {.AutoSize = True}
-        Dim leaderboards As New Button With {.Text = "Leaderboards…", .Name = "Leaderboards", .AutoSize = True}
-        recordActions.Controls.Add(leaderboards) : NewFeatures.MarkIfNew(recordActions, leaderboards)
-        AddHandler leaderboards.Click, Sub() SafeAction(Sub() ShowPracticeTimes())
+        Dim records As New Button With {.Text = "Leaderboards…", .Name = "Leaderboards", .AutoSize = True}
+        recordActions.Controls.Add(records) : NewFeatures.MarkIfNew(recordActions, records)
+        AddHandler records.Click, Sub() SafeAction(Sub() ShowPracticeTimes())
         content.Controls.Add(recordActions)
         content.Controls.Add(HelpLink(Sub() ShowAbout(If(customTracks.CustomEnabled, "Custom tracks", "Getting started"))))
     End Sub
@@ -680,10 +689,23 @@ Public Partial Class MainForm
         Next
         If Not direct AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled) Then customCars.TurnOffCustom()
     End Sub
+    Private leaderboards As LeaderboardPanel
+    Private boardPage As TabPage
+    Private openingBoard As Boolean
     Private Sub ShowPracticeTimes(Optional trackId As String = "", Optional carCode As String = "")
+        If trackId = "" Then
+            tabs.SelectedTab = boardPage
+            Return
+        End If
         Using dialog As New PracticeTimesForm(context, trackId, carCode)
-            dialog.ShowDialog(Me)
+            If dialog.ShowDialog(Me) = DialogResult.OK Then OpenBoard(trackId, dialog.OnlineCar)
         End Using
+    End Sub
+    Private Async Sub OpenBoard(trackId As String, carId As String)
+        openingBoard = True
+        tabs.SelectedTab = boardPage
+        openingBoard = False
+        Await leaderboards.OpenAsync(trackId, carId)
     End Sub
     Private Sub EditCarSetup()
         Using dialog As New CarSetupForm(settings.DirectCarSetup)

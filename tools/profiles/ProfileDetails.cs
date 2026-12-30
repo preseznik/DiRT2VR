@@ -2,6 +2,10 @@ using System.Buffers.Binary;
 
 namespace DiRT2VR.Profiles;
 
+// One lap the game itself keeps as a personal best: the fastest per route and vehicle class.
+// Grade: 1 All-Star, 2 Pro, 3 Rookie. Livery is the car's vehicle_livery row.
+public sealed record ProfileBestLap(int Track, int Class, int Grade, long Microseconds, int Livery);
+
 public sealed class ProfileDetails
 {
     static readonly HashSet<uint> StockEvents = [100,197,198,199,200,210,212,213,214,215,216,217,218,219,220,221,222,223,224,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,250,251,252,253,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,274,275,276,277,278,279,280,281,282,283,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,317];
@@ -43,6 +47,23 @@ public sealed class ProfileDetails
             cursor.Skip(count*4); cursor.UInt(); result.Money = cursor.UInt();
         } catch(Exception ex) when(Unreadable(ex)) { }
         return result;
+    }
+    // Rows outside the plausible ranges are left out; a history of another form is refused as a whole.
+    public static ProfileBestLap[] BestLaps(string directory)
+    {
+        var bytes = Record(directory,"PGRRLTKJNZI");
+        History(bytes);
+        var c = new Cursor(bytes);
+        c.Skip(3*4+57*16+15*16+32+4);
+        for(int i=0;i<3;i++) c.Array(4);
+        for(int i=0;i<3;i++) c.Array(8);
+        var laps = new List<ProfileBestLap>();
+        for(int i=c.Count();i>0;i--)
+        {
+            var lap = new ProfileBestLap((int)c.UInt(),(int)c.UInt(),(int)c.UInt(),(long)(c.UInt()|(ulong)c.UInt()<<32),(int)c.UInt());
+            if(lap.Grade is >=1 and <=3 && lap.Microseconds is >=1000000 and <=7200000000) laps.Add(lap);
+        }
+        return laps.ToArray();
     }
     static (int? level,int? completion) History(byte[] bytes)
     {

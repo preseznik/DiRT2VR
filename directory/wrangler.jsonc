@@ -7,11 +7,16 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true, "logs": { "enabled": false }, "traces": { "enabled": true, "head_sampling_rate": 0.01 } },
   "d1_databases": [
-    { "binding": "DB", "database_name": "dirt2vr-directory", "database_id": "REPLACE_WITH_D1_ID" }
+    { "binding": "DB", "database_name": "dirt2vr-directory", "database_id": "REPLACE_WITH_D1_ID" },
+    { "binding": "TIMES", "database_name": "dirt2vr-leaderboard", "database_id": "REPLACE_WITH_LEADERBOARD_D1_ID" }
   ],
   "ratelimits": [
     { "name": "LIMIT", "namespace_id": "23981", "simple": { "limit": 30, "period": 60 } },
     { "name": "REGISTRATION", "namespace_id": "23982", "simple": { "limit": 8, "period": 60 } },
-    { "name": "JOIN", "namespace_id": "23983", "simple": { "limit": 6, "period": 60 } }
-  ]
+    { "name": "JOIN", "namespace_id": "23983", "simple": { "limit": 6, "period": 60 } },
+    { "name": "BOARD", "namespace_id": "23984", "simple": { "limit": 40, "period": 60 } },
+    { "name": "SUBMIT", "namespace_id": "23985", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // on, read (no new times or drivers; leaving still works) or off. Rooms do not depend on it.
+  "vars": { "LEADERBOARD": "on" }
 }

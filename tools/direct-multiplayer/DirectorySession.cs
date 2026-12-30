@@ -7,9 +7,16 @@ using System.Text.Json;
 
 namespace DiRT2VR.Multiplayer;
 
+// The status as before, and the service's short answer for callers that explain it.
+internal sealed class DirectoryException(HttpStatusCode status, string answer) :
+    HttpRequestException($"The service answered {(int)status}.",null,status)
+{
+    public string Answer => answer;
+}
+
 // One shared session per launcher process. Serialize sends so valid signatures
 // cannot arrive out of order when a refresh overlaps a host heartbeat.
-internal sealed class DirectorySession(HttpClient http, ECDsa? testKey = null)
+internal sealed class DirectorySession(HttpClient http, ECDsa? testKey = null, string? keyName = null)
 {
     private sealed record Grant(string Token, int Seconds);
     private readonly SemaphoreSlim sending = new(1,1);
@@ -20,10 +27,10 @@ internal sealed class DirectorySession(HttpClient http, ECDsa? testKey = null)
     // Windows keeps the private key in the current user's software key store.
     // Moving the launcher to a different directory transparently creates a new identity.
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static ECDsa InstallationKey()
+    private static ECDsa InstallationKey(string? name)
     {
         var folder = Encoding.UTF8.GetBytes(AppContext.BaseDirectory.ToUpperInvariant());
-        var name = "DiRT2VR.directory." + Convert.ToHexString(SHA256.HashData(folder));
+        name ??= "DiRT2VR.directory." + Convert.ToHexString(SHA256.HashData(folder));
         var provider = CngProvider.MicrosoftSoftwareKeyStorageProvider;
         if (!CngKey.Exists(name,provider))
         {
@@ -39,9 +46,29 @@ internal sealed class DirectorySession(HttpClient http, ECDsa? testKey = null)
         return new ECDsaCng(stored);
     }
 
+    internal static bool KeyExists(string name) =>
+        OperatingSystem.IsWindows() && CngKey.Exists(name,CngProvider.MicrosoftSoftwareKeyStorageProvider);
+
+    // Deletes a named key and the session that used it. The next request makes a new identity.
+    internal async Task Forget()
+    {
+        await sending.WaitAsync();
+        try
+        {
+            token = "";
+            key?.Dispose();
+            key = null;
+            if (keyName == null || !OperatingSystem.IsWindows() || !KeyExists(keyName)) return;
+            using var stored = CngKey.Open(keyName,CngProvider.MicrosoftSoftwareKeyStorageProvider,CngKeyOpenOptions.Silent);
+            stored.Delete();
+        }
+        catch (CryptographicException e) { throw new IOException("Windows could not delete the key.",e); }
+        finally { sending.Release(); }
+    }
+
     private async Task<HttpResponseMessage> Signed(HttpMethod method, string path, string body, string owner, CancellationToken cancel)
     {
-        key ??= OperatingSystem.IsWindows() ? InstallationKey() : throw new PlatformNotSupportedException();
+        key ??= OperatingSystem.IsWindows() ? InstallationKey(keyName) : throw new PlatformNotSupportedException();
         var pub = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
         var seq = sequence.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var data = string.Join('\n',"dirt2vr/1",method.Method,path,pub,token,seq,owner,body);
@@ -84,7 +111,8 @@ internal sealed class DirectorySession(HttpClient http, ECDsa? testKey = null)
                     token = "";
                     continue;
                 }
-                result.EnsureSuccessStatusCode();
+                if (!result.IsSuccessStatusCode)
+                    throw new DirectoryException(result.StatusCode,await result.Content.ReadAsStringAsync(cancel));
                 return await result.Content.ReadAsByteArrayAsync(cancel);
             }
         }

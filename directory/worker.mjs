@@ -1,5 +1,6 @@
 // Directory only. Never accept a destination from a listing or connect to a player.
 import {authorize, digest, limited, reply} from "./auth.mjs";
+import {handles, leaderboard, maintain} from "./leaderboard.mjs";
 
 const hash = v => typeof v === "string" && /^[A-F0-9]{64}$/.test(v);
 const text = (v, max) => typeof v === "string" && v.length <= max && v.trim() && !/[\p{C}<>]/u.test(v);
@@ -31,7 +32,10 @@ function publicRoom(advert) {
 
 export default {
   async fetch(request, env) {
-    const {pathname, search, protocol} = new URL(request.url);
+    const url = new URL(request.url);
+    const {pathname, search, protocol} = url;
+    // A database of its own: whatever happens there, the rooms below keep working.
+    if (handles(pathname)) try { return await leaderboard(request,env,url); } catch { return reply(503,{error:"unavailable"}); }
     const method = request.method;
     const join = pathname.match(/^\/v1\/rooms\/([0-9a-f]{32})$/);
     const code = pathname.match(/^\/v1\/rooms\/code\/([A-F0-9]{64})$/);
@@ -99,5 +103,6 @@ export default {
     const now = Math.floor(Date.now()/1000);
     await env.DB.prepare("DELETE FROM rooms WHERE expires<=?").bind(now).run();
     await env.DB.prepare("DELETE FROM directory_sessions WHERE expires<=?").bind(now).run();
+    await maintain(env,now);
   }
 };

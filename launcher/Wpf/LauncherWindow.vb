@@ -181,6 +181,8 @@ Namespace Wpf
             BuildMultiplayerTab()
             profiles = New ProfilePanel(context)
             shell.Add("Drive", "Profile", "Profile", Scroll(profiles))
+            leaderboards = New LeaderboardPanel(context)
+            shell.Add("Drive", "Leaderboards", "Leaderboards", Scroll(leaderboards))
             shell.Add("Media", "Replays", "Replays", Scroll(replays))
             shell.Add("Media", "Photos", "Photos", Scroll(photoContent))
             BuildGraphicsTab()
@@ -223,6 +225,7 @@ Namespace Wpf
                                        If shell.Current = "Multiplayer" AndAlso Not busy AndAlso Not scanning AndAlso DateTime.UtcNow >= nextScan Then RefreshServerList()
                                    End Sub
             AddHandler Closed, Sub()
+                                   leaderboards.Model.Close()
                                    launchProgress?.Dispose() : launchProgress = Nothing
                                    updateCancellation.Cancel() : updateCancellation.Dispose()
                                    timer.Stop()
@@ -249,6 +252,7 @@ Namespace Wpf
                                    inputTimer.Start()
                                    timer.Start()
                                    cacheTimer.Start()
+                                   leaderboards.Model.Account.Start(updateCancellation.Token)
                                    RefreshStatus()
                                    Await Task.WhenAll(CheckStartupUpdate(), RunCacheCleanup())
                                End Sub
@@ -299,6 +303,8 @@ Namespace Wpf
             Select Case page
                 Case "Profile"
                     profiles.Reload()
+                Case "Leaderboards"
+                    If Not openingBoard Then Await leaderboards.Model.EnterAsync()
                 Case "Replays"
                     Await replays.ReloadAsync()
                 Case "Photos"
@@ -426,6 +432,7 @@ Namespace Wpf
                                                       End If
                                                   End Sub
             customTracks = New CustomTrackPanel(context)
+            AddHandler customTracks.BoardRequested, AddressOf OpenBoard
             AddHandler customTracks.VehicleSetupRequested, Sub() EditCarSetup()
             AddHandler customTracks.PackChosen, Sub(sender, pack)
                                                     ' Normal Launch can't use a CUSTOM car.
@@ -517,9 +524,9 @@ Namespace Wpf
             launchMode.SelectedIndex = Math.Max(0, Array.IndexOf({"menus", "practice", "race"}, settings.LaunchMode))
             content.Children.Add(opponentHint)
             Dim recordActions As New WrapPanel
-            Dim leaderboards As New Button With {.Text = "Leaderboards…", .Name = "Leaderboards"}
-            recordActions.Children.Add(leaderboards) : Mark(recordActions, leaderboards)
-            AddHandler leaderboards.Click, Sub() SafeAction(Sub() ShowPracticeTimes())
+            Dim records As New Button With {.Text = "Leaderboards…", .Name = "Leaderboards"}
+            recordActions.Children.Add(records) : Mark(recordActions, records)
+            AddHandler records.Click, Sub() SafeAction(Sub() ShowPracticeTimes())
             content.Children.Add(recordActions)
             content.Children.Add(HelpLink(Sub() ShowAbout(If(customTracks.CustomEnabled, "Custom tracks", "Getting started"))))
         End Sub
@@ -535,8 +542,21 @@ Namespace Wpf
             Next
             If Not direct AndAlso (customTracks Is Nothing OrElse Not customTracks.CustomEnabled) Then customCars.TurnOffCustom()
         End Sub
+        Private leaderboards As LeaderboardPanel
+        Private openingBoard As Boolean
         Private Sub ShowPracticeTimes(Optional trackId As String = "", Optional carCode As String = "")
-            Call (New PracticeTimesWindow(context, trackId, carCode)).Prompt(Me)
+            If trackId = "" Then
+                shell.Select("Leaderboards")
+                Return
+            End If
+            Dim times As New PracticeTimesWindow(context, trackId, carCode)
+            If times.Prompt(Me) Then OpenBoard(trackId, times.OnlineCar)
+        End Sub
+        Private Async Sub OpenBoard(trackId As String, carId As String)
+            openingBoard = True
+            shell.Select("Leaderboards")
+            openingBoard = False
+            Await leaderboards.OpenAsync(trackId, carId)
         End Sub
         Private Sub EditCarSetup()
             Dim draft = If(settings.DirectCarSetup, New CarSetup()).Copy()

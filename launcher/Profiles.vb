@@ -13,6 +13,15 @@ Public Class ProfileService
     Public Function SelectedId() As String
         Return Store.LoadSelection(SelectionPath)
     End Function
+    ' The save folder of the selected career. Nothing when the game has none yet, or several of its own.
+    Public Function SelectedSave() As String
+        Dim id = SelectedId()
+        If id <> ProfileStore.CurrentCareer Then Return IO.Path.Combine(Store.ProfileRoot(id), "savegame", "Autosave0")
+        Dim root = IO.Path.Combine(IO.Path.GetDirectoryName(IO.Path.GetDirectoryName(context.GraphicsPath)), "savegame")
+        If Not Directory.Exists(root) Then Return Nothing
+        Dim saves = Directory.GetDirectories(root, "Autosave*").Where(Function(p) System.Text.RegularExpressions.Regex.IsMatch(IO.Path.GetFileName(p), "^Autosave[0-9]+$")).ToArray()
+        Return If(saves.Length = 1, saves(0), Nothing)
+    End Function
     Public Sub SelectProfile(id As String)
         Store.Select(SelectionPath, id, AddressOf context.RequireClosed)
     End Sub

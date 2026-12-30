@@ -43,7 +43,7 @@ export async function authorize(request, env, ip, path, body, now) {
     "AND NOT EXISTS (SELECT 1 FROM revoked_keys WHERE public_key=?)")
     .bind(Number(seq),await digest(token),pub,now,Number(seq),pub).run();
   if (!write.meta.changes) return denied();
-  if (path !== "/v1/rooms" &&
+  if (path.startsWith("/v1/rooms/") &&
       (!(await env.JOIN.limit({key:ip})).success || !(await env.JOIN.limit({key:pub})).success)) return limited();
   return null;
 }

@@ -11,8 +11,19 @@ Public Class PracticeTimesForm
     Private ReadOnly carFilter As New ComboBox With {.Name = "RecordCarFilter", .DropDownStyle = ComboBoxStyle.DropDownList, .Width = 320}
     Private ReadOnly rows As New ListView With {.Name = "PracticeTimeRows", .View = View.Details, .FullRowSelect = True, .HideSelection = False, .MultiSelect = False, .Dock = DockStyle.Fill}
     Private ReadOnly status As New Label With {.Name = "PracticeTimeStatus", .AutoSize = True, .Dock = DockStyle.Bottom, .Padding = New Padding(0, 8, 0, 8)}
+    Private ReadOnly account As OnlineTimes
+    Private ReadOnly online As New CheckBox With {.Name = "OnlineLeaderboards", .Text = LeaderboardText.Toggle, .AutoSize = True, .Margin = New Padding(0, 6, 8, 0)}
+    Private ReadOnly onlineNote As New Label With {.Name = "OnlineNote", .AutoSize = True, .Margin = New Padding(0, 4, 0, 8)}
+    Private ReadOnly openOnline As New Button With {.Name = "OpenOnlineBoard", .Text = "Open the online leaderboard", .AutoSize = True}
     Private records As New List(Of BestLapRecord)
     Private loading As Boolean
+    ' The dialog answers OK when the player asked for the online board of this track, and of this car.
+    Public ReadOnly Property OnlineCar As String
+        Get
+            Dim code = If(TryCast(carFilter.SelectedItem, Choice)?.Id, "")
+            Return If(CustomCars.ExternalCars.Find(code)?.Id, code)
+        End Get
+    End Property
     Private Class Choice
         Public ReadOnly Id As String
         Private ReadOnly label As String
@@ -27,7 +38,7 @@ Public Class PracticeTimesForm
         Me.context = context : selectedTrack = If(trackId, "") : initialCar = If(carCode, "")
         Text = If(selectedTrack = "", "Leaderboards", "Best times — " & PracticeTimes.TrackName(selectedTrack))
         Name = "PracticeTimesForm" : Font = New Font("Segoe UI", 10) : AutoScaleMode = AutoScaleMode.Dpi
-        Size = New Size(1100, 560) : MinimumSize = New Size(760, 380) : Padding = New Padding(16)
+        Size = New Size(1100, 640) : MinimumSize = New Size(760, 520) : Padding = New Padding(16)
         StartPosition = FormStartPosition.CenterParent : ShowInTaskbar = False
         Dim filters As New FlowLayoutPanel With {.Dock = DockStyle.Top, .AutoSize = True, .WrapContents = True, .Padding = New Padding(0, 0, 0, 12)}
         trackFilter.AccessibleName = "Track filter" : carFilter.AccessibleName = "Car filter"
@@ -45,11 +56,31 @@ Public Class PracticeTimesForm
         Dim close As New Button With {.Text = "Close", .AutoSize = True, .DialogResult = DialogResult.Cancel}
         Dim refresh As New Button With {.Text = "Refresh", .Name = "RefreshPracticeTimes", .AutoSize = True}
         actions.Controls.AddRange({close, refresh}) : CancelButton = close
-        Controls.Add(rows) : Controls.Add(filters) : Controls.Add(status) : Controls.Add(actions)
+        account = OnlineTimes.For(context)
+        Dim onlineActions As New FlowLayoutPanel With {.AutoSize = True, .Margin = New Padding(0)}
+        onlineActions.Controls.Add(online) : NewFeatures.MarkIfNew(onlineActions, online) : onlineActions.Controls.Add(openOnline)
+        Dim onlineRows As New VerticalStack With {.Name = "OnlineRows", .Dock = DockStyle.Bottom}
+        onlineRows.Controls.Add(onlineActions) : onlineRows.Controls.Add(onlineNote)
+        AddHandler onlineRows.SizeChanged, Sub() onlineNote.MaximumSize = New Size(Math.Max(1, onlineRows.ClientSize.Width), 0)
+        ShowOnline(Nothing, EventArgs.Empty)
+        AddHandler online.CheckedChanged, Sub()
+                                              Try
+                                                  account.SetOnline(online.Checked)
+                                              Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+                                                  status.Text = "This setting could not be saved. " & ex.Message
+                                              End Try
+                                          End Sub
+        AddHandler openOnline.Click, Sub() DialogResult = DialogResult.OK
+        AddHandler account.Changed, AddressOf ShowOnline
+        AddHandler Disposed, Sub() RemoveHandler account.Changed, AddressOf ShowOnline
+        Controls.Add(rows) : Controls.Add(filters) : Controls.Add(status) : Controls.Add(onlineRows) : Controls.Add(actions)
         AddHandler refresh.Click, Sub() Reload()
         AddHandler trackFilter.SelectedIndexChanged, Sub() RenderRows()
         AddHandler carFilter.SelectedIndexChanged, Sub() RenderRows()
         Reload()
+    End Sub
+    Private Sub ShowOnline(sender As Object, e As EventArgs)
+        online.Checked = account.Online : openOnline.Enabled = account.Online : onlineNote.Text = LeaderboardText.State(account.Online)
     End Sub
     Private Sub Reload()
         Dim track = If(TryCast(trackFilter.SelectedItem, Choice)?.Id, BestLapStore.TimedLayout(selectedTrack))
