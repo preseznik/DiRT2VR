@@ -266,7 +266,7 @@ template<unsigned I> DWORD WINAPI Xbox(DWORD slot,XINPUT_STATE* output) {
         if(GameCaller(_ReturnAddress()) && PhotoModeBlocksInput())output->Gamepad={};
         else {
             SeatFilterXbox(slot,output->Gamepad.wButtons);
-            if(GameCaller(_ReturnAddress()))LiveNeuralFilterPad(output->Gamepad.wButtons);
+            if(GameCaller(_ReturnAddress())){LiveNeuralFilterPad(output->Gamepad.wButtons);DirectChatPad(slot,output->Gamepad.wButtons);}
         }
     }
     return result;

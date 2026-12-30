@@ -1,5 +1,6 @@
 #include "direct_chat.h"
 #include "message_reply.h"
+#include "seat_adjustment.h"
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -34,12 +35,37 @@ struct Line {std::wstring text; ULONGLONG until{};};
 Line lines[3];
 void Cancel() {input.Cancel();typing=false;}
 bool Active(){return ready && Chat()->active==1;}
+// "host" or "guest" in the warm-up arena, unset in a race.
+wchar_t ArenaSeat() {
+    static const wchar_t seat=[]{wchar_t value[8]{};GetEnvironmentVariableW(L"DIRT2VR_ARENA_MENU",value,8);return value[0];}();
+    return seat;
+}
+ArenaMenu menu;
+ArenaMenuPad pads[4];
+std::atomic<bool> menuOpen{};
+// The seat panel closes with Escape too; while it is open, the key is its own.
+bool MenuTakes(unsigned key) {
+    return ArenaSeat() && !typing && (key==VK_ESCAPE ? !SeatPanelOpen() : menuOpen && (key==VK_UP || key==VK_DOWN || key==VK_RETURN));
+}
+bool Send(std::wstring_view line) {
+    auto& slot=Chat()->outgoing[outgoing];
+    if(InterlockedCompareExchange(&slot.length,0,0)!=0)return false;
+    std::copy(line.begin(),line.end(),slot.text);
+    InterlockedExchange(&slot.length,LONG(line.size()));
+    outgoing=(outgoing+1)%8;
+    return true;
+}
+// The launcher takes the same command as from the chat: a guest leaves the arena, the host closes it; the lobby stays.
+void MenuPressed(bool quit) {
+    if(quit && !Send(L"/leave"))menu.leaving=0; // Eight lines unread: choose it again.
+    menuOpen=menu.open;
+}
 }
 bool DirectChatEnabled(){return Chat()!=nullptr;}
 void DirectChatInputReady(){ready=DirectChatEnabled();}
 bool DirectChatTyping(){return typing;}
 bool DirectChatBlocksKey(unsigned key) {
-    return key<256 && Active() && (key==VK_RETURN || typing || blocked[key]);
+    return key<256 && Active() && (key==VK_RETURN || typing || blocked[key] || MenuTakes(key));
 }
 bool DirectChatWindowKey(UINT message,WPARAM key,LPARAM flags) {
     if(!Active())return false;
@@ -52,9 +78,14 @@ bool DirectChatWindowKey(UINT message,WPARAM key,LPARAM flags) {
     if(message!=WM_CHAR && message!=WM_KEYDOWN)return false;
     std::lock_guard lock(chatMutex);
     if(message==WM_CHAR) {
-        if(key==VK_RETURN)return true;
+        if(key==VK_RETURN || (key==VK_ESCAPE && ArenaSeat()))return true;
         if(!typing)return false;
         if(key==VK_BACK || (input.text.size()<200 && (key<127 || key>=160)))input.Character(wchar_t(key));
+        return true;
+    }
+    if(key<256 && MenuTakes(unsigned(key))) {
+        blocked[key]=true;
+        if(!(flags&(1L<<30)))MenuPressed(menu.Press(unsigned(key),GetTickCount64()));
         return true;
     }
     if(key>=256 || (!typing && key!=VK_RETURN))return false;
@@ -63,12 +94,13 @@ bool DirectChatWindowKey(UINT message,WPARAM key,LPARAM flags) {
     if(key!=VK_RETURN || (flags&(1L<<30)))return true;
     if(!typing){input.Begin();typing=true;return true;}
     if(input.text.find_first_not_of(L" ")==std::wstring::npos){Cancel();return true;}
-    auto& slot=Chat()->outgoing[outgoing];
-    if(InterlockedCompareExchange(&slot.length,0,0)!=0)return true; // Keep the draft for retry.
-    std::copy(input.text.begin(),input.text.end(),slot.text);
-    InterlockedExchange(&slot.length,LONG(input.text.size()));
-    outgoing=(outgoing+1)%8;
-    Cancel();return true;
+    if(Send(input.text))Cancel(); // Otherwise keep the draft for retry.
+    return true;
+}
+void DirectChatPad(unsigned slot,WORD& buttons) {
+    if(slot>=4 || !ArenaSeat() || !Active())return;
+    std::lock_guard lock(chatMutex);
+    if(!typing)MenuPressed(pads[slot].Read(menu,buttons,GetTickCount64()));
 }
 ChatFrame DirectChatFrame() {
     ChatFrame frame;
@@ -92,6 +124,8 @@ ChatFrame DirectChatFrame() {
         frame.history+=line.text;
     }
     if(typing)frame.draft=L"> "+input.text+L"_";
+    menu.Tick(now);menuOpen=menu.open;
+    frame.menu=menu;frame.host=ArenaSeat()==L'h';
     return frame;
 }
 }

@@ -22,6 +22,7 @@ XrFrames::Overlay* SeatOverlay();
 bool SeatWindowKey(UINT message,WPARAM key);
 bool SeatBlocksKey(unsigned virtualKey);
 bool SeatInputReady();
+bool SeatPanelOpen();
 bool EnableSeatInput();
 bool EnableXboxInput();
 void SeatFilterController(const GUID& device,bool keyboard,unsigned offset,unsigned type,void* value,unsigned bytes);

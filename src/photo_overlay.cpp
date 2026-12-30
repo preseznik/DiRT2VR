@@ -448,8 +448,39 @@ void ReportFailure(bool drawn) {
 }
 }
 
+// The warm-up arena's menu, in the middle of the picture above the chat.
+static void DrawArenaMenu(ID3D11RenderTargetView* target,unsigned width,unsigned height,const ChatFrame& chat,bool headset) {
+    static PanelImage desktop,headsetMenu{true};
+    constexpr unsigned panelWidth=760,panelHeight=336;
+    const float w=std::min(width*.7f,height*(headset?.92f:.74f)),h=w*panelHeight/panelWidth;
+    const auto& menu=chat.menu;
+    (headset?headsetMenu:desktop).Draw(target,panelWidth,panelHeight,std::to_wstring(menu.selected)+(menu.leaving?L"l":L"")+(chat.host?L"h":L""),[&](Gdiplus::Graphics& g) {
+        Gdiplus::SolidBrush back(Gdiplus::Color(225,14,16,18)),highlight(Gdiplus::Color(56,255,255,255)),white(Gdiplus::Color(255,240,242,244)),
+            grey(Gdiplus::Color(255,170,176,182)),accent(Gdiplus::Color(255,183,235,25));
+        Gdiplus::Font title(L"Segoe UI",32,Gdiplus::FontStyleBold,Gdiplus::UnitPixel),label(L"Segoe UI",28,Gdiplus::FontStyleRegular,Gdiplus::UnitPixel),
+            note(L"Segoe UI",22,Gdiplus::FontStyleRegular,Gdiplus::UnitPixel);
+        Gdiplus::StringFormat left;left.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        const auto text=[&](const wchar_t* line,const Gdiplus::Font& font,const Gdiplus::Brush& brush,float x,float y,float tall) {
+            g.DrawString(line,-1,&font,Gdiplus::RectF(x,y,panelWidth-x-24,tall),&left,&brush);
+        };
+        RoundedRect(g,back,0,0,float(panelWidth),float(panelHeight),22);
+        g.FillRectangle(&accent,32.f,34.f,8.f,30.f);
+        text(L"WARM-UP ARENA",title,white,52,22,54);
+        if(menu.leaving){text(L"Going back to the lobby\u2026",label,white,36,130,60);return;}
+        const wchar_t* rows[ArenaMenu::Rows]={L"Keep driving",L"Quit to the lobby"};
+        for(int i=0;i<ArenaMenu::Rows;++i) {
+            const float y=92+i*58.f;
+            if(i==menu.selected){RoundedRect(g,highlight,14,y+2,panelWidth-28.f,54,10);g.FillRectangle(&accent,14.f,y+10,6.f,38.f);}
+            text(rows[i],label,i==menu.selected?accent:white,36,y,58);
+        }
+        text(chat.host?L"The arena closes for everyone. The lobby stays open.":L"You stay in the lobby and can come back to the arena.",note,white,36,214,50);
+        text(L"\u2191\u2193 / D-pad  Select     Enter / A  Choose     Esc / Start  Close",note,grey,36,270,46);
+    },(width-w)/2,height*.4f-h/2,w,h);
+}
 void DrawDirectChat(ID3D11RenderTargetView* target,unsigned width,unsigned height,const ChatFrame& chat,bool headset) {
     if(!target || !chat.Visible())return;
+    if(chat.menu.open)DrawArenaMenu(target,width,height,chat,headset);
+    if(chat.history.empty() && chat.draft.empty())return;
     static PanelImage desktop,headsetChat{true};
     constexpr unsigned panelWidth=1060,panelHeight=300;
     const float w=std::min(width*.78f,height*(headset?1.12f:.84f)),h=w*panelHeight/panelWidth;

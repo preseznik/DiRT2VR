@@ -31,7 +31,8 @@ std::atomic<int> selected{-1};
 int active=-2;
 seat::Position current{},opening{},saved{};
 seat::Movement movement;
-bool panel{},dirty{},sideways{},inputReady{},eligible{};
+bool dirty{},sideways{},inputReady{},eligible{};
+std::atomic<bool> panel{};
 // The Next event panel borrows the seat panel's navigation, key blocking and layer.
 bool picker{};
 bool keysBlocked[256]{},keysArmed[256]{};
@@ -402,6 +403,7 @@ bool SeatScreenFrame(ID3D11Texture2D* back) {
     return true;
 }
 bool SeatInputReady() { return inputReady; }
+bool SeatPanelOpen(){return panel;}
 bool SeatBlocksKey(unsigned key) {
     if(!channel || key>255) return false;
     std::lock_guard lock(mutex);

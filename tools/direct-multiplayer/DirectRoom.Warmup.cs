@@ -353,9 +353,9 @@ public sealed partial class DirectRoom
         _=PublishWarmup();
     }
 
-    const string ChatHint="Press Enter to chat; type /leave to go back to the launcher.";
+    const string ChatHint="Press Esc or Start to quit to the lobby, Enter to chat.";
     const string StartHint="Type /start to take everyone to the race.";
-    const string InArenaStatus="You’re in the arena. Quit DiRT 2 to come back here, or wait for the race.";
+    const string InArenaStatus="You’re in the arena. Press Esc there to come back here, or wait for the race.";
 
     void EndArena(string reason,bool follows=false)
     {

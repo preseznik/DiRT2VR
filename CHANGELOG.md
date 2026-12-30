@@ -6,6 +6,9 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Quit the warm-up arena from a menu:** press Esc, or Start on an Xbox controller, and choose **Quit to the lobby**. DiRT 2 closes and you stay in the lobby. When the host quits, the arena closes for everyone and the lobby stays open. Until now neither key did anything there.
+- **Warm-up arena with an underpass and high walls:** the deck in the middle now has an underpass from east to west below the jump, and at each end of it the bowl's bank rises to a curved wall about 21 m high, almost vertical at the top. The two ramps that stood in the way are gone. The arena has to be downloaded again (18.9 MB), and everyone in a lobby needs the same version.
+
 ## 0.19.21 — 2026-12-30 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.21)

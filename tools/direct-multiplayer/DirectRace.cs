@@ -210,6 +210,7 @@ public class DirectRace
             if (ArenaRoot!=null)
             {
                 env["DIRT2VR_ENGINE_ARENA"]="1";
+                env["DIRT2VR_ARENA_MENU"]=host ? "host" : "guest";   // its own menu: the game's cannot open (direct_chat.cpp)
                 env["DIRT2VR_ENGINE_STATIONARY_DQ"]="free";   // nor for driving against the route, or staying in one place: there is none to keep to
                 env["DIRT2VR_SCENERY_EPOCH"]=SceneryStart.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 var pack=DirectLayout.Pack(grid.Layout!.Id).External!;
