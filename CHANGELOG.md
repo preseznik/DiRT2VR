@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.21 — 2026-12-30 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.21)
+
 - **Join the warm-up arena while others are driving:** newcomers now get into the running arena beside the drivers who are already there, also when the host was alone in it, and several can come at the same time. Until now the arena closed and opened again for everyone. A newcomer drives the host's car model there; the car chosen for the race stays as it is. For those already inside, DiRT 2's list of positions doesn't add the newcomers. The arena still closes and opens again after someone has left it, when a driver in there has a car from a car pack, or when a game doesn't accept the newcomer. All PCs need this version. Checked so far with up to four automated drivers on one PC on the desktop, not yet between separate PCs or with a headset.
 
 ## 0.19.20 — 2026-12-29 — Experimental
