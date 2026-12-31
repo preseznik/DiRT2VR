@@ -4,9 +4,10 @@ namespace DiRT2VR.Multiplayer;
 
 // What the PCs of a lobby tell each other about the warm-up. Steps from the host: state, notice, open, prepare, ticket, driving,
 // departed, end, next (an end with another game to follow). From a guest: join, leave, accepted, declined, prepared, driving,
-// closed. Both: clock. DirectRoom.ArenaEntry.cs has those for a driver coming into the running arena.
+// closed. Both: clock. DirectRoom.ArenaEntry.cs has those for a driver coming into the running arena, DirectRoom.ArenaGame.cs
+// those of the game in there.
 public sealed record WarmupSignal(string Step, int Attempt = 0, int[]? Seats = null, int[]? Inside = null, long Clock = 0, long Start = 0,
-    int Entry = 0, int[]? Entering = null, string[]? Receipts = null);
+    int Entry = 0, int[]? Entering = null, string[]? Receipts = null, ArenaHit? Hit = null, ArenaRow[]? Table = null, ArenaEvent? Event = null);
 
 // The warm-up arena: a shared drive beside the lobby, for whoever wants one until the race starts. It has its own small grid, its own
 // private game on each PC and its own messages, and the lobby stays open around it: track, cars and laps can change, drivers can
@@ -347,13 +348,15 @@ public sealed partial class DirectRoom
         _=TellArena(a,new("warmup",receipt,Seat:seat,Warmup:new("driving",a.Attempt)));
         if (!a.Open || a.Ending!=null) return;
         a.Opened=DateTime.UtcNow;
-        Announce("The arena is open. "+ChatHint);
+        Announce("The arena is open. "+(a.Grid.Drivers.Length>1 ? RamHint : "")+ChatHint);
+        OpenArenaGame(a);
         if (Connected) ShowInArena(StartHint);
         ConsiderArena();
         _=PublishWarmup();
     }
 
     const string ChatHint="Press Esc or Start to quit to the lobby, Enter to chat.";
+    const string RamHint="Ram the others for points: a hit on the side counts double. ";
     const string StartHint="Type /start to take everyone to the race.";
     const string InArenaStatus="You’re in the arena. Press Esc there to come back here, or wait for the race.";
 
@@ -396,6 +399,7 @@ public sealed partial class DirectRoom
             else
             {
                 Announce(driver+" left the arena.");
+                TellTable(a);
                 if (!lost)
                 {
                     Departed(a,seat);
@@ -461,6 +465,7 @@ public sealed partial class DirectRoom
             Advertise();
             arenaClosed=null;
             warming.Clear();
+            score.Clear();
             _=PublishWarmup();
         }
     }
@@ -508,6 +513,7 @@ public sealed partial class DirectRoom
         current.GuestAddresses=a.Endpoints;
         // Always there, unlike in a race: it tells the drivers when the arena closes and why.
         current.SendChat=text=>PostArena(a,()=>ArenaChat(a,text));
+        current.ArenaHit=hit=>PostArena(a,()=>ReportHit(a,hit));
         a.Worker=true;
         arenaClosing=null;
         SetArenaStatus("Preparing the arena…");
@@ -703,6 +709,7 @@ public sealed partial class DirectRoom
             case "prepared" when LobbyConnection.ValidText(msg.Text,128): Prepared(a,seat,msg.Text); return;
             case "driving": Driving(a,seat,msg.Text is { Length:68 } ? msg.Text : ""); return;
             case "closed": ArenaSeatClosed(a,seat); return;
+            case "hit" when signal.Hit!=null: CountHit(a,seat,signal.Hit); return;
         }
     }
 
@@ -746,6 +753,7 @@ public sealed partial class DirectRoom
                 return;
             case "driving": if (msg.Seat!=LocalSeat && a.Has(msg.Seat)) Driving(a,msg.Seat,msg.Text); return;
             case "departed": if (msg.Seat!=LocalSeat) Departed(a,msg.Seat); return;
+            case "table" when signal.Table is { Length:<=Grid.Limit }: ShowTable(a,signal.Table,signal.Event); return;
             case "end" or "next": a.Follows=signal.Step=="next"; StopArena(a,LobbyConnection.ValidText(msg.Text,200) ? msg.Text : "The arena closed."); return;
         }
         if (signal.Entry!=0) FromArenaHost(a,signal,msg);

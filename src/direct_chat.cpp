@@ -125,7 +125,7 @@ ChatFrame DirectChatFrame() {
     }
     if(typing)frame.draft=L"> "+input.text+L"_";
     menu.Tick(now);menuOpen=menu.open;
-    frame.menu=menu;frame.host=ArenaSeat()==L'h';
+    frame.menu=menu;frame.host=ArenaSeat()==L'h';frame.board=ArenaBoardFrame();
     return frame;
 }
 }

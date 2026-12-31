@@ -328,10 +328,11 @@ public sealed partial class DirectRoom
         if (own)
         {
             SetArenaStatus(InArenaStatus);
-            ShowInArena("You’re in the arena, in the same car as the host. "+ChatHint);
+            ShowInArena("You’re in the arena, in the same car as the host. "+RamHint+ChatHint);
         }
         if (!IsHost) return;
         Announce(e.Name+" is in the arena.");
+        JoinArenaGame(a,e.Seat,e.Name);
         if (e.Place==2) ShowInArena(StartHint);
         NextTurn(a);
         ConsiderArena();

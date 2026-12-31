@@ -1,4 +1,6 @@
 #include "ball_hits.h"
+#include "arena_board.h"
+#include "ramming.h"
 #include "scenery_motion.h"
 #include "common.h"
 #include "gfwl_compat.h"
@@ -22,7 +24,7 @@ struct Hanging { const void* owner{};SwingingBall ball; };
 std::mutex mutex;
 std::vector<Hanging> balls;
 std::atomic<int> pushing{};
-std::atomic<bool> failed{};
+std::atomic<bool> failed{},counting{}; // counting: this is the warm-up arena, where crashes make points
 struct { BallHit hit;unsigned count{};const void* car{};double at{-10}; } latest;
 
 template<class T> T Field(const void* object,unsigned offset) {
@@ -40,6 +42,8 @@ void Add(void* object,unsigned offset,const Vec3& change) {
 constexpr unsigned Body=0x1180,Rigid=0xc,Outside=0x49a;           // a car's physics; 0x49a: not in the physics world now
 constexpr unsigned Axes=0x180,Place=0x1b0,Spin=0x1c0,Speed=0x1d0,Mass=0x2e4; // its body there
 constexpr unsigned Wheels=0x1bd0,Travel=0x60,Radius=0xe0,NextWheel=0x170;
+constexpr unsigned Owner=0x57c,Entry=0x5584,Role=0x5588,Number=0xc0; // its car in the game, that one's line on the grid; role 0: this player's
+constexpr unsigned OnlyLooks=0xd482;                                 // damage shows, but nothing breaks and the car never retires
 
 // The box reaches from a little above the road to the roof, and past the wheels as far as cars do.
 bool Box(const unsigned char* physics,const unsigned char* body,CarBox& car) {
@@ -74,6 +78,31 @@ void Note(const void* car,const CarBox& box,const BallPush& push,double seconds)
     }
     latest.car=car;latest.at=seconds;
 }
+RamWatch watch;
+std::vector<OtherCar> others;
+double ballAt{-10};
+void Tell(const Ram& ram,double seconds) {
+    ReportRam(ram);
+    static int noted{};
+    if(noted++<200)Log("arena: hit by %d at %.1f m/s, %.1f of it theirs, their side %d on own side %d, t=%.2f",ram.by,ram.speed,ram.approach,int(ram.other),int(ram.own),seconds);
+}
+// True for this player's own car. The others are kept as they were in their latest step.
+bool Follow(unsigned char* physics,const CarBox& box,double seconds) {
+    const auto owner=Field<const unsigned char*>(physics,Owner);
+    const auto entry=owner?Field<const unsigned char*>(owner,Entry):nullptr;
+    if(!entry)return false;
+    if(Field<int>(owner,Role)) {
+        const int id=entry[Number];
+        for(auto& other:others)if(other.id==id){other.box=box;other.seconds=seconds;return false;}
+        others.push_back({id,box,seconds});
+        return false;
+    }
+    if(!physics[OnlyLooks]){Log("arena: own car is number %d; its damage only shows from now on",entry[Number]);physics[OnlyLooks]=1;}
+    std::vector<Ram> found;
+    watch.Step(box,others,seconds,found);
+    for(const auto& ram:found)Tell(ram,seconds);
+    return true;
+}
 void Hit(unsigned char* physics) {
     const auto handle=Field<const unsigned char*>(physics,Body);
     if(!handle || physics[Outside])return;
@@ -95,11 +124,17 @@ void Hit(unsigned char* physics) {
             car.middle[0],car.middle[1],car.middle[2],car.mass[0],car.mass[1],car.mass[2]);
         break;
     }
+    const bool own=counting && Follow(physics,car,seconds);
     for(const auto& hanging:balls) {
         BallPush push;
         if(!hanging.ball.pushes || !Push(hanging.ball,seconds,car,push))continue;
         Add(body,Speed,push.velocity);Add(body,Spin,push.spin);
         Note(physics,car,push,seconds);
+        // One swing is one hit, however long the ball leans on the car.
+        if(own) {
+            if(push.speed>1 && std::abs(seconds-ballAt)>.8)Tell({0,push.speed,push.speed},seconds);
+            ballAt=seconds;
+        }
     }
 }
 void HitSafely(unsigned char* physics) {
@@ -107,13 +142,14 @@ void HitSafely(unsigned char* physics) {
     __except(EXCEPTION_EXECUTE_HANDLER) { failed=true;Log("ball hits: stopped, the game's cars are not as expected"); }
 }
 void __fastcall Step(unsigned char* physics) {
-    if(pushing && !failed)HitSafely(physics);
+    if((pushing || counting) && !failed)HitSafely(physics);
     original(physics);
 }
 }
 
 bool EnableBallHits() {
     if(original)return true;
+    counting=ArenaBoardEnabled();
     if(!SupportedHost() || !EnableGfwlCompatibility())return false;
     const auto entry=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr))+StepCode;
     if(std::memcmp(entry,StepGuard,sizeof StepGuard)) { Log("ball hits: unsupported code");return false; }

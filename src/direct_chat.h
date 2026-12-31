@@ -1,4 +1,5 @@
 #pragma once
+#include "arena_board.h"
 #include "arena_menu.h"
 #include <string>
 
@@ -7,9 +8,10 @@ struct ID3D11RenderTargetView;
 namespace vr {
 struct ChatFrame {
     std::wstring history,draft;
-    ArenaMenu menu; // Warm-up arena only.
+    ArenaMenu menu;   // Warm-up arena only, as is the list of drivers.
+    ArenaBoard board;
     bool host{};
-    bool Visible() const { return !history.empty() || !draft.empty() || menu.open; }
+    bool Visible() const { return !history.empty() || !draft.empty() || menu.open || !board.rows.empty(); }
 };
 bool DirectChatEnabled();
 void DirectChatInputReady();

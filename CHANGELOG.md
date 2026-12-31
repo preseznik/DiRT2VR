@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+- **Warm-up arena, ram each other for points:** a list at the left now shows every driver with a health bar and points, on the desktop and in VR. Driving into another car earns points, twice as many for hitting its side with your front. Every crash costs the car that is hit health, and yours a little; the wrecking balls cost health too. With no health left your car is a wreck: you lose a tenth of your points, and about two seconds later you are back on a free starting place with full health. Points stay until the race starts, also when you leave the arena and come back. Nothing in there counts for the race. In the arena, damage to your car is only visible, so it always drives; dents and lost parts stay. All PCs need this version. Checked with three automated cars on one PC on the desktop and with a simulated headset, not yet by a person, between separate PCs or with a real headset.
+
 ## 0.19.24 — 2026-12-31 — Experimental
 
 [GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.24)

@@ -1291,6 +1291,11 @@ bool HeadsetScene(void* self,void* lists,void* cameraA,void* cameraB,void* conte
             const float clear[4]{}; immediate->ClearRenderTargetView(target,clear);
         }
         DrawDirectChat(target,w,h,chat,true);
+        if(requestedCapture) { // Diagnostics: what the headset's layer shows, with the chat and the arena's list.
+            ComPtr<ID3D11Resource> resource;ComPtr<ID3D11Texture2D> layer;
+            target->GetResource(&resource);
+            if(SUCCEEDED(resource.As(&layer)))Log("requested layer capture saved=%d",ScreenshotTexture(layer.Get(),941000+f%1000,true));
+        }
     };
     // A VR photo widens both eyes to what either eye sees (photo_widen.h): that frame renders
     // each eye once more, shifted, for the added strip.
@@ -1992,7 +1997,7 @@ bool ScreenshotTexture(ID3D11Texture2D* back,unsigned long long number,bool alph
     ComPtr<ID3D11Device> device; back->GetDevice(&device);
     ComPtr<ID3D11DeviceContext> context; device->GetImmediateContext(&context);
     D3D11_TEXTURE2D_DESC desc{}; back->GetDesc(&desc);
-    if(desc.Format!=DXGI_FORMAT_R8G8B8A8_UNORM && desc.Format!=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB &&
+    if(desc.Format!=DXGI_FORMAT_R8G8B8A8_UNORM && desc.Format!=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB && desc.Format!=DXGI_FORMAT_R8G8B8A8_TYPELESS &&
        desc.Format!=DXGI_FORMAT_B8G8R8A8_UNORM) return false;
     source=back;
     if(desc.SampleDesc.Count>1) {

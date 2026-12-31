@@ -477,8 +477,44 @@ static void DrawArenaMenu(ID3D11RenderTargetView* target,unsigned width,unsigned
         text(L"\u2191\u2193 / D-pad  Select     Enter / A  Choose     Esc / Start  Close",note,grey,36,270,46);
     },(width-w)/2,height*.4f-h/2,w,h);
 }
+// The warm-up arena's drivers with their health and points, at the left under the lap times, where the picture is free.
+static void DrawArenaBoard(ID3D11RenderTargetView* target,unsigned width,unsigned height,const ArenaBoard& board,bool headset) {
+    static PanelImage desktop,headsetBoard{true};
+    constexpr unsigned panelWidth=520,row=54,panelHeight=8*row+64;
+    std::wstring signature=board.note;
+    for(const auto& r:board.rows)signature+=L'\r'+r.name+L'\t'+std::to_wstring(r.health)+L'\t'+std::to_wstring(r.points)+(r.own?L"o":L"")+(r.wrecked?L"w":L"")+(r.safe?L"s":L"");
+    const float w=std::min(width*.3f,height*(headset?.5f:.42f)),h=w*panelHeight/panelWidth;
+    (headset?headsetBoard:desktop).Draw(target,panelWidth,panelHeight,signature,[&](Gdiplus::Graphics& g) {
+        Gdiplus::SolidBrush back(Gdiplus::Color(190,14,16,18)),mine(Gdiplus::Color(225,40,48,30)),track(Gdiplus::Color(90,255,255,255)),
+            white(Gdiplus::Color(255,240,242,244)),accent(Gdiplus::Color(255,183,235,25)),red(Gdiplus::Color(255,235,72,56));
+        Gdiplus::Font name(L"Segoe UI",24,Gdiplus::FontStyleRegular,Gdiplus::UnitPixel),bold(L"Segoe UI",24,Gdiplus::FontStyleBold,Gdiplus::UnitPixel);
+        Gdiplus::StringFormat left(Gdiplus::StringFormatFlagsNoWrap),right;
+        left.SetLineAlignment(Gdiplus::StringAlignmentCenter);left.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+        right.SetLineAlignment(Gdiplus::StringAlignmentCenter);right.SetAlignment(Gdiplus::StringAlignmentFar);
+        float y=0;
+        for(const auto& r:board.rows) {
+            RoundedRect(g,r.own?mine:back,0,y+2,float(panelWidth),row-4.f,9);
+            if(r.own)g.FillRectangle(&accent,0.f,y+10,6.f,row-20.f);
+            g.DrawString(r.name.c_str(),-1,r.own?&bold:&name,Gdiplus::RectF(16,y,204,row),&left,r.own?&accent:&white);
+            if(r.wrecked)g.DrawString(L"WRECKED",-1,&bold,Gdiplus::RectF(224,y,180,row),&left,&red);
+            else {
+                const float full=170;
+                const Gdiplus::Color colour=r.health>50?Gdiplus::Color(255,112,205,70):r.health>25?Gdiplus::Color(255,255,170,60):Gdiplus::Color(255,235,72,56);
+                Gdiplus::SolidBrush bar(Gdiplus::Color(r.safe?130:255,colour.GetR(),colour.GetG(),colour.GetB()));
+                g.FillRectangle(&track,226.f,y+18,full,row-36.f);
+                g.FillRectangle(&bar,226.f,y+18,full*r.health/100,row-36.f);
+            }
+            g.DrawString(std::to_wstring(r.points).c_str(),-1,&bold,Gdiplus::RectF(400,y,106,row),&right,r.own?&accent:&white);
+            y+=row;
+        }
+        if(board.note.empty())return;
+        RoundedRect(g,back,0,y+6,float(panelWidth),46,9);
+        g.DrawString(board.note.c_str(),-1,&bold,Gdiplus::RectF(16,y+6,panelWidth-28.f,46),&left,&accent);
+    },width*.095f,height*.2f,w,h);
+}
 void DrawDirectChat(ID3D11RenderTargetView* target,unsigned width,unsigned height,const ChatFrame& chat,bool headset) {
     if(!target || !chat.Visible())return;
+    if(!chat.board.rows.empty())DrawArenaBoard(target,width,height,chat.board,headset);
     if(chat.menu.open)DrawArenaMenu(target,width,height,chat,headset);
     if(chat.history.empty() && chat.draft.empty())return;
     static PanelImage desktop,headsetChat{true};

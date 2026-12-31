@@ -41,6 +41,10 @@ public class DirectRace
     // The warm-up: where its arena is, and the moment its moving scenery counts from (file time by this PC's clock).
     internal string? ArenaRoot { get; set; }
     internal long SceneryStart { get; set; }
+    // There the game also shows a list of the drivers, and tells what hit this player's car.
+    internal Action<ArenaHit>? ArenaHit { get; set; }
+    internal ArenaView? ArenaList { get => arenaList; set => arenaList=value; }
+    volatile ArenaView? arenaList;
     internal string? RunDirectory { get; set; }
     internal string GridReceipt { get; set; } = "";
     internal DirectGridReceipt? InitialGrid { get; set; }
@@ -207,6 +211,8 @@ public class DirectRace
                 env["DIRT2VR_ACTIVE"]="1";
                 env["DIRT2VR_DIRECT_CHAT"]=chat.Name;
             }
+            using var board=ArenaRoot!=null && ArenaHit!=null ? new ArenaBoard() : null;
+            if (board!=null) env["DIRT2VR_ARENA_BOARD"]=board.Name;
             if (ArenaRoot!=null)
             {
                 env["DIRT2VR_ENGINE_ARENA"]="1";
@@ -242,7 +248,7 @@ public class DirectRace
             // Resolve the launched game even if the lobby closes during wrapper startup.
             using var game = FindGame(exe,began) ?? throw new IOException("The private DiRT 2 game did not start. Logs: "+run);
             if (ProgramLimit.Applies(env)) ProgramLimit.Apply(game);
-            return Supervise(game,run,host,ticketReady,cancel,grid.Drivers.Length,status,started,telemetry,chat);
+            return Supervise(game,run,host,ticketReady,cancel,grid.Drivers.Length,status,started,telemetry,chat,board);
         }
         catch (IOException ex) { failure = ex; throw; }
         finally
@@ -409,7 +415,7 @@ public class DirectRace
         });
     }
 
-    internal int? WaitForReturn(Process game,string run,Action<string> status,LapTelemetry? telemetry,DirectChat? chat=null)
+    internal int? WaitForReturn(Process game,string run,Action<string> status,LapTelemetry? telemetry,DirectChat? chat=null,ArenaBoard? board=null)
     {
         StreamWriter? record = null;
         try
@@ -431,6 +437,7 @@ public class DirectRace
             bool closeSent = false;
             bool resultSent = false;
             bool earlyStopShown = false;
+            int newCars = 0;
             DirectLapProgress? lastLap=null;
             Stopwatch? finalClockWait=null;
             using var native = new DirectRaceProgress.Tail(Path.Combine(run,"direct.log"),Progress);
@@ -441,6 +448,12 @@ public class DirectRace
                     chat.Receive(SendChat!);
                     lock (messages)
                         while (messages.TryPeek(out var line) && chat.Display(line)) messages.Dequeue();
+                }
+                if (board!=null)
+                {
+                    board.Receive(ArenaHit!);
+                    board.Show(ArenaList);
+                    if (board.Respawned!=newCars) Write((newCars=board.Respawned)<0 ? "The game cannot give this driver a new car." : $"New car {newCars}.");
                 }
                 telemetry?.Poll(Write);
                 native.Poll();
@@ -606,7 +619,7 @@ public class DirectRace
     }
 
     internal int? Supervise(Process game,string run,bool host,Action<string> ticketReady,CancellationToken cancel,
-        int count,Action<string> status,Action? started,LapTelemetry? telemetry=null,DirectChat? chat=null)
+        int count,Action<string> status,Action? started,LapTelemetry? telemetry=null,DirectChat? chat=null,ArenaBoard? board=null)
     {
         try
         {
@@ -617,7 +630,7 @@ public class DirectRace
             Observe(game,run,host,ticketReady,cancel,count,status);
             started?.Invoke();
             chat?.Activate();
-            return WaitForReturn(game,run,status,telemetry,chat);
+            return WaitForReturn(game,run,status,telemetry,chat,board);
         }
         finally
         {

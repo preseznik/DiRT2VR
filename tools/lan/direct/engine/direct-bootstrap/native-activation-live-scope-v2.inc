@@ -1,6 +1,7 @@
 // Scoped initial-load helper; invoked only by the owned held frontend job.
 // Requires native-initial-load-v2.inc and the stock NativeAllocationScope.
 #include "native-race-progress.inc"
+#include "live-entry/respawn.inc"
 void NativeInitialLoadAndActivateScopedV2(void* self,U32 container,U32 holder,U32 session,U32 transport,bool host,
                                initial_load_v2::Permit permit) {
     using namespace initial_load_v2;
@@ -12,6 +13,7 @@ void NativeInitialLoadAndActivateScopedV2(void* self,U32 container,U32 holder,U3
         if(ledger.phase!=Phase::Dormant)Fail("scoped loader task/queue permit lost");return;
     }
     direct_race_progress::Observe(reinterpret_cast<U32>(self));
+    arena_respawn::Tick(reinterpret_cast<U32>(self));
     bootstrap_hold::Objects objects{};
     const U32 game=reinterpret_cast<U32>(self),frontend=Read(game+0x2250),context=Read(frontend+8),slot=Read(At(0x147D1F8)),index=Read(At(0x147DD18));
     if(bootstrap_hold::Inspect(Read,base,heldFlow,objects)!=bootstrap_hold::Gate::Ready || objects.owner!=game || objects.frontend!=frontend ||

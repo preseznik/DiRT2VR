@@ -38,11 +38,11 @@ In a room with three or more drivers, leave the launchers open if the games lose
 
 ### Warm-up arena (Experimental)
 
-While the lobby fills up, drivers can meet in a scrapyard bowl with swinging wrecking balls. Joining it is optional, and nothing in there counts.
+While the lobby fills up, drivers can meet in a scrapyard bowl with swinging wrecking balls. Joining it is optional, and nothing in there counts for the race.
 
 1. The arena is a separate download. As soon as you have opened or joined a lobby, choose **Download arena (18.9 MB)**; when it is done, the button reads **Warm up**. You need it once: an update of DiRT2VR keeps it, unless the arena itself has changed. The host and everyone who wants to warm up need it. Without it you still join the lobby and the race as usual.
 2. Choose your car, then **Warm up**. The arena opens a few seconds after the host has joined the warm-up, for the host and every guest who has chosen it too, and DiRT 2 starts on those PCs only. A host can also drive there alone, even while nobody else is in the lobby yet. Guests need the host in there. If you chose **Launch in VR on this PC**, you warm up in VR.
-3. Drive as you like. There is no finish to reach. In the middle, a ramp from either side leads over a steel deck and an underpass runs beneath it; at each end of the underpass the bowl rises to a high curved wall that you can drive up. The balls hang in the same place for everyone and knock cars away. Cars stay solid in the arena, also when they are slow, so you can ram each other whatever the host chose for the race.
+3. Drive as you like. There is no finish to reach. In the middle, a ramp from either side leads over a steel deck and an underpass runs beneath it; at each end of the underpass the bowl rises to a high curved wall that you can drive up. The balls hang in the same place for everyone and knock cars away. Cars stay solid in the arena, also when they are slow, so you can ram each other whatever the host chose for the race: see [Points and health](#points-and-health).
 4. Everyone else stays in the lobby. The host can still change the track, laps and rules, and new drivers can join.
 5. When the host chooses **Start race**, the arena closes on every PC and the race starts for **everyone in the lobby**, from the arena and from the launcher. Drivers in the warm-up count as ready. **Force start** also takes guests who are still choosing.
 
@@ -53,6 +53,16 @@ Joining later: choose **Warm up** while the others are driving. DiRT 2 starts on
 Sometimes the arena can't take a new driver while it runs: after someone has left it, when a driver in there has a car from a car pack, or when one of the games doesn't accept the newcomer. Then it closes and opens again for everyone, with a notice on the screen first, no sooner than about 90 seconds after it last opened. If only the host is in there, it closes right after a 15-second notice.
 
 To leave, press **Esc** (or **Start** on an Xbox controller) and choose **Quit to the lobby**: DiRT 2 closes, you stay in the lobby and the others drive on. Choose with the arrow keys and Enter, or with the D-pad and A. **Leave the warm-up** in the launcher does the same. If the host leaves, the arena closes for everyone; the lobby stays open. If you were there when the arena opened, you drive the car you had chosen by then.
+
+#### Points and health
+
+A list at the left shows everyone in the arena with a health bar and points, the best first. Your own line is marked, and below the list you see what just happened to you.
+
+- **Points** are for driving into others, and there are more for a harder crash. Your front into another car's **side** counts double. Hitting its tail, a head-on crash, or your tail into its side count once. You only get points if you were the one driving at the other: waiting for a crash earns nothing.
+- **Health** starts at 100. A hit on your side costs the most, one on your front the least, so a good attack costs you little. The wrecking balls cost health too, and give nobody points. Touches at low speed cost nothing.
+- **At 0** your car is wrecked and you lose 10 % of your points. About two seconds later you are back on a free starting place with full health, and for the first three seconds there nothing can hurt you.
+
+In the arena, damage is only visible: your car always drives normally, whatever you set for damage in DiRT 2. Dents and lost parts stay, also after a wreck. Points stay until the race starts, also if you leave the arena and come back.
 
 Chat works in the arena even with **In-game chat** off: press Enter to type. Commands:
 
