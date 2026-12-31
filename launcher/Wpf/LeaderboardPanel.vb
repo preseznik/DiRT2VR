@@ -176,9 +176,11 @@ Namespace Wpf
                 headers.Content = If(Model.Columns.Length = 0, Nothing, TableList.Cells(shares, Model.Columns))
                 Dim selected = rows.SelectedIndex
                 rows.Items.Clear()
+                Dim medals = Model.Lines.Any(Function(l) l.Medal > 0)
                 For Each entry In Model.Lines
                     Dim item = rows.AddRow(entry, shares, entry.Cells)
-                    If entry.Mine Then item.FontWeight = FontWeights.Bold : item.SetResourceReference(Control.BackgroundProperty, "Cell")
+                    If entry.Mine Then item.FontWeight = FontWeights.Bold
+                    If medals Then Medal.Mark(item, entry.Medal)
                 Next
                 If selected < rows.Items.Count Then rows.SelectedIndex = selected
                 status.Text = Model.Status

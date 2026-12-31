@@ -89,6 +89,8 @@ Public Class LeaderboardLine
     Public Property Cells As String()
     ' The player's own line stands out.
     Public Property Mine As Boolean
+    ' 1 to 3: gold, silver or bronze. Only on the board of one track; places on different tracks don't compare.
+    Public Property Medal As Integer
     ' A track of the overview, which opens its board.
     Public Property Opens As LeaderboardChoice
     ' An online time of the player, which can be deleted.
@@ -370,16 +372,21 @@ Public Class LeaderboardPage
                 words.Add("You: place " & board.Me.Place & ", " & BestLapStore.Time(board.Me.Milliseconds) & If(board.Me.Milliseconds > board.Best, " (+" & BestLapStore.Time(board.Me.Milliseconds - board.Best) & ")", "") & ".")
             End If
         End If
-        Show({"Place", "Driver", "Time", "Gap", "Car", "Grade", "Driven in", "Day"}, board.Rows.Select(Function(r) New LeaderboardLine With {.Mine = Account.Joined AndAlso r.Driver = Account.DriverId,
+        Show({"Place", "Driver", "Time", "Gap", "Car", "Grade", "Driven in", "Day"}, board.Rows.Select(Function(r) New LeaderboardLine With {.Mine = Account.Joined AndAlso r.Driver = Account.DriverId, .Medal = MedalFor(r.Place),
             .Cells = {r.Place.ToString(), r.Name, BestLapStore.Time(r.Milliseconds), If(r.Milliseconds = board.Best, "—", "+" & BestLapStore.Time(r.Milliseconds - board.Best)), CarOf(r),
                 LeaderboardText.Grade(r.Grade), If(r.Source = "profile", "Career", LeaderboardText.View(r.View)), LeaderboardText.Day(r.Driven)}}), String.Join(" ", words))
     End Sub
+    Private Function MedalFor(place As Integer) As Integer
+        Return If(Track <> "" AndAlso place <= 3, place, 0)
+    End Function
     Private Shared Function CarOf(row As BoardRow) As String
         Return LeaderboardText.Car(row.Car) & If(row.CarVersion = "", "", " · " & row.CarVersion)
     End Function
     Private Sub ShowOwn(board As BoardPage)
         Page = board.Page : Pages = board.Pages
-        Show({"Track", "Place with this car", "Time", "Car", "Grade", "Driven in", "Day"}, board.Rows.Select(Function(r) New LeaderboardLine With {.TimeId = r.Id, .Mine = False,
+        ' The rows of a track start with the fastest. A driver counts once on a board, so only the best time with each car has a medal.
+        Dim best = board.Rows.Where(Function(r) Not r.Waiting).GroupBy(Function(r) r.Car).Select(Function(g) g.First().Id).ToHashSet()
+        Show({"Track", "Place with this car", "Time", "Car", "Grade", "Driven in", "Day"}, board.Rows.Select(Function(r) New LeaderboardLine With {.TimeId = r.Id, .Medal = If(best.Contains(r.Id), MedalFor(r.Place), 0),
             .Cells = {LeaderboardText.Track(r.Track, r.Version), If(r.Waiting, "Waiting for a check", r.Place.ToString()), BestLapStore.Time(r.Milliseconds), CarOf(r),
                 LeaderboardText.Grade(r.Grade), If(r.Source = "profile", "Career", LeaderboardText.View(r.View)), LeaderboardText.Day(r.Driven)}}),
             If(board.Total = 0, "None of your times are online with these filters.", board.Total & If(board.Total = 1, " time is", " times are") & " online as " & Account.DriverName & "." &
@@ -391,6 +398,7 @@ Public Class LeaderboardPage
             OrderBy(Function(t) LeaderboardText.Track(t.Time.Track, t.Time.Version), StringComparer.CurrentCultureIgnoreCase).ThenBy(Function(t) t.Time.Milliseconds).ToArray()
         Pages = Math.Max(1, (shown.Length + LocalPage - 1) \ LocalPage) : Page = Math.Clamp(Page, 1, Pages)
         Show({"Track", "Time", "Car", "Grade", "Driven in", "Recorded"}, shown.Skip((Page - 1) * LocalPage).Take(LocalPage).Select(Function(t) New LeaderboardLine With {
+            .Medal = MedalFor(1 + shown.Count(Function(o) o.Time.Milliseconds < t.Time.Milliseconds)),
             .Cells = {LeaderboardText.Track(t.Time.Track, t.Time.Version), BestLapStore.Time(t.Time.Milliseconds), LeaderboardText.Car(t.Time.Car) & If(t.Time.CarVersion = "", "", " · " & t.Time.CarVersion),
                 LeaderboardText.Grade(t.Time.Grade), LeaderboardText.View(t.Time.View), t.CompletedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")}}),
             If(shown.Length = 0, "No saved results match these filters. Times are saved after completed laps in Direct practice.", shown.Length & " best time(s) saved on this PC."))

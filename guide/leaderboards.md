@@ -16,6 +16,8 @@ Open **Leaderboards** (in Modern under **Drive**, in Classic as a tab of its own
 
 From **Best times…** beside a track, **Open the online leaderboard** goes straight to that track and car.
 
+With one track chosen, the first three places have a gold, silver or bronze medal and coloured text, for whatever car, grade or view you filter by. Under **You only** the medal is for your best time with each car, by your place with that car, and under **This PC** for your three fastest saved times. Lists of all tracks have no medals.
+
 Each version of a custom track has a board of its own, because times from different versions don't compare. You don't have to join to look.
 
 ## Join

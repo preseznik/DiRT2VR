@@ -1,6 +1,7 @@
 Imports System.Drawing
 Imports System.Threading.Tasks
 Imports System.Windows.Forms
+Imports Medal = DiRT2VR.Modern.Medal
 
 ' The Classic look of the Leaderboards page; Wpf/LeaderboardPanel.vb is the Modern one.
 Public Class LeaderboardPanel
@@ -33,6 +34,7 @@ Public Class LeaderboardPanel
     Private ReadOnly offered As New ListView With {.Name = "OfferedTimes", .AccessibleName = "Times to send", .View = View.Details, .CheckBoxes = True, .FullRowSelect = True, .Height = 240}
     Private ReadOnly offerActions As FlowLayoutPanel
     Private shownOffer As List(Of ShareCandidate)
+    Private medals As ImageList
     Private updating As Boolean
     ' Tests answer the questions themselves.
     <System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)>
@@ -107,6 +109,8 @@ Public Class LeaderboardPanel
         AddHandler rows.SelectedIndexChanged, Sub() Buttons()
         AddHandler rows.ItemActivate, Async Sub() Await OpenSelectedAsync()
         AddHandler rows.SizeChanged, Sub() FitColumns(rows)
+        ' Light and dark have their own shades.
+        AddHandler rows.BackColorChanged, Sub() ColourMedals()
         AddHandler offered.SizeChanged, Sub() FitColumns(offered)
         AddHandler openBoard.Click, Async Sub() Await OpenSelectedAsync()
         AddHandler delete.Click, Async Sub()
@@ -197,11 +201,13 @@ Public Class LeaderboardPanel
                 For Each title In Model.Columns : rows.Columns.Add(title, 100) : Next
                 FitColumns(rows)
             End If
+            rows.SmallImageList = If(Model.Lines.Any(Function(l) l.Medal > 0), MedalPictures(), Nothing)
             For Each item In Model.Lines
-                Dim entry As New ListViewItem(item.Cells) With {.Tag = item}
+                Dim entry As New ListViewItem(item.Cells, item.Medal - 1) With {.Tag = item}
                 If item.Mine Then entry.Font = New Font(rows.Font, FontStyle.Bold)
                 rows.Items.Add(entry)
             Next
+            ColourMedals()
             If selected >= 0 AndAlso selected < rows.Items.Count Then rows.Items(selected).Selected = True
             rows.EndUpdate()
             status.Text = Model.Status
@@ -214,6 +220,32 @@ Public Class LeaderboardPanel
             updating = False
         End Try
         Buttons()
+    End Sub
+    ' The same medals as in Modern, drawn at this window's scale.
+    Private Function MedalPictures() As ImageList
+        If medals IsNot Nothing Then Return medals
+        Dim size = Px(rows, 20)
+        medals = New ImageList With {.ColorDepth = ColorDepth.Depth32Bit, .ImageSize = New Size(size, size)}
+        For place = 1 To 3
+            Dim encoder As New System.Windows.Media.Imaging.PngBitmapEncoder()
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(Medal.Bitmap(place, size)))
+            Using data As New IO.MemoryStream()
+                encoder.Save(data)
+                ' The list reads its pictures only when it is first shown, so it gets one that needs no stream.
+                Using picture As New Bitmap(data) : medals.Images.Add(New Bitmap(picture)) : End Using
+            End Using
+        Next
+        Return medals
+    End Function
+    Private Sub ColourMedals()
+        For Each entry As ListViewItem In rows.Items
+            Dim place = DirectCast(entry.Tag, LeaderboardLine).Medal
+            If place = 0 Then Continue For
+            Dim ink = Medal.Ink(place, LauncherAppearance.Dark), back = rows.BackColor, plain = SystemInformation.HighContrast
+            entry.ForeColor = If(plain, rows.ForeColor, Color.FromArgb(ink.R, ink.G, ink.B))
+            Dim tint = Function(metal As Integer, under As Integer) CInt(under + (metal - under) * 0.1)
+            entry.BackColor = If(plain, back, Color.FromArgb(tint(ink.R, back.R), tint(ink.G, back.G), tint(ink.B, back.B)))
+        Next
     End Sub
     Private Sub ShowOffer()
         shownOffer = Model.Offered
