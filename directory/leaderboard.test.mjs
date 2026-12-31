@@ -354,3 +354,30 @@ test("an answer is reused for half a minute and dropped after a change", async (
   await p.submit(time({Track:"144"}));
   assert.equal((await read()).Total, 0);
 });
+
+test("a sent time is in the list of tracks at once, a deleted one is gone at once", async () => {
+  const {board, racer, db, tick} = await service();
+  const list = async (query = "") => (await board("/tracks" + query)).map(t => [t.Track, t.Leader.Name, t.Leader.Milliseconds]);
+  const times = Array.from({length:30}, (_, i) => time({Track:String(127 + i), Milliseconds:300000}));
+  const ana = await racer("Ana", ...times);
+  assert.equal((await list()).length, 30);
+  const bor = await racer("Bor", time({Milliseconds:299000, Car:"e9x"}), time({Track:"144", Milliseconds:301000}));
+  assert.deepEqual((await list()).filter(t => t[0] === "143" || t[0] === "144"), [["143", "Bor", 299000], ["144", "Ana", 300000]]);
+  assert.deepEqual((await list("?car=sti")).filter(t => t[0] === "143"), [["143", "Ana", 300000]]);
+  assert.deepEqual(await list("?car=e9x"), [["143", "Bor", 299000]]);
+  // A time that waits, and one of a hidden driver, stay out.
+  assert.equal((await ana.submit(time({Milliseconds:1000})))[0].Status, "waiting");
+  assert.equal((await list()).find(t => t[0] === "143")[2], 299000);
+  const cene = await racer("Čene");
+  db.prepare("UPDATE drivers SET state=1 WHERE id=?").run(cene.id);
+  await cene.submit(time({Milliseconds:298000}), time({Track:"170", Milliseconds:300000}));
+  assert.deepEqual((await list()).filter(t => t[0] === "143" || t[0] === "170"), [["143", "Bor", 299000]]);
+  const mine = (await bor.send("GET", "/driver/times?track=143")).Rows[0];
+  await bor.send("DELETE", "/driver/times/" + mine.Id);
+  assert.deepEqual((await list()).find(t => t[0] === "143"), ["143", "Ana", 300000]);
+  assert.deepEqual(await list("?car=e9x"), []);
+  // The scheduled run agrees and counts the drivers.
+  const before = await list(); await tick();
+  assert.deepEqual((await list()).sort(), before.sort());
+  assert.equal((await board("/tracks")).find(t => t.Track === "144").Drivers, 2);
+});

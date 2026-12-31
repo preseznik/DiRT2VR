@@ -155,6 +155,13 @@ async function own(url, env, driver) {
 const stale = (env, track, version) => env.TIMES.prepare("INSERT INTO stale_boards(track,version) VALUES(?,?) ON CONFLICT DO NOTHING").bind(track, version);
 const staleOf = (env, driver) => env.TIMES.prepare(
   "INSERT INTO stale_boards(track,version) SELECT DISTINCT track,version FROM times WHERE driver=? AND state=0 ON CONFLICT DO NOTHING").bind(driver);
+// A stored time enters the list of tracks at once, as the board's first or fastest one. The scheduled run counts the drivers.
+const lead = (env, driver, time) => env.TIMES.prepare(
+  `INSERT INTO boards(car,track,version,drivers,leader) SELECT c.car,t.track,t.version,1,t.id FROM times t JOIN (SELECT '' AS car UNION ALL SELECT ?) c
+     WHERE t.driver=? AND t.track=? AND t.version=? AND t.car=? AND t.car_version=? AND t.grade=? AND t.view=? AND t.source=? AND t.state=0
+   ON CONFLICT(car,track,version) DO UPDATE SET leader=excluded.leader WHERE (SELECT ms FROM times WHERE id=excluded.leader)<COALESCE(
+     (SELECT o.ms FROM times o JOIN drivers d ON d.id=o.driver AND d.state=0 WHERE o.id=boards.leader AND o.state=0),9000000000000)`)
+  .bind(time.car, driver.id, time.track, time.version, time.car, time.carVersion, time.grade, time.view, time.source);
 const count = (env, now, drivers, times) => env.TIMES.prepare(
   "INSERT INTO daily(day,drivers,times) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET drivers=drivers+excluded.drivers,times=times+excluded.times")
   .bind(Math.floor(now / day), drivers, times);
@@ -224,7 +231,7 @@ async function submit(env, driver, input, now) {
       "ms=excluded.ms,driven=excluded.driven,received=excluded.received,launcher=excluded.launcher,flags=excluded.flags,evidence=excluded.evidence " +
       "WHERE excluded.ms<times.ms").bind(driver.id, time.track, time.version, time.car, time.carVersion, time.grade, time.view, time.source,
       time.ms, time.driven, now, input.Launcher, flags, state, JSON.stringify(time.check)));
-    if (state === 0) writes.push(stale(env, time.track, time.version));
+    if (state === 0) writes.push(stale(env, time.track, time.version), ...(driver.state === 0 ? [lead(env, driver, time)] : []));
     if (slot) Object.assign(slot, {ms:time.ms, driven:time.driven}); else kept.push({...time, state});
     accepted.push(time);
     answers.push({Status:state ? "waiting" : "saved"});
@@ -320,30 +327,33 @@ export async function leaderboard(request, env, url) {
     return reply(200, {Id:driver.id, Name:driver.name, Times:totals.times, Waiting:totals.waiting, Pcs:pcs});
   }
   if (single) {
-    const [, removed] = await env.TIMES.batch([
-      env.TIMES.prepare("INSERT INTO stale_boards(track,version) SELECT track,version FROM times WHERE id=? AND driver=? AND state=0 ON CONFLICT DO NOTHING").bind(Number(single[1]), driver.id),
-      env.TIMES.prepare("DELETE FROM times WHERE id=? AND driver=? AND state<2").bind(Number(single[1]), driver.id)]);
+    const time = await env.TIMES.prepare("SELECT track,version,state FROM times WHERE id=? AND driver=? AND state<2").bind(Number(single[1]), driver.id).first();
+    if (!time) return refused(404, "unknown-time");
+    await env.TIMES.batch([env.TIMES.prepare("DELETE FROM times WHERE id=? AND driver=? AND state<2").bind(Number(single[1]), driver.id),
+      ...(time.state === 0 ? renew(env, time.track, time.version) : [])]);
     forget();
-    return removed.meta.changes ? reply(200, {removed:true}) : refused(404, "unknown-time");
+    return reply(200, {removed:true});
   }
   return reads ? own(url, env, driver) : submit(env, driver, input, now);
+}
+
+function renew(env, track, version) {
+  const shown = "FROM times t JOIN drivers d ON d.id=t.driver AND d.state=0 WHERE t.track=? AND t.version=? AND t.state=0";
+  return [
+    env.TIMES.prepare("DELETE FROM stale_boards WHERE track=? AND version=?").bind(track, version),
+    env.TIMES.prepare("DELETE FROM boards WHERE track=? AND version=?").bind(track, version),
+    // A bare column beside MIN() comes from the row with the minimum: a documented property of SQLite.
+    env.TIMES.prepare(`INSERT INTO boards(car,track,version,drivers,leader) SELECT car,track,version,drivers,leader FROM
+      (SELECT t.car,t.track,t.version,COUNT(DISTINCT t.driver) AS drivers,t.id AS leader,MIN(t.ms) ${shown} GROUP BY t.car)`).bind(track, version),
+    env.TIMES.prepare(`INSERT INTO boards(car,track,version,drivers,leader) SELECT '',track,version,drivers,leader FROM
+      (SELECT t.track,t.version,COUNT(DISTINCT t.driver) AS drivers,t.id AS leader,MIN(t.ms) ${shown} HAVING COUNT(*)>0)`).bind(track, version)];
 }
 
 // Every five minutes: renew the list of tracks where something changed. Once a day: remove what is no longer needed.
 export async function maintain(env, now) {
   if (!env.TIMES) return;
   const {results} = await env.TIMES.prepare("SELECT track,version FROM stale_boards LIMIT 40").all();
-  for (const {track, version} of results) {
-    const shown = "FROM times t JOIN drivers d ON d.id=t.driver AND d.state=0 WHERE t.track=? AND t.version=? AND t.state=0";
-    await env.TIMES.batch([
-      env.TIMES.prepare("DELETE FROM stale_boards WHERE track=? AND version=?").bind(track, version),
-      env.TIMES.prepare("DELETE FROM boards WHERE track=? AND version=?").bind(track, version),
-      // A bare column beside MIN() comes from the row with the minimum: a documented property of SQLite.
-      env.TIMES.prepare(`INSERT INTO boards(car,track,version,drivers,leader) SELECT car,track,version,drivers,leader FROM
-        (SELECT t.car,t.track,t.version,COUNT(DISTINCT t.driver) AS drivers,t.id AS leader,MIN(t.ms) ${shown} GROUP BY t.car)`).bind(track, version),
-      env.TIMES.prepare(`INSERT INTO boards(car,track,version,drivers,leader) SELECT '',track,version,drivers,leader FROM
-        (SELECT t.track,t.version,COUNT(DISTINCT t.driver) AS drivers,t.id AS leader,MIN(t.ms) ${shown} HAVING COUNT(*)>0)`).bind(track, version)]);
-  }
+  for (const {track, version} of results) await env.TIMES.batch(renew(env, track, version));
   if (now % day >= 300) return;
   await env.TIMES.batch([
     env.TIMES.prepare("DELETE FROM link_codes WHERE expires<=?").bind(now),

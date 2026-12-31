@@ -235,7 +235,7 @@ Public Class LeaderboardPage
                                                                                  ShareMessage = "Sent " & count & " of " & chosen.Count & "…"
                                                                                  RaiseEvent Changed(Me, EventArgs.Empty)
                                                                              End Sub)
-                               Offered = Nothing : done = True
+                               Offered = Nothing : done = True : DriverMessage = ""
                                Driver = Await Account.RefreshDriverAsync()
                                Return "Done: " & summary.ToString()
                            End Function, Sub(text) ShareMessage = text)
@@ -355,7 +355,7 @@ Public Class LeaderboardPage
         Show({"Track", "Fastest", "Driver", "Car", "Drivers"}, tracks.OrderBy(Function(t) LeaderboardText.Track(t.Track, t.Version), StringComparer.CurrentCultureIgnoreCase).
             Select(Function(t) New LeaderboardLine With {.Opens = New LeaderboardChoice(t.Track, LeaderboardText.Track(t.Track, t.Version), t.Version), .Mine = Account.Joined AndAlso t.Leader.Driver = Account.DriverId,
                 .Cells = {LeaderboardText.Track(t.Track, t.Version), BestLapStore.Time(t.Leader.Milliseconds), t.Leader.Name, LeaderboardText.Car(t.Leader.Car), t.Drivers.ToString()}}),
-            If(tracks.Length = 0, "No online times yet" & If(Car = "", ".", " with this car."), tracks.Length & If(tracks.Length = 1, " track has", " tracks have") & " online times. Select one and choose Open to see its board. New tracks appear here within a few minutes."))
+            If(tracks.Length = 0, "No online times yet" & If(Car = "", ".", " with this car."), tracks.Length & If(tracks.Length = 1, " track has", " tracks have") & " online times. Select one and choose Open to see its board. The number of drivers can be a few minutes old."))
     End Sub
     Private Sub ShowBoard(board As BoardPage, find As Boolean)
         Page = board.Page : Pages = board.Pages
