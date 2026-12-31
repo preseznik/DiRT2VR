@@ -69,16 +69,10 @@ Public Class InstallContext
         If Not File.Exists(IO.Path.Combine(GameRoot, "dirt2.exe")) Then Throw New IOException("dirt2.exe is missing.")
     End Sub
     Public Function GameRunning() As Boolean
-        ' Conservative across installs: Documents graphics settings are shared.
-        Dim processes = Process.GetProcessesByName("dirt2").Concat(Process.GetProcessesByName("dirt2_game")).ToArray()
-        Dim active = processes.Length > 0
-        For Each item In processes
-            item.Dispose()
-        Next
-        Return active
+        Return CustomTracks.SafeFiles.GameRunning()
     End Function
     Public Sub RequireClosed()
-        If GameRunning() Then Throw New IOException("Close DiRT 2 before setup, recovery or removal.")
+        If CustomTracks.SafeFiles.GameRunning(wait:=True) Then Throw New IOException("Close DiRT 2 before setup, recovery or removal.")
     End Sub
     Public ReadOnly Property PreferencesPath As String
         Get

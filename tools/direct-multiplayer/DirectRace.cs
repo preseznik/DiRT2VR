@@ -278,12 +278,7 @@ public class DirectRace
         {
             try { held = guard.WaitOne(0); } catch (AbandonedMutexException) { held = true; }
             if (!held) throw new IOException("Another DiRT 2 session is active.");
-            foreach (var name in new[]{"dirt2","dirt2_game"})
-            {
-                var games = Process.GetProcessesByName(name);
-                foreach (var running in games) running.Dispose();
-                if (games.Length > 0) throw new IOException("Close DiRT 2 before starting Direct.");
-            }
+            if (CustomTracks.SafeFiles.GameRunning(wait: true)) throw new IOException("Close DiRT 2 before starting Direct.");
             return new PcSession(guard);
         }
         catch

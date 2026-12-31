@@ -23,9 +23,9 @@ public static class CarSession
             if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(original)) != hash) throw new IOException("Custom car needs the original shared file: " + path + ". External edits were preserved.");
             var replacement = external?.Layout(track).Session.SingleOrDefault(s => s.Target == path);
             // A registered external layout: the car composes on the database the track session will install.
-            if (external?.Layout(track).Registration is { } registration && path == TrackRegistration.Database)
+            if (external?.Layout(track).Registration is not null && path == TrackRegistration.Database)
             {
-                original = TrackRegistration.Shared(path, original, registration, external.Layout(track).Folder);
+                original = TrackRegistration.Shared(path, original, external, track);
                 hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(original));
             }
             else if (replacement is not null)

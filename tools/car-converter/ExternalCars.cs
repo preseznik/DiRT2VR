@@ -33,9 +33,9 @@ public static class ExternalCars
             string hash = pack.Manifest.Dependencies.Single(d => d.Path == path).Sha256;
             var trackReplacement = externalTrack?.Layout(track).Session.SingleOrDefault(s => s.Target == path);
             // A registered external layout: the car composes on the database the track session will install.
-            if (externalTrack?.Layout(track).Registration is { } registration && path == TrackRegistration.Database)
+            if (externalTrack?.Layout(track).Registration is not null && path == TrackRegistration.Database)
             {
-                original = TrackRegistration.Shared(path, original, registration, externalTrack.Layout(track).Folder);
+                original = TrackRegistration.Shared(path, original, externalTrack, track);
                 hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(original));
             }
             else if (trackReplacement is not null)

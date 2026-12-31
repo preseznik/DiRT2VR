@@ -160,13 +160,33 @@ public static class SafeFiles
     }
     public static void RequireClosed()
     {
-        foreach (var name in new[] { "dirt2", "dirt2_game" })
+        if (GameRunning(wait: true)) throw new IOException("Close DiRT 2 before installing, rebuilding or changing custom tracks.");
+    }
+    // Any DiRT 2 on this PC: its graphics settings are shared. A game that has ended can stay in Windows' list for good
+    // when a driver never answers it; it stops counting after a while. An ordinary one is still letting go of its files then.
+    static readonly TimeSpan EndingTime = TimeSpan.FromSeconds(5);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<int, DateTime> ending = new();
+    public static bool GameRunning(bool wait = false) => Running(wait, "dirt2", "dirt2_game");   // wait: give a game that is just ending its time first
+    internal static bool Running(bool wait, params string[] names)
+    {
+        while (true)
         {
-            var processes = System.Diagnostics.Process.GetProcessesByName(name);
-            bool running = processes.Length != 0;
-            foreach (var process in processes) process.Dispose();
-            if (running) throw new IOException("Close DiRT 2 before installing, rebuilding or changing custom tracks.");
+            bool open = false, last = false;
+            foreach (var game in names.SelectMany(name => System.Diagnostics.Process.GetProcessesByName(name)))
+                using (game)
+                    if (!Ended(game)) open = true;
+                    else if (DateTime.UtcNow - ending.GetOrAdd(game.Id, _ => DateTime.UtcNow) < EndingTime) last = true;
+            if (open || !last) return open;
+            if (!wait) return true;
+            Thread.Sleep(100);
         }
+    }
+    internal static bool Ended(System.Diagnostics.Process process)
+    {
+        try { if (process.HasExited) return true; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }   // not ours to ask: it counts
+        ending.TryRemove(process.Id, out _);
+        return false;
     }
     public static void DeleteWorkTree(string parent, string relative)
     {

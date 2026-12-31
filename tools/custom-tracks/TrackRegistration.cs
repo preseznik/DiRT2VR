@@ -45,6 +45,10 @@ public static class TrackRegistration
         throw new IOException("Unsupported external registration target: " + target);
     }
 
+    // What the session of this listed layout installs, its lighting choice included. A car's session builds on the same bytes.
+    public static byte[] Shared(string target, byte[] original, ExternalPack pack, string layoutId)
+        => Shared(target, original, pack.Layout(layoutId).Registration!, pack.Layout(layoutId).Folder, pack.Condition(layoutId)?.Night == true);
+
     static byte[] RegisterDatabase(byte[] original, ExternalRegistration r, string folder, bool night)
     {
         // EGO's database reader requires filenames. Keep its temporary inputs private.
