@@ -1,9 +1,10 @@
-DiRT2VR 0.19.21 — Experimental
+DiRT2VR 0.19.23 — Experimental
 
-LATEST CHANGES (since 0.19.20 Experimental)
+LATEST CHANGES (since 0.19.21 Experimental)
 
-- Warm-up arena in Direct multiplayer: you can now join while others are already driving in it. Choose Warm up; DiRT 2 starts on your PC and puts you in beside them, and nobody has to stop. Several drivers can come at the same time. In the arena you drive the host's car model; the car you chose for the race stays chosen.
-- The arena still closes and opens again for everyone after someone has left it, when a driver in there has a car from a car pack, or when a game doesn't accept the newcomer.
+- Online leaderboards: compare your best times from Direct practice with other players, per track, car and grade, on the new Leaderboards page. It is off until you switch it on, and nothing is sent before that. You only need a nickname to take part, and you can delete your times at any time.
+- Warm-up arena: press Esc, or Start on an Xbox controller, and choose Quit to the lobby. DiRT 2 closes and you stay in the lobby.
+- The arena has an underpass below the jump and a high curved wall at each end of it. Download it again in the lobby (18.9 MB).
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -11,6 +12,10 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.21 — Experimental
+
+- Drivers can join the warm-up arena while others are already driving in it, several at a time.
 
 0.19.20 — Experimental
 
