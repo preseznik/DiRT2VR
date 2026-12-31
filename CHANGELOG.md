@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.24 — 2026-12-31 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.24)
+
 - **Leaderboards, medals for the first three:** with one track chosen, places 1 to 3 now have a gold, silver or bronze medal with a ribbon, and coloured text, for every combination of car, grade, and desktop or VR. **You only** shows them for your best time with each car, by your place with that car, **This PC** for your three fastest saved times. In Modern and Classic. Checked with automated tests.
 - **Online leaderboards, sent times show at once:** after sending your first times, the list of all tracks could say "No online times yet" for up to five minutes. Sent times now appear there right away, and a deleted time makes room for the next one right away. This is a change in the online service, so it also helps launcher 0.19.23. The launcher also no longer keeps the line "Nothing has been sent yet" after you have sent times. Checked with automated tests.
 - **VR from the Direct lobby starts in the cockpit:** races and the warm-up arena started from the lobby in VR opened in the chase view, by default on the flat virtual screen. They now start in the cockpit in 3D, like VR races started from the launcher. **Remove artificial steering corrections** now also works in those races. Checked on one PC with a simulated headset, not yet with a real one.
