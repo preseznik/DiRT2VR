@@ -1,10 +1,11 @@
-DiRT2VR 0.19.23 — Experimental
+DiRT2VR 0.19.24 — Experimental
 
-LATEST CHANGES (since 0.19.21 Experimental)
+LATEST CHANGES (since 0.19.23 Experimental)
 
-- Online leaderboards: compare your best times from Direct practice with other players, per track, car and grade, on the new Leaderboards page. It is off until you switch it on, and nothing is sent before that. You only need a nickname to take part, and you can delete your times at any time.
-- Warm-up arena: press Esc, or Start on an Xbox controller, and choose Quit to the lobby. DiRT 2 closes and you stay in the lobby.
-- The arena has an underpass below the jump and a high curved wall at each end of it. Download it again in the lobby (18.9 MB).
+- VR races and the warm-up arena started from the Direct lobby now open in the cockpit in 3D, not in a view from outside the car.
+- Remove artificial steering corrections now also works in VR races started from the lobby.
+- Leaderboards: with one track chosen, places 1 to 3 have a gold, silver or bronze medal.
+- Times you have just sent show at once in the list of all tracks.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -12,6 +13,12 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.23 — Experimental
+
+- Online leaderboards: compare your best times from Direct practice with other players, per track, car and grade, on the new Leaderboards page. It is off until you switch it on, and nothing is sent before that. You only need a nickname to take part, and you can delete your times at any time.
+- Warm-up arena: press Esc, or Start on an Xbox controller, and choose Quit to the lobby. DiRT 2 closes and you stay in the lobby.
+- The arena has an underpass below the jump and a high curved wall at each end of it.
 
 0.19.21 — Experimental
 
