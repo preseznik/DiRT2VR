@@ -1,11 +1,13 @@
-DiRT2VR 0.19.24 — Experimental
+DiRT2VR 0.19.26 — Experimental
 
-LATEST CHANGES (since 0.19.23 Experimental)
+LATEST CHANGES (since 0.19.24 Experimental)
 
-- VR races and the warm-up arena started from the Direct lobby now open in the cockpit in 3D, not in a view from outside the car.
-- Remove artificial steering corrections now also works in VR races started from the lobby.
-- Leaderboards: with one track chosen, places 1 to 3 have a gold, silver or bronze medal.
-- Times you have just sent show at once in the list of all tracks.
+- Warm-up arena: ram the other drivers for points. A list at the left shows everyone's health and points, on the desktop and in VR.
+- Hitting another car's side with your front counts double.
+- With no health left you lose 10 % of your points, and about two seconds later you are back on a free starting place with full health.
+- Points stay until the race starts and never count for it.
+- An add-on car now also starts on an add-on track's night version.
+- A closed game that is stuck in Windows no longer keeps the launcher from starting.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -13,6 +15,11 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.24 — Experimental
+
+- VR races and the warm-up arena started from the Direct lobby open in the cockpit in 3D, not in a view from outside the car.
+- Leaderboards: with one track chosen, places 1 to 3 have a gold, silver or bronze medal.
 
 0.19.23 — Experimental
 

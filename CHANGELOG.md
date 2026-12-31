@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.26 — 2026-12-31 — Experimental
+
 - **Warm-up arena, ram each other for points:** a list at the left now shows every driver with a health bar and points, on the desktop and in VR. Driving into another car earns points, twice as many for hitting its side with your front. Every crash costs the car that is hit health, and yours a little; the wrecking balls cost health too. With no health left your car is a wreck: you lose a tenth of your points, and about two seconds later you are back on a free starting place with full health. Points stay until the race starts, also when you leave the arena and come back. Nothing in there counts for the race. In the arena, damage to your car is only visible, so it always drives; dents and lost parts stay. All PCs need this version. Checked with three automated cars on one PC on the desktop and with a simulated headset, not yet by a person, between separate PCs or with a real headset.
 - **Add-on cars on add-on tracks at night:** an add-on car can now be driven on an add-on track's night version. The launcher stopped with "This track needs the original game file: database/database.bin".
 - **A game that has ended but is stuck:** when a driver on the PC hangs, a closed DiRT 2 can stay in Windows' list of programs. The launcher and the Direct lobby then kept saying "Close DiRT 2" and could not start or restore anything. After five seconds such a game no longer counts as running.
