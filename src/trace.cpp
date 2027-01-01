@@ -51,6 +51,7 @@
 #include "sky_sun.h"
 #include "scenery_motion.h"
 #include "pack_sounds.h"
+#include "sound_guard.h"
 #include "ball_hits.h"
 #include "menu_motion_blur.h"
 #include "direct_menus.h"
@@ -2317,6 +2318,9 @@ void AttachTrace(ID3D11Device* device,ID3D11DeviceContext* context,IDXGISwapChai
     // Desktop Direct only needs the chat overlay. Leave the VR, camera and
     // practice startup paths alone in this private multiplayer process.
     if(DirectChatEnabled() && !HeadsetEnabled()) {
+        // One exception: cars collide here too, and a broken part can silence the game for the rest of the race.
+        static std::once_flag sounds;
+        std::call_once(sounds,[] { if(!EnableSoundGuard()) Log("sound guard: unavailable; a broken car part can silence the game"); });
         // The warm-up arena also needs its wrecking balls and its own sounds.
         if(GetEnvironmentVariableW(L"DIRT2VR_SCENERY_EPOCH",nullptr,0)) {
             static std::once_flag arena;

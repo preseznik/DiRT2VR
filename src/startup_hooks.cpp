@@ -10,6 +10,7 @@
 #include "f04_audio.h"
 #include "pack_sounds.h"
 #include "head_sound.h"
+#include "sound_guard.h"
 #include "cockpit_start.h"
 #include "scene_camera.h"
 #include "flashback.h"
@@ -44,6 +45,8 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
     if(!EnableDrivingControls()) { Log("driving controls: incompatible process"); return false; }
     if(!EnableLegacyEngineAudio()) { Log("engine audio: incompatible process"); return false; }
     if(!EnablePackSounds()) Log("pack sounds: unavailable; the track stays without its own sounds");
+    // In a crash one broken car part can silence the game for the rest of the race, with any car, on desktop as in VR.
+    if(!EnableSoundGuard()) Log("sound guard: unavailable; a broken car part can silence the game");
     if(headset && !EnableHeadSound()) Log("head sound: unavailable; the game's sounds turn with the head");
     if(!EnableTransmission()) { Log("transmission: incompatible process"); return false; }
     // Unlike the overrides above, the game's own FFB default is a safe fallback.
