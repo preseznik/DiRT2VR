@@ -8,6 +8,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## 0.19.28 — 2027-01-01 — Experimental
 
+[GitHub release](https://github.com/preseznik/DiRT2VR/releases/tag/v0.19.28)
+
 - **Distance blur, much gentler and off in menus:** the blur on far scenery (Graphics → Main → Desktop) was too strong, and it also made the pause menu hard to read. It is now less than half as strong at every level and starts farther away: Strong is about what Slight used to be. It shows only while you drive or watch a replay, never while the game is paused or in its menus. Checked with automated tests and in a test copy of the game with automated cars on Strong, where the pause menu and the menu after the finish are sharp.
 
 ## 0.19.27 — 2027-01-01 — Experimental
