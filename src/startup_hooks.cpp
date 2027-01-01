@@ -27,6 +27,7 @@
 #include "ball_hits.h"
 #include "scene_worker.h"
 #include "grass_order.h"
+#include "distance_blur.h"
 namespace vr { bool EnableSeatAdjustment(); bool DesktopSeatRequested(); bool EnableLanMemory(); }
 #include "common.h"
 
@@ -41,6 +42,7 @@ bool EnableStartupHooks(bool headset, bool cockpit, bool direct) {
         Log("GFWL compatibility: initialization failed; stopping launch"); return false;
     }
     if(!EnableFlashback()) { Log("flashback: incompatible process"); return false; }
+    if(!headset && !EnableDistanceBlur()) Log("distance blur: pause watch unavailable; menus may be blurred");
     if(!EnableBackgroundPlay()) { Log("background play: incompatible process"); return false; }
     if(!EnableDrivingControls()) { Log("driving controls: incompatible process"); return false; }
     if(!EnableLegacyEngineAudio()) { Log("engine audio: incompatible process"); return false; }

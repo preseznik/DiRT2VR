@@ -295,6 +295,11 @@ bool PhotoDofApply(IDXGISwapChain* swapchain,const PhotoDofSettings& settings) {
     c.maxRadius=2.5f*float(std::clamp(settings.blur,1,10))*scale;
     c.autoFocus=settings.autoFocus?1.f:0.f;
     c.radiusStep=std::max(.5f,c.maxRadius*c.maxRadius/300.f); // About 150 taps at most.
+    if(settings.farStart>0) {
+        // Distance blur is a few pixels wide: at least a dozen taps, or the picture would only shift.
+        c.maxRadius=std::clamp(settings.farRadius,0.f,10.f)*scale;
+        c.radiusStep=std::clamp(c.maxRadius*c.maxRadius/24.f,.02f,.5f);
+    }
     c.texel[0]=1.f/float(desc.Width);c.texel[1]=1.f/float(desc.Height);
     c.depthSize[0]=float(depthDesc.Width);c.depthSize[1]=float(depthDesc.Height);
     c.farRange[0]=std::max(0.f,settings.farStart);c.farRange[1]=std::max(c.farRange[0]+1.f,settings.farFull);

@@ -8,6 +8,7 @@
 #include "replay_storage.h"
 #include "force_feedback.h"
 #include "flashback.h"
+#include "distance_blur.h"
 #include "rumble.h"
 #include <intrin.h>
 #include "gfwl_compat.h"
@@ -147,7 +148,7 @@ bool EnableFlashback() {
     sample60=GetEnvironmentVariableW(L"DIRT2VR_FLASHBACK60",enabled,8)==1 && enabled[0]==L'1';
     disableFullRecording=GetEnvironmentVariableW(L"DIRT2VR_RECORD_FULL_REPLAY",enabled,8)==1 && enabled[0]==L'0';
     const bool interceptSerialization=sample60 || disableFullRecording;
-    if(!interceptSerialization && !ExtendedViewsEnabled() && !SteeringAnimationRequested() && !ChaseCameraRequested() && !ReplayCamerasEnabled() && !ReplayStorageRequested() && !ForceFeedbackRequested() && !PhotoModeRequested() && !RumbleRequested()) return true;
+    if(!interceptSerialization && !ExtendedViewsEnabled() && !SteeringAnimationRequested() && !ChaseCameraRequested() && !ReplayCamerasEnabled() && !DistanceBlurRequested() && !ReplayStorageRequested() && !ForceFeedbackRequested() && !PhotoModeRequested() && !RumbleRequested()) return true;
     if(update && (!interceptSerialization || serialize)) return true;
     if(!SupportedHost()) return false;
     auto base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));

@@ -1,7 +1,10 @@
 #include "distance_blur.h"
 #include "common.h"
+#include "flashback.h"
+#include "game_pause.h"
 #include "photo_dof.h"
 #include "photo_mode.h"
+#include "scene_camera.h"
 #include <windows.h>
 
 namespace vr {
@@ -16,18 +19,30 @@ int Level() {
     }();
     return level;
 }
+bool watched{};
 }
 
 bool DistanceBlurRequested(){return Level()>0;}
 
+bool EnableDistanceBlur() {
+    if(!DistanceBlurRequested())return true;
+    // Called after EnableFlashback, which watches the race's recorder when the blur asks for it.
+    watched=EnablePauseObserver();
+    return watched;
+}
+
 void DistanceBlurApply(IDXGISwapChain* swapchain) {
     if(!DistanceBlurRequested() || !swapchain || PhotoModeActive())return;
-    // Slight, medium, strong: sharp to 350 / 250 / 180 m, full blur from 2.4 / 1.8 / 1.4 km, at most 2.5 / 5 / 7.5 px
-    // at 1080p. The game's own atmosphere already greys these distances; the blur only takes the edge off them.
-    static constexpr float start[]{0,350,250,180},full[]{0,2400,1800,1400};
+    static bool shown=true;
+    const bool show=DistanceBlurShown(watched,LiveDrivingCameraState(),ReplayPlaying(),GamePaused());
+    if(show!=shown){shown=show;Log("distance blur: shown=%d paused=%d driving=%d replay=%d",show,GamePaused(),LiveDrivingCameraState(),ReplayPlaying());}
+    if(!show){PhotoDofWanted(false);return;}
+    // The game's own atmosphere already greys far scenery; the blur only takes the edge off it. Up to 0.19.27 it was
+    // 2.5 / 5 / 7.5 px at 1080p and started nearer, which looked like a fault at Strong.
+    const auto look=DistanceBlurLevel(Level());
     PhotoDofSettings settings;
-    settings.autoFocus=false;settings.blur=Level();
-    settings.farStart=start[Level()];settings.farFull=full[Level()];
+    settings.autoFocus=false;settings.farRadius=look.radius;
+    settings.farStart=look.start;settings.farFull=look.full;
     static unsigned long long frames{},applied{};
     if(PhotoDofApply(swapchain,settings))++applied;
     if(++frames%600==0)Log("distance blur: frames=%llu applied=%llu",frames,applied);
