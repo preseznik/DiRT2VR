@@ -1,13 +1,9 @@
-DiRT2VR 0.19.26 — Experimental
+DiRT2VR 0.19.27 — Experimental
 
-LATEST CHANGES (since 0.19.24 Experimental)
+LATEST CHANGES (since 0.19.26 Experimental)
 
-- Warm-up arena: ram the other drivers for points. A list at the left shows everyone's health and points, on the desktop and in VR.
-- Hitting another car's side with your front counts double.
-- With no health left you lose 10 % of your points, and about two seconds later you are back on a free starting place with full health.
-- Points stay until the race starts and never count for it.
-- An add-on car now also starts on an add-on track's night version.
-- A closed game that is stuck in Windows no longer keeps the launcher from starting.
+- Fixed: a crash could silence the whole game, often until the end of the race. Now only the broken part's sound is left out, with any car, on the desktop and in VR.
+- Saved replays that went silent this way have their sound again.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -15,6 +11,12 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.26 — Experimental
+
+- Warm-up arena: ram the other drivers for points. A list at the left shows everyone's health and points, on the desktop and in VR.
+- An add-on car now also starts on an add-on track's night version.
+- A closed game that is stuck in Windows no longer keeps the launcher from starting.
 
 0.19.24 — Experimental
 

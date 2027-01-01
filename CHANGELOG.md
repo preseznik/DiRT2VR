@@ -6,6 +6,8 @@ Version headings identify distribution builds; published packages include a GitH
 
 ## Unreleased
 
+## 0.19.27 — 2027-01-01 — Experimental
+
 - **The sound no longer goes silent after a crash:** when cars collide, a part that comes loose can lose its position. The sound of that one part then silenced the whole game for as long as it lasted, often until the end of the race, and the saved replay fell silent at the same moment. DiRT2VR now leaves out such a sound and everything else plays on, with any car: on the desktop with DirectX 11, in VR and in Direct multiplayer. Replays you saved earlier have their sound again. So far this was only seen with the Meteorette car pack. Checked with automated tests and in the game with automated cars: a saved replay that fell silent after 72 seconds keeps its sound, and sounds broken on purpose no longer silence a race, on the desktop and with a simulated headset. Not yet checked by a person or with a real headset.
 
 ## 0.19.26 — 2026-12-31 — Experimental
