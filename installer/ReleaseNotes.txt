@@ -1,9 +1,9 @@
-DiRT2VR 0.19.27 — Experimental
+DiRT2VR 0.19.28 — Experimental
 
-LATEST CHANGES (since 0.19.26 Experimental)
+LATEST CHANGES (since 0.19.27 Experimental)
 
-- Fixed: a crash could silence the whole game, often until the end of the race. Now only the broken part's sound is left out, with any car, on the desktop and in VR.
-- Saved replays that went silent this way have their sound again.
+- Distance blur is much gentler at every level and starts farther away.
+- The pause menu and the game's other menus are no longer blurred.
 
 For Direct multiplayer, use the same Experimental build on every PC.
 
@@ -11,6 +11,11 @@ For Direct multiplayer, use the same Experimental build on every PC.
 EARLIER RELEASES
 Highlights from previous versions
 ============================================================
+
+0.19.27 — Experimental
+
+- Fixed: a crash could silence the whole game, often until the end of the race. Now only the broken part's sound is left out, with any car, on the desktop and in VR.
+- Saved replays that went silent this way have their sound again.
 
 0.19.26 — Experimental
 
